@@ -4,12 +4,7 @@ import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { companyInfo } from '@seferbiz/company';
-
-function dateMonthsAgo(months, now = new Date()) {
-  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1));
-  date.setUTCDate(Math.min(now.getUTCDate(), new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()));
-  return date.toISOString().slice(0, 10);
-}
+import { buildSampleData } from './sample-data.js';
 
 function dateDaysAgo(days, now = new Date()) {
   const date = new Date(now);
@@ -63,23 +58,23 @@ async function insertRecurringExpenseSamples(connection, now) {
     );
     return Number(created.insertId);
   }
-  const awsVendorId = await ensureVendor('Amazon Web Services', 'Web Service');
-  const internetVendorId = await ensureVendor('Comcast Business', 'Business Service');
-  const membershipVendorId = await ensureVendor('Professional Association', 'Education');
+  const awsVendorId = await ensureVendor('Example Cloud Hosting', 'Web Service');
+  const internetVendorId = await ensureVendor('Demo Internet Provider', 'Business Service');
+  const membershipVendorId = await ensureVendor('Example Professional Association', 'Education');
   const firstDayNextMonth = dateMonthsFromNow(1, now);
   const samples = [
     {
-      name: 'AWS Monthly Usage', vendor_id: awsVendorId, cost: 125,
+      name: 'Cloud Hosting Usage', vendor_id: awsVendorId, cost: 250,
       start_date: firstDayNextMonth, interval_unit: 'month', interval_count: 1,
       account: 'Business', notes: 'Seed sample recurring expense.'
     },
     {
-      name: 'Office Internet', vendor_id: internetVendorId, cost: 89.99,
+      name: 'Office Internet', vendor_id: internetVendorId, cost: 179.98,
       start_date: dateDaysAhead(7, now), interval_unit: 'month', interval_count: 1,
       account: 'Business', notes: 'Seed sample recurring expense.'
     },
     {
-      name: 'Professional Membership', vendor_id: membershipVendorId, cost: 240,
+      name: 'Professional Membership', vendor_id: membershipVendorId, cost: 480,
       start_date: dateMonthsFromNow(3, now), interval_unit: 'year', interval_count: 1,
       account: 'Business', notes: 'Seed sample recurring expense.'
     }
@@ -152,106 +147,22 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
       }
     }
 
-  await insertRows(connection, 'years', ['id', 'year', 'taxrate', 'goal_year', 'goals_months'],
-    [-1, 0, 1].map((offset) => ({
-      id: offset + 2,
-      year: now.getUTCFullYear() + offset,
-      taxrate: 0.4,
-      goal_year: 0,
-      goals_months: JSON.stringify(Array(12).fill(0))
-    })));
-
+  const sample = buildSampleData(now);
+  await insertRows(connection, 'years', ['id', 'year', 'taxrate', 'goal_year', 'goals_months'], sample.years);
   await insertRows(connection, 'clients', [
-    'id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
-    'email_accounting', 'preferred_paymenttype', 'currentrate', 'federalein'
-  ], [{
-    id: 1,
-    name: companyInfo.legalEntity,
-    contact: `${companyInfo.personMain.first_name} ${companyInfo.personMain.last_name}`,
-    site_url: companyInfo.website,
-    address1: companyInfo.address.address1,
-    address2: companyInfo.address.address2,
-    zipcode: companyInfo.address.zipcode,
-    city: companyInfo.address.city,
-    state: companyInfo.address.state,
-    email_accounting: companyInfo.emailContact,
-    preferred_paymenttype: 'Zelle',
-    currentrate: 85,
-    federalein: '81-0123456'
-  }]);
-
-  await insertRows(connection, 'vendors', ['id', 'name', 'category', 'notes'], [
-    { id: 1, name: 'Amazon Web Services', category: 'Web Service', notes: null }
-  ]);
-
-  const invoices = [];
-  const lines = [];
-  const expenses = [];
-  for (let index = 0; index <= 12; index += 1) {
-    const monthsAgo = 13 - index;
-    const invoiceId = index + 1;
-    const invoiceCost = (index % 2 + index % 3 + index % 4 + 1) * 10000;
-    invoices.push({
-      id: invoiceId,
-      client_id: 1,
-      date: dateMonthsAgo(monthsAgo, now),
-      cost: invoiceCost,
-      paid: true,
-      paiddate: dateMonthsAgo(monthsAgo - 1, now),
-      paymenttype: 'Zelle',
-      description: 'This invoice represents various work.'
-    });
-    lines.push({
-      id: invoiceId,
-      description: '50% Deposit',
-      hourly: null,
-      hours: null,
-      rate: null,
-      total: (index + 1) * 10000,
-      invoice_id: invoiceId,
-      discount: false
-    });
-    expenses.push({
-      id: invoiceId,
-      name: 'AWS Monthly Usage',
-      vendor_id: 1,
-      date: dateMonthsAgo(monthsAgo - 1, now),
-      cost: (index + 1) * 1234.56,
-      notes: 'Expense note example.',
-      account: 'Business'
-    });
-  }
-
-  invoices.push({
-    id: 14,
-    client_id: 1,
-    date: dateDaysAgo(1, now),
-    cost: 10000,
-    paid: false,
-    paiddate: null,
-    paymenttype: null,
-    description: 'This invoice represents various work.'
-  });
-  lines.push({
-    id: 14,
-    description: 'Hourly Work',
-    hourly: true,
-    hours: 10,
-    rate: 100,
-    total: 10000,
-    invoice_id: 14,
-    discount: false
-  });
-
+    'id', 'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
+    'email_accounting', 'preferred_paymenttype', 'currentrate', 'payment_terms'
+  ], sample.clients);
+  await insertRows(connection, 'vendors', ['id', 'name', 'category', 'notes'], sample.vendors);
   await insertRows(connection, 'invoices', [
-    'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description'
-  ], invoices);
+    'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status'
+  ], sample.invoices);
   await insertRows(connection, 'lines', [
     'id', 'description', 'hourly', 'hours', 'rate', 'total', 'invoice_id', 'discount'
-  ], lines);
+  ], sample.lines);
   await insertRows(connection, 'expenses', [
     'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account'
-  ], expenses);
+  ], sample.expenses);
   await insertRecurringExpenseSamples(connection, now);
     await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);
     await connection.commit();
