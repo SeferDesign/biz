@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import RecordForm from '../../../../components/RecordForm.js';
 import { browserApiBaseUrl } from '../../../../lib/api.js';

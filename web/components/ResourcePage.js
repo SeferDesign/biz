@@ -9,9 +9,8 @@ import { Separator } from './ui/separator.js';
 import { getPaginationItems, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
-export function ResourcePage({ title, description, data, error, columns, renderRecords, countLabel, count, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page' }) {
+export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page' }) {
   const records = Array.isArray(data) ? data : [];
-  const itemCount = count ?? records.length;
   const pageCount = Math.max(1, Math.ceil((total ?? records.length) / recordsPerPage));
   const currentPage = Math.min(page, pageCount);
   const visibleRecords = total !== undefined ? records : pageHref

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+// The components compiled below reference `React` as a global, so it must stay in scope.
+// eslint-disable-next-line no-unused-vars
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 

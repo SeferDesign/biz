@@ -45,11 +45,6 @@ const years = [
   { id: 2, year: 2024, taxrate: 0.25, goal_year: 24000, goals_months: Array(12).fill(2000) }
 ];
 
-const expenseCategories = [
-  'Software', 'Transporation', 'Web Service', 'Supplies', 'Business Service',
-  'Travel', 'Contractor', 'Meals and Entertainment', 'Education', 'Charity', 'Other'
-];
-
 function findYear(id) {
   return years.find((item) => item.id === Number(id) || String(item.year) === String(id));
 }
@@ -69,19 +64,6 @@ function invoiceAmount(invoice) {
 function sum(values) {
   const total = values.reduce((result, value) => result + Number(value || 0), 0);
   return Math.round((total + Number.EPSILON) * 100) / 100;
-}
-
-function monthlyAmount(records, year, month, dateOf, amountOf) {
-  return sum(records
-    .filter((record) => {
-      const date = new Date(`${dateOf(record)}T00:00:00Z`);
-      return !Number.isNaN(date.getTime()) && date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month;
-    })
-    .map(amountOf));
-}
-
-function series(name, data) {
-  return { name, data };
 }
 
 function yearIncome(year) {

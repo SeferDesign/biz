@@ -112,7 +112,7 @@ export const recurringExpensesMethods = {
         next.next_date = next.start_date;
         next.next_index = 0;
       }
-      if (!Boolean(Number(current.active)) && updates.active === true && current.next_date) {
+      if (!Number(current.active) && updates.active === true && current.next_date) {
         let resumeIndex = Number(current.next_index);
         let resumeDate = dateOnly(current.next_date);
         const today = new Date().toISOString().slice(0, 10);

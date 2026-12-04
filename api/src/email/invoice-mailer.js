@@ -28,13 +28,7 @@ export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
   if (!recipient) throw new Error('The client does not have a billing email address');
   const ownerContact = `${companyInfo.personMain.first_name} ${companyInfo.personMain.last_name} <${companyInfo.personMain.email}>`;
 
-  const currency = invoice.currency || 'USD';
   const total = Number(invoice.cost ?? invoice.total ?? 0).toFixed(2);
-  const lineDetails = lines.map((line) => {
-    const amount = Number(line.total ?? line.amount ?? 0).toFixed(2);
-    const quantity = line.hours ? ` (${line.hours} hours${line.rate ? ` at ${currency} ${line.rate}/hour` : ''})` : '';
-    return `- ${line.description || 'Invoice item'}${quantity}: ${currency} ${amount}`;
-  });
   const appUrl = process.env.PUBLIC_APP_URL?.replace(trailingSlashPattern, '');
   const invoiceDisplayId = displayId(client?.name, invoice.id);
   const invoiceDisplayNumber = displayIdNumber(invoice.id);
