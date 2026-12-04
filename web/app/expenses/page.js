@@ -45,7 +45,10 @@ export default async function ExpensesPage({ searchParams }) {
               : emptyValue;
           } },
           { key: 'account', label: 'Account' },
-          { key: 'status', label: 'Status', render: (expense) => expense.is_planned ? <StatusBadge status="planned" /> : emptyValue },
+          // Recent and Past only list actual expenses, so Status is only meaningful for Upcoming.
+          ...(filter === 'future'
+            ? [{ key: 'status', label: 'Status', render: (expense) => expense.is_planned ? <StatusBadge status="planned" /> : emptyValue }]
+            : []),
           { key: 'cost', label: 'Cost', className: 'numeric-cell', render: (expense) => formatMoney(expense.cost) }
         ]}
       />
