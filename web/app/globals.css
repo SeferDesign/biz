@@ -576,3 +576,10 @@
   }
 
 }
+
+/* Keyboard hints are meaningless on phones and tablets without a keyboard; KeyboardDetector reveals them if one is used. */
+@media (hover: none) and (pointer: coarse) {
+  html:not([data-keyboard]) [data-keyboard-hint] {
+    display: none;
+  }
+}

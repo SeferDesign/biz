@@ -201,7 +201,7 @@ export default function OmniSearch({ compact = false }) {
               )}
             </CommandList>
           </Command>
-          <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
+          <div data-keyboard-hint="" className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
             <span>Use arrows to navigate and Enter to open</span>
             <span className="flex items-center gap-1"><Kbd aria-hidden="true">Esc</Kbd><span>to close</span></span>
           </div>

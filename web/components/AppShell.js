@@ -23,6 +23,7 @@ import {
   History
 } from 'lucide-react';
 import OmniSearch from './OmniSearch.js';
+import KeyboardDetector from './KeyboardDetector.js';
 import Brand from './Brand.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
@@ -245,6 +246,7 @@ export default function AppShell({ children, user, avatarUrl }) {
 
   return (
     <BreadcrumbProvider>
+    <KeyboardDetector />
     <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
