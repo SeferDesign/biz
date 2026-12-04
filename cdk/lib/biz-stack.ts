@@ -1,8 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Annotations, CfnOutput, CustomResource, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import { Annotations, CfnOutput, CustomResource, Duration, RemovalPolicy, Size, Stack, StackProps, Tags } from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as dlm from 'aws-cdk-lib/aws-dlm';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -112,6 +113,17 @@ export class BizStack extends Stack {
       }),
     );
 
+    // MySQL's data lives on its own volume, so it has its own snapshots and can outlive the root volume. The host
+    // formats, mounts and migrates onto it (see host/deploy.sh); the volume is retained if the stack is deleted.
+    const dataVolume = new ec2.Volume(this, 'DataVolume', {
+      availabilityZone: vpc.availabilityZones[0],
+      size: Size.gibibytes(10),
+      volumeType: ec2.EbsDeviceVolumeType.GP3,
+      encrypted: true,
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+    Tags.of(dataVolume).add('Backup', 'biz-data');
+
     const deployParameter = new ssm.StringParameter(this, 'DeployParameter', {
       parameterName: `/${this.stackName}/deploy`,
       stringValue: JSON.stringify({
@@ -127,6 +139,7 @@ export class BizStack extends Stack {
         backupBucket: backupBucket.bucketName,
         secretsParameter: secretsParameterName,
         sesSmtpUser: sesSmtpUser.userName,
+        dataVolumeId: dataVolume.volumeId,
       }),
     });
 
@@ -208,6 +221,36 @@ export class BizStack extends Stack {
       ],
     });
 
+    const dataVolumeAttachment = new ec2.CfnVolumeAttachment(this, 'DataVolumeAttachment', {
+      instanceId: host.instanceId,
+      volumeId: dataVolume.volumeId,
+      device: '/dev/sdf',
+    });
+
+    // Daily crash-consistent snapshots of the data volume, kept for a week. They complement the nightly logical
+    // dumps in S3: a snapshot restores the whole database in minutes, a dump survives a MySQL-level mistake.
+    const snapshotRole = new iam.Role(this, 'SnapshotRole', {
+      assumedBy: new iam.ServicePrincipal('dlm.amazonaws.com'),
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSDataLifecycleManagerServiceRole')],
+    });
+    new dlm.CfnLifecyclePolicy(this, 'DataSnapshots', {
+      description: `${this.stackName} daily data volume snapshots`,
+      state: 'ENABLED',
+      executionRoleArn: snapshotRole.roleArn,
+      policyDetails: {
+        resourceTypes: ['VOLUME'],
+        targetTags: [{ key: 'Backup', value: 'biz-data' }],
+        schedules: [
+          {
+            name: 'Daily',
+            createRule: { interval: 24, intervalUnit: 'HOURS', times: ['09:30'] },
+            retainRule: { count: 7 },
+            copyTags: true,
+          },
+        ],
+      },
+    });
+
     const eip = new ec2.CfnEIP(this, 'HostIp', { domain: 'vpc', instanceId: host.instanceId });
 
     // Rolls new images/scripts onto the running host. Ignored on first boot, when user data deploys itself.
@@ -252,6 +295,8 @@ export class BizStack extends Stack {
       },
     });
     deployCommand.node.addDependency(deployParameter);
+    // The host moves MySQL onto the data volume during a deploy, so the volume must be attached first.
+    deployCommand.node.addDependency(dataVolumeAttachment);
 
     const alertTopic = new sns.Topic(this, 'Alerts', { displayName: `${this.stackName} alerts` });
     alertTopic.addSubscription(new snsSubscriptions.EmailSubscription(props.alertEmail ?? props.acmeEmail));
@@ -285,6 +330,21 @@ export class BizStack extends Stack {
         namespace: hostMetricsNamespace,
         metricName: 'DiskUsedPercent',
         dimensionsMap: { Mount: 'root' },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 80,
+      evaluationPeriods: 3,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    addAlarm('DataDiskAlarm', {
+      alarmDescription: 'The biz database volume is more than 80% full.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'DiskUsedPercent',
+        dimensionsMap: { Mount: 'data' },
         statistic: 'Maximum',
         period: fiveMinutes,
       }),
@@ -412,6 +472,7 @@ export class BizStack extends Stack {
     }
 
     new CfnOutput(this, 'AlertsTopicArn', { value: alertTopic.topicArn });
+    new CfnOutput(this, 'DataVolumeId', { value: dataVolume.volumeId });
     new CfnOutput(this, 'InstanceId', { value: host.instanceId });
     new CfnOutput(this, 'PublicIp', { value: eip.attrPublicIp });
     new CfnOutput(this, 'AppUrl', { value: `https://${props.appDomainName}` });

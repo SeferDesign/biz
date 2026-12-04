@@ -371,8 +371,91 @@ ensure_caddy() {
 	echo "Started biz-caddy"
 }
 
+# The database lives on its own EBS volume (created by the stack, snapshotted daily by Data Lifecycle Manager),
+# mounted at /opt/biz/data, so it survives replacing the root volume and has its own snapshots and alarm.
+data_volume_id="$(jq -r '.dataVolumeId // ""' <<<"$BIZ_CONFIG")"
+data_dir=/opt/biz/data
+mysql_data_dir="$data_dir/mysql"
+# Written to the root volume once MySQL moves, so a missing data volume can never silently fall back to stale data.
+mysql_moved_marker=/opt/biz/mysql-on-data-volume
+
+find_data_device() {
+	local serial="${data_volume_id//-/}" device
+	device="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${serial}"
+	if [[ -e "$device" ]]; then echo "$device"; return; fi
+	lsblk -dno NAME,SERIAL 2>/dev/null | awk -v serial="$serial" '$2 == serial { print "/dev/" $1; exit }'
+}
+
+# Formats (only if blank), mounts, and records the data volume in fstab. Returns 1 if it is not attached yet.
+mount_data_volume() {
+	[[ -n "$data_volume_id" ]] || return 1
+	mkdir -p "$data_dir"
+	if mountpoint -q "$data_dir"; then return 0; fi
+	local device attempt
+	for ((attempt = 0; attempt < 30; attempt += 1)); do
+		device="$(find_data_device)"
+		[[ -n "$device" ]] && break
+		sleep 2
+	done
+	if [[ -z "${device:-}" ]]; then
+		echo "Data volume $data_volume_id is not attached yet." >&2
+		return 1
+	fi
+	# Never format a volume that already holds a filesystem.
+	if ! blkid "$device" >/dev/null 2>&1; then mkfs.xfs -L biz-data "$device" >/dev/null; fi
+	grep -q '^LABEL=biz-data ' /etc/fstab || echo "LABEL=biz-data $data_dir xfs defaults,nofail 0 2" >>/etc/fstab
+	mount "$data_dir"
+}
+
+# One-time move of an existing database from the legacy Docker volume onto the data volume. A backup is taken
+# first, MySQL is stopped cleanly for the copy, and the old volume is kept untouched as a fallback.
+migrate_mysql_to_data_volume() {
+	echo "Moving the MySQL data directory to the data volume..."
+	if ! "$host_dir/backup.sh"; then
+		echo "Pre-migration backup failed; leaving MySQL on the root volume." >&2
+		return 1
+	fi
+	if ! docker stop --time 120 biz-mysql >/dev/null; then
+		echo "Could not stop biz-mysql cleanly; leaving MySQL on the root volume." >&2
+		return 1
+	fi
+	rm -rf "$mysql_data_dir.partial"
+	mkdir -p "$mysql_data_dir.partial"
+	if docker run --rm --user root -v biz_mysql:/from:ro -v "$mysql_data_dir.partial":/to "$mysql_image" cp -a /from/. /to/ \
+		&& [[ -d "$mysql_data_dir.partial/mysql" ]]; then
+		mv "$mysql_data_dir.partial" "$mysql_data_dir"
+		touch "$mysql_moved_marker"
+		echo "MySQL data copied to $mysql_data_dir; the old biz_mysql volume is kept as a fallback."
+		return 0
+	fi
+	echo "Copying the MySQL data failed; restarting MySQL on the root volume." >&2
+	rm -rf "$mysql_data_dir.partial"
+	docker start biz-mysql >/dev/null
+	return 1
+}
+
+mysql_storage_args=(-v biz_mysql:/var/lib/mysql)
+if mount_data_volume; then
+	if [[ -f "$mysql_moved_marker" ]] || ! docker volume inspect biz_mysql >/dev/null 2>&1; then
+		mkdir -p "$mysql_data_dir"
+		touch "$mysql_moved_marker"
+		use_data_volume=true
+	elif migrate_mysql_to_data_volume; then
+		use_data_volume=true
+	else
+		use_data_volume=false
+	fi
+	# --mount, unlike -v, refuses to start (instead of silently creating an empty directory) if the path is missing.
+	if [[ "$use_data_volume" == true ]]; then
+		mysql_storage_args=(--mount "type=bind,source=$mysql_data_dir,target=/var/lib/mysql")
+	fi
+elif [[ -f "$mysql_moved_marker" ]]; then
+	echo "MySQL lives on the data volume but it is not mounted; refusing to start it on stale data." >&2
+	exit 1
+fi
+
 ensure_container biz-mysql "$mysql_image" /opt/biz/mysql.env \
-	--env-file mysql.env -v biz_mysql:/var/lib/mysql -p 127.0.0.1:3306:3306 \
+	--env-file mysql.env "${mysql_storage_args[@]}" -p 127.0.0.1:3306:3306 \
 	"$mysql_image" \
 	--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci \
 	--innodb-buffer-pool-size=64M --performance-schema=OFF --max-connections=30 --skip-name-resolve

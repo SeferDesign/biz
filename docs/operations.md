@@ -32,3 +32,28 @@ GitHub. Run it on demand from the Actions tab, or locally with AWS credentials v
 `DUMP_FILE=/path/to/backup.sql.gz` to check a dump you already have.
 
 The role is created by the CDK stack, so the first run only works after that stack change has been deployed.
+
+## Database volume and snapshots
+
+MySQL's data directory lives on a dedicated 10 GiB encrypted gp3 EBS volume (stack output `DataVolumeId`), mounted at
+`/opt/biz/data` (data in `/opt/biz/data/mysql`). The volume is retained if the stack is deleted, has its own disk-usage
+alarm (`DataDiskAlarm`), and is snapshotted daily at 09:30 UTC by Data Lifecycle Manager, keeping seven. Snapshots are
+crash-consistent: MySQL recovers from one like it would from a power cut. They restore a whole database in minutes; the
+nightly S3 dumps remain the way back from a logical mistake.
+
+**First deploy after this change moves the data.** `cdk/host/deploy.sh` formats the new volume (only if it is blank),
+mounts it, and, if the database still lives in the old `biz_mysql` Docker volume, takes a backup, stops MySQL cleanly,
+copies the files across, and restarts it on the new volume. Expect about a minute of downtime once. If the backup or the
+copy fails, MySQL keeps running on the old volume and the next deploy tries again. The old `biz_mysql` volume is left in
+place as a fallback; once you are happy, free the space with `docker volume rm biz_mysql` on the host.
+
+Once the move has happened a marker file (`/opt/biz/mysql-on-data-volume`) is written, and a deploy refuses to start
+MySQL if the data volume is not mounted, rather than starting it on the stale old copy.
+
+**Growing the volume:** raise `Size.gibibytes(10)` in `cdk/lib/biz-stack.ts`, deploy, then on the host run
+`xfs_growfs /opt/biz/data`.
+
+**Restoring from a snapshot:** create a volume from the snapshot in the instance's availability zone, stop `biz-mysql`,
+unmount `/opt/biz/data`, swap the attached volume (CloudFormation owns the attachment, so update the stack to point at
+the new volume or restore into the existing one by detaching it first), mount it, and start `biz-mysql`. For most
+incidents, `cdk/host/restore.sh` with the latest S3 dump is simpler.
