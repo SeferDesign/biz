@@ -27,6 +27,7 @@
     "openapi:validate": "npm run openapi:validate --workspace @seferbiz/api"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.2"
+    "playwright-core": "^1.65.2",
+    "sharp": "^0.35.5"
   }
 }

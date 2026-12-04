@@ -2,6 +2,7 @@
 // docs/screenshots and refreshes the screenshot table in README.md.
 // Usage: node scripts/screenshots.mjs   (normally run through `npm run docs:screenshots`)
 import { chromium, devices } from 'playwright-core';
+import sharp from 'sharp';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,8 +29,8 @@ const schemes = ['light', 'dark'];
 const concurrency = Math.max(1, Number(process.env.SCREENSHOT_CONCURRENCY) || 4);
 // Every shot is exactly one screen: a 16:9 monitor for desktop and an iPhone for mobile.
 const viewports = [
-  { name: 'desktop', context: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.5 } },
-  { name: 'mobile', context: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 } }
+  { name: 'desktop', context: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 } },
+  { name: 'mobile', context: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 3 } }
 ];
 
 async function launch() {
@@ -151,6 +152,17 @@ try {
 } finally {
   await browser.close();
 }
+// Re-encode every PNG losslessly (same pixels, smaller files) to keep the repo from growing with each refresh.
+const optimized = { before: 0, after: 0 };
+for (const name of await readdir(stagingDir)) {
+  const file = path.join(stagingDir, name);
+  const original = await readFile(file);
+  const smaller = await sharp(original).png({ compressionLevel: 9, effort: 10, palette: false }).toBuffer();
+  optimized.before += original.length;
+  optimized.after += Math.min(original.length, smaller.length);
+  if (smaller.length < original.length) await writeFile(file, smaller);
+}
+console.log(`Optimized PNGs: ${(optimized.before / 1e6).toFixed(1)} MB -> ${(optimized.after / 1e6).toFixed(1)} MB`);
 // Replace the old screenshots only once every new one was captured.
 await mkdir(outputDir, { recursive: true });
 for (const name of await readdir(outputDir)) {
