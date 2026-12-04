@@ -7,14 +7,27 @@ An internal tool that allows tracking of clients, invoices, vendors, expenses, a
 
 Generated from the demo seed data by `npm run docs:screenshots`.
 
+### Light
+
 | Page | Desktop | Mobile |
 | --- | --- | --- |
-| Dashboard | <img src="docs/screenshots/dashboard-desktop.png" alt="Dashboard (desktop)" width="520"> | <img src="docs/screenshots/dashboard-mobile.png" alt="Dashboard (mobile)" width="170"> |
-| Invoices | <img src="docs/screenshots/invoices-desktop.png" alt="Invoices (desktop)" width="520"> | <img src="docs/screenshots/invoices-mobile.png" alt="Invoices (mobile)" width="170"> |
-| Recurring invoices | <img src="docs/screenshots/recurring-invoices-desktop.png" alt="Recurring invoices (desktop)" width="520"> | <img src="docs/screenshots/recurring-invoices-mobile.png" alt="Recurring invoices (mobile)" width="170"> |
-| Client | <img src="docs/screenshots/client-desktop.png" alt="Client (desktop)" width="520"> | <img src="docs/screenshots/client-mobile.png" alt="Client (mobile)" width="170"> |
-| Expenses | <img src="docs/screenshots/expenses-desktop.png" alt="Expenses (desktop)" width="520"> | <img src="docs/screenshots/expenses-mobile.png" alt="Expenses (mobile)" width="170"> |
-| Year | <img src="docs/screenshots/year-desktop.png" alt="Year (desktop)" width="520"> | <img src="docs/screenshots/year-mobile.png" alt="Year (mobile)" width="170"> |
+| Dashboard | <img src="docs/screenshots/dashboard-desktop.png" alt="Dashboard (desktop, light)" width="520"> | <img src="docs/screenshots/dashboard-mobile.png" alt="Dashboard (mobile, light)" width="170"> |
+| Invoices | <img src="docs/screenshots/invoices-desktop.png" alt="Invoices (desktop, light)" width="520"> | <img src="docs/screenshots/invoices-mobile.png" alt="Invoices (mobile, light)" width="170"> |
+| Recurring invoices | <img src="docs/screenshots/recurring-invoices-desktop.png" alt="Recurring invoices (desktop, light)" width="520"> | <img src="docs/screenshots/recurring-invoices-mobile.png" alt="Recurring invoices (mobile, light)" width="170"> |
+| Client | <img src="docs/screenshots/client-desktop.png" alt="Client (desktop, light)" width="520"> | <img src="docs/screenshots/client-mobile.png" alt="Client (mobile, light)" width="170"> |
+| Expenses | <img src="docs/screenshots/expenses-desktop.png" alt="Expenses (desktop, light)" width="520"> | <img src="docs/screenshots/expenses-mobile.png" alt="Expenses (mobile, light)" width="170"> |
+| Year | <img src="docs/screenshots/year-desktop.png" alt="Year (desktop, light)" width="520"> | <img src="docs/screenshots/year-mobile.png" alt="Year (mobile, light)" width="170"> |
+
+### Dark
+
+| Page | Desktop | Mobile |
+| --- | --- | --- |
+| Dashboard | <img src="docs/screenshots/dashboard-desktop-dark.png" alt="Dashboard (desktop, dark)" width="520"> | <img src="docs/screenshots/dashboard-mobile-dark.png" alt="Dashboard (mobile, dark)" width="170"> |
+| Invoices | <img src="docs/screenshots/invoices-desktop-dark.png" alt="Invoices (desktop, dark)" width="520"> | <img src="docs/screenshots/invoices-mobile-dark.png" alt="Invoices (mobile, dark)" width="170"> |
+| Recurring invoices | <img src="docs/screenshots/recurring-invoices-desktop-dark.png" alt="Recurring invoices (desktop, dark)" width="520"> | <img src="docs/screenshots/recurring-invoices-mobile-dark.png" alt="Recurring invoices (mobile, dark)" width="170"> |
+| Client | <img src="docs/screenshots/client-desktop-dark.png" alt="Client (desktop, dark)" width="520"> | <img src="docs/screenshots/client-mobile-dark.png" alt="Client (mobile, dark)" width="170"> |
+| Expenses | <img src="docs/screenshots/expenses-desktop-dark.png" alt="Expenses (desktop, dark)" width="520"> | <img src="docs/screenshots/expenses-mobile-dark.png" alt="Expenses (mobile, dark)" width="170"> |
+| Year | <img src="docs/screenshots/year-desktop-dark.png" alt="Year (desktop, dark)" width="520"> | <img src="docs/screenshots/year-mobile-dark.png" alt="Year (mobile, dark)" width="170"> |
 <!-- screenshots:end -->
 
 ## Running it locally

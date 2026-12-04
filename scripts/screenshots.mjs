@@ -1,4 +1,4 @@
-// Captures desktop and mobile screenshots of key pages from the running local stack into
+// Captures light and dark, desktop and mobile screenshots of key pages from the running local stack into
 // docs/screenshots and refreshes the screenshot table in README.md.
 // Usage: node scripts/screenshots.mjs   (normally run through `npm run docs:screenshots`)
 import { chromium, devices } from 'playwright-core';
@@ -23,6 +23,7 @@ const pages = [
   { slug: 'expenses', title: 'Expenses', path: '/expenses' },
   { slug: 'year', title: 'Year', path: `/years/${year}` }
 ];
+const schemes = ['light', 'dark'];
 // Desktop shots are full-page with the height capped (in CSS pixels) so long tables don't produce
 // enormous images. Mobile shots are exactly one iPhone screen.
 const viewports = [
@@ -41,28 +42,31 @@ async function launch() {
 async function signIn(browser) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  for (let attempt = 0; ; attempt += 1) {
+  // The dev server can be slow right after a restart, and submitting before the page has hydrated
+  // posts the form as a plain GET, so wait for the page to settle and retry the whole attempt.
+  for (let attempt = 1; ; attempt += 1) {
     try {
-      await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      await page.goto(`${baseUrl}/login`, { waitUntil: 'networkidle', timeout: 30000 });
       await page.waitForSelector('input[name="email"]', { timeout: 15000 });
+      await page.waitForTimeout(500);
+      await page.fill('input[name="email"]', email);
+      await page.fill('input[name="password"]', password);
+      await page.click('button[type="submit"]');
+      await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15000 });
       break;
     } catch (error) {
-      if (attempt >= 20) throw new Error(`The local stack is not reachable at ${baseUrl}. Start it with \`npm start\`. (${error.message})`);
+      if (attempt >= 8) throw new Error(`Could not sign in at ${baseUrl}. Is the local stack running (\`npm start\`) and seeded? (${error.message.split('\n')[0]})`);
       await page.waitForTimeout(3000);
     }
   }
-  await page.fill('input[name="email"]', email);
-  await page.fill('input[name="password"]', password);
-  await page.click('button[type="submit"]');
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30000 });
   const state = await context.storageState();
   await context.close();
   return state;
 }
 
-async function capture(browser, state, viewport, target) {
+async function capture(browser, state, viewport, scheme, target) {
   const context = await browser.newContext({
-    ...viewport.context, ignoreHTTPSErrors: true, storageState: state, reducedMotion: 'reduce', colorScheme: 'light'
+    ...viewport.context, ignoreHTTPSErrors: true, storageState: state, reducedMotion: 'reduce', colorScheme: scheme
   });
   const page = await context.newPage();
   await page.goto(`${baseUrl}${target.path}`, { waitUntil: 'networkidle', timeout: 60000 });
@@ -73,8 +77,8 @@ async function capture(browser, state, viewport, target) {
   await page.waitForTimeout(1500);
   // A page that failed to load shows an error alert; never publish that as documentation.
   const errors = await page.locator('[data-slot="alert"][role="alert"]').allInnerTexts();
-  if (errors.length) throw new Error(`${target.path} (${viewport.name}) shows an error: ${errors.join(' | ').replace(/\s+/g, ' ')}`);
-  const file = `${target.slug}-${viewport.name}.png`;
+  if (errors.length) throw new Error(`${target.path} (${viewport.name}, ${scheme}) shows an error: ${errors.join(' | ').replace(/\s+/g, ' ')}`);
+  const file = `${target.slug}-${viewport.name}${scheme === 'dark' ? '-dark' : ''}.png`;
   if (viewport.screenOnly) {
     await page.screenshot({ path: path.join(stagingDir, file) });
   } else {
@@ -89,19 +93,27 @@ async function capture(browser, state, viewport, target) {
 }
 
 function screenshotSection() {
-  const rows = pages.map((target) => {
-    const image = (name, width) => `<img src="docs/screenshots/${target.slug}-${name}.png" alt="${target.title} (${name})" width="${width}">`;
-    return `| ${target.title} | ${image('desktop', 520)} | ${image('mobile', 170)} |`;
-  });
+  const table = (scheme) => {
+    const suffix = scheme === 'dark' ? '-dark' : '';
+    const rows = pages.map((target) => {
+      const image = (name, width) => `<img src="docs/screenshots/${target.slug}-${name}${suffix}.png" alt="${target.title} (${name}, ${scheme})" width="${width}">`;
+      return `| ${target.title} | ${image('desktop', 520)} | ${image('mobile', 170)} |`;
+    });
+    return ['| Page | Desktop | Mobile |', '| --- | --- | --- |', ...rows];
+  };
   return [
     '<!-- screenshots:start -->',
     '## Screenshots',
     '',
     'Generated from the demo seed data by `npm run docs:screenshots`.',
     '',
-    '| Page | Desktop | Mobile |',
-    '| --- | --- | --- |',
-    ...rows,
+    '### Light',
+    '',
+    ...table('light'),
+    '',
+    '### Dark',
+    '',
+    ...table('dark'),
     '<!-- screenshots:end -->'
   ].join('\n');
 }
@@ -123,10 +135,12 @@ await mkdir(stagingDir, { recursive: true });
 const browser = await launch();
 try {
   const state = await signIn(browser);
-  for (const viewport of viewports) {
-    for (const target of pages) {
-      console.log(`Capturing ${target.slug} (${viewport.name})`);
-      await capture(browser, state, viewport, target);
+  for (const scheme of schemes) {
+    for (const viewport of viewports) {
+      for (const target of pages) {
+        console.log(`Capturing ${target.slug} (${viewport.name}, ${scheme})`);
+        await capture(browser, state, viewport, scheme, target);
+      }
     }
   }
 } catch (error) {
@@ -143,4 +157,4 @@ for (const name of await readdir(outputDir)) {
 await cp(stagingDir, outputDir, { recursive: true });
 await rm(stagingDir, { recursive: true, force: true });
 await updateReadme();
-console.log(`Updated ${pages.length * viewports.length} screenshots in docs/screenshots and README.md`);
+console.log(`Updated ${pages.length * viewports.length * schemes.length} screenshots in docs/screenshots and README.md`);
