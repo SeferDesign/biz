@@ -18,3 +18,17 @@ which publishes to the `Biz/Host` CloudWatch namespace. `BackupAgeHours` is publ
 so a new stack alarms until its first nightly backup completes.
 
 Rough cost: about $0.10 per alarm per month, $0.30 per custom metric, and about $0.50 per Route 53 health check.
+
+## Backups and restore verification
+
+`biz-backup.timer` streams a gzipped `mysqldump` to the backup bucket nightly (08:00 UTC); objects expire after 30 days.
+`cdk/host/restore.sh [latest|<key>]` restores one onto the live host.
+
+A backup nobody has restored is only a hope, so the **Verify backup** workflow (`.github/workflows/verify-backup.yml`)
+runs every Monday at 09:17 UTC. It assumes the read-only `biz-prod-github-backup-verify` role, downloads the newest
+dump, loads it into a throwaway `mysql` container, and checks the key tables exist and the `users`, `clients` and
+`invoices` tables have rows. It also fails if the newest backup is more than 36 hours old. A failed run is emailed by
+GitHub. Run it on demand from the Actions tab, or locally with AWS credentials via `scripts/verify-backup.sh`. Set
+`DUMP_FILE=/path/to/backup.sql.gz` to check a dump you already have.
+
+The role is created by the CDK stack, so the first run only works after that stack change has been deployed.

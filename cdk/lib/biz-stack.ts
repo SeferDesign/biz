@@ -394,6 +394,21 @@ export class BizStack extends Stack {
         }),
       );
       new CfnOutput(this, 'GitHubDeployRoleArn', { value: githubDeployRole.roleArn });
+
+      // Read-only: lets the scheduled "Verify backup" workflow download the newest dump and find the bucket's name.
+      const githubBackupVerifyRole = new iam.Role(this, 'GitHubBackupVerifyRole', {
+        roleName: `${this.stackName}-github-backup-verify`,
+        assumedBy: new iam.WebIdentityPrincipal(githubOidc.oidcProviderArn, {
+          StringEquals: {
+            'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+            'token.actions.githubusercontent.com:sub': ['main', 'master'].map(
+              (branch) => `repo:${props.githubRepository}:ref:refs/heads/${branch}`,
+            ),
+          },
+        }),
+      });
+      backupBucket.grantRead(githubBackupVerifyRole);
+      deployParameter.grantRead(githubBackupVerifyRole);
     }
 
     new CfnOutput(this, 'AlertsTopicArn', { value: alertTopic.topicArn });
