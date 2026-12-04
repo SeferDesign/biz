@@ -22,7 +22,9 @@ export default async function YearsPage({ searchParams }) {
         { key: 'year', label: 'Year', render: (year) => <Link className="table-link" href={`/years/${year.year}`}>{year.year}</Link> },
         { key: 'taxrate', label: 'Tax rate', render: (year) => `${(Number(year.taxrate || 0) * 100).toFixed(1)}%` },
         { key: 'goal_year', label: 'Annual goal', className: 'numeric-cell', render: (year) => formatMoney(year.goal_year) },
-        { key: 'monthly_goal', label: 'Monthly goal', className: 'numeric-cell', render: (year) => formatMoney((Number(year.goal_year) || 0) / 12) }
+        { key: 'monthly_goal', label: 'Monthly goal', className: 'numeric-cell', render: (year) => formatMoney((Number(year.goal_year) || 0) / 12) },
+        { key: 'expenses_total', label: 'Expenses', className: 'numeric-cell', render: (year) => formatMoney(year.expenses_total) },
+        { key: 'income_total', label: 'Revenue', className: 'numeric-cell', render: (year) => formatMoney(year.income_total) }
       ]}
     />
   );

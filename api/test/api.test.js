@@ -1282,6 +1282,8 @@ test('year endpoints return records and report totals', async () => {
 
   assert.equal(years.status, 200);
   assert.equal(years.body[0].year, 2025);
+  assert.equal(years.body[0].income_total, 2150);
+  assert.equal(years.body[0].expenses_total, 102.49);
   assert.equal(income.body.total, 2150);
   assert.equal(yearExpenses.body.total, 102.49);
   assert.equal(yearExpenses.body.expenses.some((expense) => expense.name === 'Planned equipment'), false);

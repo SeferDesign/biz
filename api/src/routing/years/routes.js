@@ -31,8 +31,17 @@ export default function yearsRouter(store) {
   const router = Router();
 
   router.get('/years', async (req, res) => {
-    const years = (await store.getSnapshot({ years: true })).years;
-    return res.json([...years].sort((left, right) => right.year - left.year));
+    const snapshot = await store.getSnapshot({
+      years: true, invoices: ['date', 'paiddate', 'paid', 'status', 'cost'],
+      expenses: ['date', 'cost', 'is_planned']
+    });
+    return res.json(snapshot.years
+      .map((year) => ({
+        ...year,
+        expenses_total: sum(yearExpenses(year.year, snapshot.expenses).map((expense) => expense.cost)),
+        income_total: sum(yearIncome(year.year, snapshot.invoices).map(invoiceAmount))
+      }))
+      .sort((left, right) => right.year - left.year));
   });
 
   router.get('/years/new', (req, res) => {
