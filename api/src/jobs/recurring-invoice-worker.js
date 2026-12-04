@@ -1,0 +1,109 @@
+import { sendInvoiceEmail as deliverInvoiceEmail } from '../email/invoice-mailer.js';
+import { expandInvoiceTemplate } from '../recurring/invoice-template.js';
+import { historyFields, writeHistory } from '../routing/shared/history.js';
+
+const schedulerRequest = { authSource: 'scheduler' };
+const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
+const deliveryClientFields = [
+  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
+  'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
+];
+const money = (value) => Math.round(value * 100) / 100;
+
+function buildLines(rule, client) {
+  return (rule.line_items || []).map((line) => {
+    const hours = line.hours ?? null;
+    const rate = line.rate ?? (hours !== null && client.currentrate != null ? Number(client.currentrate) : null);
+    const total = line.total ?? (hours !== null && rate !== null ? money(hours * rate) : 0);
+    return {
+      description: expandInvoiceTemplate(line.description, rule.run_date) || null,
+      hours, rate, total, hourly: hours !== null
+    };
+  });
+}
+
+async function emailInvoice(store, invoiceId, sendInvoiceEmail) {
+  const invoice = await store.getInvoice(invoiceId, deliveryInvoiceFields);
+  const [client, lines] = await Promise.all([
+    store.getClient(invoice.client_id, deliveryClientFields),
+    store.getInvoiceLines(invoiceId)
+  ]);
+  const [invoiceToken, clientToken] = await Promise.all([
+    invoice.access_token || store.ensureInvoiceAccessToken(invoiceId),
+    client.access_token || store.ensureClientAccessToken(client.id)
+  ]);
+  if (!invoice.access_token) invoice.access_token = invoiceToken;
+  if (!client.access_token) client.access_token = clientToken;
+  const result = await sendInvoiceEmail({ invoice, client, lines });
+  await store.recordInvoiceEmailSend(invoiceId, result?.recipient || client.email || client.email_accounting);
+  const updated = await store.updateInvoice(invoiceId, { status: 'sent' }, ['status']);
+  await writeHistory(store, schedulerRequest, {
+    entityType: 'invoice', entityId: invoiceId, action: 'email_sent', changeMode: 'updated',
+    before: { status: 'draft' }, after: { status: updated.status }, fields: ['status']
+  });
+}
+
+async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoiceEmail) {
+  const client = await store.getClient(rule.client_id);
+  if (!client) throw new Error('Client not found');
+  const lines = buildLines({ ...rule, run_date: runDate }, client);
+  const invoice = await store.createInvoice({
+    client_id: rule.client_id,
+    date: runDate,
+    cost: money(lines.reduce((sum, line) => sum + Number(line.total), 0)),
+    status: 'draft',
+    paid: false,
+    currency: rule.currency || 'USD',
+    description: expandInvoiceTemplate(rule.description, runDate) || null
+  });
+  await store.replaceInvoiceLines(invoice.id, lines);
+  await writeHistory(store, schedulerRequest, {
+    entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice
+  });
+  let error = null;
+  if (rule.delivery === 'send') {
+    try {
+      await emailInvoice(store, invoice.id, sendInvoiceEmail);
+    } catch (cause) {
+      error = `Invoice #${invoice.id} was created but not sent: ${cause.message}`;
+    }
+  }
+  return { invoice_id: invoice.id, error };
+}
+
+export async function processDueRecurringInvoices(store, { sendInvoiceEmail = deliverInvoiceEmail, now = new Date() } = {}) {
+  const claims = await store.claimDueRecurringInvoiceRuns(now);
+  let created = 0;
+  for (const claim of claims) {
+    let result;
+    try {
+      result = await createInvoiceForRun(store, claim, sendInvoiceEmail);
+      created += 1;
+    } catch (cause) {
+      result = { invoice_id: null, error: cause.message };
+      console.error(`Could not create recurring invoice "${claim.rule.name}" for ${claim.run_date}: ${cause.message}`);
+    }
+    await store.recordRecurringInvoiceRun(claim.rule.id, { run_date: claim.run_date, ...result });
+  }
+  return created;
+}
+
+export function startRecurringInvoiceWorker(store, options = {}, intervalMs = 60_000) {
+  let running = false;
+  const processDue = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const created = await processDueRecurringInvoices(store, options);
+      if (created) console.info(`Created ${created} recurring invoice${created === 1 ? '' : 's'}`);
+    } catch (error) {
+      console.error(`Could not process recurring invoices: ${error.message}`);
+    } finally {
+      running = false;
+    }
+  };
+  void processDue();
+  const timer = setInterval(processDue, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}

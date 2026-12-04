@@ -8,7 +8,7 @@ import { formatHistoryValue, historyActorLabel, historyChangeSides, historyRecor
 
 export const metadata = { title: 'Change History' };
 
-const entityTypes = ['client', 'invoice', 'expense', 'recurring_expense', 'vendor', 'year'];
+const entityTypes = ['client', 'invoice', 'expense', 'recurring_expense', 'recurring_invoice', 'vendor', 'year'];
 
 function describeChanges(changes, action) {
   const entries = Object.entries(changes || {});

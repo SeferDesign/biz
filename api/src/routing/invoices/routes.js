@@ -47,7 +47,9 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const pagination = parsePagination(req.query);
     if (pagination === false) return res.status(400).json({ error: 'Invalid pagination parameters' });
     if (pagination) {
-      const result = await store.listInvoices(pagination);
+      const filter = req.query.future === 'true' ? 'future' : req.query.inactive === 'true' ? 'inactive'
+        : req.query.recent === 'true' ? 'recent' : 'all';
+      const result = await store.listInvoices({ ...pagination, filter });
       const items = result.items.map((invoice) => withInvoiceDisplayIds(invoice, invoice.client_name));
       return res.json({ items, total: result.total, page: pagination.page, pageSize: pagination.pageSize });
     }

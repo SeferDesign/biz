@@ -1,0 +1,34 @@
+import RecordForm from '../../../../components/RecordForm.js';
+import Notice from '../../../../components/Notice.js';
+import { browserApiBaseUrl } from '../../../../lib/api.js';
+import { getApiData } from '../../../../lib/api-server.js';
+import { recurringInvoiceFields } from '../../../../lib/record-fields.js';
+
+export const metadata = { title: 'New Recurring Invoice' };
+
+export default async function NewRecurringInvoicePage() {
+  const result = await getApiData('/clients');
+  if (result.error) return <Notice title="Recurring invoices unavailable">{result.error}</Notice>;
+  const clients = result.data || [];
+  return (
+    <RecordForm
+      title="New recurring invoice"
+      description="Create an invoice for a client on the same day every month, either as a draft or emailed right away. A line item with hours but no rate uses the client's hourly rate when the invoice is created."
+      fields={recurringInvoiceFields(clients)}
+      initialValues={{
+        client_id: clients[0]?.id ?? '',
+        day_of_month: '1',
+        run_time: '09:00',
+        delivery: 'draft',
+        currency: 'USD',
+        start_date: new Date().toISOString().slice(0, 10)
+      }}
+      endpoint={`${browserApiBaseUrl}/recurring-invoices`}
+      lineItemsEnabled
+      lineItemsInPayload
+      expandTemplates={false}
+      returnTo="/invoices/recurring"
+      submitLabel="Create recurring invoice"
+    />
+  );
+}

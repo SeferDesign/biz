@@ -25,7 +25,7 @@ function initialValue(field, initialValues) {
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
-export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, lineItemsEnabled = false, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
+export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
   const router = useRouter();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field, initialValues)])));
   const [lineItems, setLineItems] = useState(() => initialLines.map((line) => ({
@@ -80,7 +80,7 @@ export default function RecordForm({ title, description, fields, initialValues =
     const end = hasFocus ? textarea.selectionEnd : current.length;
     const before = current.slice(0, start);
     const after = current.slice(end);
-    const description = expandInvoiceTemplate(template.description);
+    const description = expandTemplates ? expandInvoiceTemplate(template.description) : template.description;
     const prefix = before && !before.endsWith('\n') ? '\n' : '';
     const suffix = after && !description.endsWith('\n') ? '\n' : '';
     const next = `${before}${prefix}${description}${suffix}${after}`;
@@ -116,7 +116,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           description: line.description.trim() || null,
           hours,
           rate,
-          total: line.total !== '' ? Number(line.total) : hours !== null && rate !== null ? hours * rate : 0
+          total: line.total !== '' ? Number(line.total) : hours !== null && rate !== null ? hours * rate : lineItemsInPayload ? null : 0
         };
       });
   }
@@ -125,7 +125,7 @@ export default function RecordForm({ title, description, fields, initialValues =
     return Object.fromEntries(fields.map((field) => {
       const value = values[field.name];
       if (lineItemsEnabled && field.name === 'cost') {
-        return [field.name, lines.reduce((total, line) => total + line.total, 0)];
+        return [field.name, lines.reduce((total, line) => total + (line.total ?? 0), 0)];
       }
       if (field.type === 'checkbox') return [field.name, Boolean(value)];
       if (field.type === 'months') return [field.name, value.map(Number)];
@@ -155,7 +155,7 @@ export default function RecordForm({ title, description, fields, initialValues =
         method: saveMethod,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(getPayload(lines))
+        body: JSON.stringify(lineItemsInPayload ? { ...getPayload(lines), line_items: lines } : getPayload(lines))
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -164,7 +164,7 @@ export default function RecordForm({ title, description, fields, initialValues =
         return;
       }
       const invoiceId = body?.id ?? initialValues.id;
-      if (lineItemsEnabled) {
+      if (lineItemsEnabled && !lineItemsInPayload) {
         if (saveMethod === 'POST' && invoiceId) {
           setSaveEndpoint(`${endpoint}/${invoiceId}`);
           setSaveMethod('PATCH');
@@ -224,7 +224,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   }
 
   const linePayload = lineItemsEnabled ? getLinePayload() : [];
-  const lineItemsTotal = linePayload.reduce((total, line) => total + line.total, 0);
+  const lineItemsTotal = linePayload.reduce((total, line) => total + (line.total ?? 0), 0);
   const selectedClientRate = fields
     .find((field) => field.name === 'client_id')?.options
     ?.find((option) => String(option.value) === String(values.client_id))?.rate;
@@ -305,6 +305,7 @@ export default function RecordForm({ title, description, fields, initialValues =
               required={field.required}
               onChange={(event) => setField(field.name, event.target.value)}
             />
+            {field.helpText && <span className="form-help">{field.helpText}</span>}
           </div>
         ) : (
           <label className={`form-field${field.wide ? ' form-field-wide' : ''}`} key={field.name}>

@@ -883,6 +883,26 @@ test('resource lists support pagination without changing unpaged responses', asy
   assert.equal((await request(app).get('/v1/invoices?page=0')).status, 400);
 });
 
+test('paged invoice lists can filter recent, past, and upcoming invoices', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const daysFromToday = (days) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const create = (date, status = 'draft') => request(app).post('/v1/invoices').send({ client_id: 1, date, cost: 10, status });
+  const upcoming = (await create(daysFromToday(10))).body;
+  const recentPaid = (await create(daysFromToday(-5), 'paid')).body;
+  const staleUnpaid = (await create(daysFromToday(-800), 'sent')).body;
+  const ids = async (query) => (await request(app).get(`/v1/invoices?page=1&page_size=50&${query}`)).body.items.map((invoice) => invoice.id);
+
+  assert.deepEqual(await ids('future=true'), [upcoming.id]);
+  const recent = await ids('recent=true');
+  assert.ok(recent.includes(recentPaid.id) && recent.includes(staleUnpaid.id));
+  assert.ok(!recent.includes(upcoming.id));
+  assert.ok(!recent.includes(3), 'old paid invoices are not recent');
+  const past = await ids('inactive=true');
+  assert.ok(past.includes(3) && past.includes(staleUnpaid.id) && !past.includes(upcoming.id));
+  assert.ok((await ids('')).includes(upcoming.id));
+});
+
 test('recurring expense rules create a planned occurrence and support pausing and resuming', async () => {
   const app = createTestApp();
   const missingVendor = await request(app).post('/v1/recurring-expenses').send({
