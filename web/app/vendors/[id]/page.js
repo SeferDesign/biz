@@ -6,6 +6,7 @@ import Notice from '../../../components/Notice.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import { browserApiBaseUrl, formatMoney, formatTableDate, newestExpensesFirst, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
+import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Vendor Details' };
 
@@ -25,6 +26,7 @@ export default async function VendorDetailPage({ params, searchParams }) {
     .sort(newestExpensesFirst);
   return (
     <>
+      <BreadcrumbLabel label={vendor.name} />
       <div className="page-heading">
         <div><h1>{vendor.name}</h1><p className="page-description">{vendor.category || 'Uncategorized vendor'}</p></div>
         <div className="heading-actions">

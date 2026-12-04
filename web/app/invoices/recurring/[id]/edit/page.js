@@ -4,6 +4,7 @@ import RecordForm from '../../../../../components/RecordForm.js';
 import { browserApiBaseUrl } from '../../../../../lib/api.js';
 import { getApiData } from '../../../../../lib/api-server.js';
 import { recurringInvoiceFields } from '../../../../../lib/record-fields.js';
+import BreadcrumbLabel from '../../../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Edit Recurring Invoice' };
 
@@ -17,6 +18,8 @@ export default async function EditRecurringInvoicePage({ params }) {
   if (ruleResult.error) return <Notice title="Recurring invoice unavailable">{ruleResult.error}</Notice>;
   const rule = ruleResult.data;
   return (
+    <>
+    <BreadcrumbLabel label={rule.name} />
     <RecordForm
       title="Edit recurring invoice"
       description="Changes to the schedule take effect from the next run. Invoices already created are not changed."
@@ -35,5 +38,6 @@ export default async function EditRecurringInvoicePage({ params }) {
       returnTo="/invoices/recurring"
       submitLabel="Save recurring invoice"
     />
+    </>
   );
 }

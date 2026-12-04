@@ -8,6 +8,7 @@ import ClientPortalLinkPanel from '../../../components/ClientPortalLinkPanel.js'
 import Notice from '../../../components/Notice.js';
 import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
+import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Client Details' };
 
@@ -50,6 +51,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
 
   return (
     <>
+      <BreadcrumbLabel label={client.name} />
       <div className="page-heading">
         <div><h1>{client.name || 'Unnamed client'}</h1></div>
         {!accessToken && (

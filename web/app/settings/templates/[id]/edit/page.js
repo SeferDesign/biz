@@ -5,6 +5,7 @@ import { browserApiBaseUrl } from '../../../../../lib/api.js';
 import { getApiData } from '../../../../../lib/api-server.js';
 import { invoiceTemplateFields } from '../../../../../lib/record-fields.js';
 import { Card, CardContent } from '../../../../../components/ui/card.js';
+import BreadcrumbLabel from '../../../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Edit Invoice Template' };
 
@@ -21,6 +22,8 @@ export default async function EditInvoiceTemplatePage({ params }) {
   if (!template) notFound();
 
   return (
+    <>
+    <BreadcrumbLabel label={template.name} />
     <Card className="mx-auto w-full max-w-4xl">
       <CardContent className="pt-6">
         <RecordForm
@@ -35,5 +38,6 @@ export default async function EditInvoiceTemplatePage({ params }) {
         />
       </CardContent>
     </Card>
+    </>
   );
 }

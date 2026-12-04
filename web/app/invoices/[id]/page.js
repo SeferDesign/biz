@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { emptyValue, browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import { iconColors } from '../../../lib/icon-colors.js';
+import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Invoice Details' };
 
@@ -92,6 +93,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
   );
   return (
     <>
+      <BreadcrumbLabel label={`Invoice #${invoice.id}`} />
       {paymentResult && (
         <Notice
           className="mb-6"

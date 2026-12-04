@@ -5,6 +5,7 @@ import ResourceActions from '../../../components/ResourceActions.js';
 import { emptyValue, browserApiBaseUrl, formatDate, formatMoney } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import Notice from '../../../components/Notice.js';
+import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Expense Details' };
 
@@ -28,6 +29,7 @@ export default async function ExpenseDetailPage({ params }) {
   const vendor = (vendorResult.data || []).find((item) => Number(item.id) === Number(expense.vendor_id));
   return (
     <>
+      <BreadcrumbLabel label={expense.name} />
       <div className="page-heading">
         <div><h1>{expense.name}</h1><p className="page-description">{formatDate(expense.date)}</p></div>
         <ResourceActions editHref={`/expenses/${expense.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/expenses/${expense.id}`} returnTo="/expenses" label="expense" />
