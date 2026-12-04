@@ -7,7 +7,7 @@ export const historyFields = {
   client: ['parent_id', 'name', 'contact', 'site_url', 'logo', 'address1', 'address2', 'zipcode', 'city', 'state',
     'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
     'preferred_paymenttype', 'currentrate', 'payment_terms'],
-  invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency'],
+  invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency', 'scheduled_date', 'scheduled_time'],
   invoiceLine: ['description', 'hours', 'rate', 'total', 'hourly', 'discount'],
   expense: ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'],
   recurringExpense: ['name', 'vendor_id', 'cost', 'account', 'interval_unit', 'interval_count', 'start_date', 'end_date'],

@@ -927,6 +927,39 @@ test('triage items can be dismissed and restored', async () => {
   assert.equal((await triage()).drafts.count, 1);
 });
 
+test('invoices can be scheduled as drafts and are emailed once at their send time', async () => {
+  const store = createMemoryStore();
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN, buildEnv: 'local' });
+  const base = { client_id: 1, date: '2026-03-10', cost: 100, status: 'draft' };
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_time: '09:00' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10', scheduled_time: '9am' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, status: 'sent', scheduled_date: '2026-03-10', scheduled_time: '09:00' })).status, 400);
+  const created = await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10', scheduled_time: '09:00' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.scheduled_time, '09:00');
+  const sent = [];
+  const sendInvoiceEmail = async ({ invoice }) => { sent.push(invoice.id); return { recipient: 'billing@acme.com' }; };
+  const { processDueScheduledInvoices } = await import('../src/jobs/recurring-invoice-worker.js');
+  const original = process.env.TZ;
+  process.env.TZ = 'UTC';
+  try {
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T08:59:00Z') }), 0);
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T09:00:00Z') }), 1);
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T09:05:00Z') }), 0);
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+  assert.deepEqual(sent, [created.body.id]);
+  const invoice = (await request(app).get(`/v1/invoices/${created.body.id}`)).body;
+  assert.equal(invoice.status, 'sent');
+  assert.equal(invoice.scheduled_date, null);
+  const later = await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-12', scheduled_time: '09:00' });
+  const cancelled = await request(app).patch(`/v1/invoices/${later.body.id}`).send({ status: 'sent' });
+  assert.equal(cancelled.body.scheduled_date, null);
+});
+
 test('paged invoice lists can filter recent, past, and upcoming invoices', async () => {
   const app = createTestApp();
   const today = businessDate();

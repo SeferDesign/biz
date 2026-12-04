@@ -362,6 +362,14 @@ export function createMemoryStore() {
       });
       return { items, total: filtered.length };
     },
+    async claimDueScheduledInvoices(now = new Date()) {
+      const today = businessDate(now);
+      const nowTime = businessTime(now);
+      const due = snapshot.invoices.filter((invoice) => invoice.status === 'draft' && !invoice.paid && invoice.scheduled_date &&
+        (invoice.scheduled_date < today || (invoice.scheduled_date === today && invoice.scheduled_time <= nowTime)));
+      for (const invoice of due) Object.assign(invoice, { scheduled_date: null, scheduled_time: null });
+      return due.map((invoice) => invoice.id);
+    },
     async listTriageDismissals() {
       return [...triageDismissals];
     },
@@ -387,7 +395,7 @@ export function createMemoryStore() {
         };
       };
       return {
-        drafts: section((invoice) => invoice.status === 'draft', dismissed.drafts),
+        drafts: section((invoice) => invoice.status === 'draft' && !invoice.scheduled_date, dismissed.drafts),
         overdue: section((invoice) => invoice.status === 'sent' && String(invoice.date || '9999') <= overdueBefore, dismissed.overdue)
       };
     },
@@ -914,7 +922,12 @@ export function createMemoryStore() {
     },
     async updateInvoice(id, updates, fields = true) {
       const invoice = snapshot.invoices.find((item) => item.id === Number(id));
-      if (invoice) Object.assign(invoice, updates);
+      if (invoice) {
+        Object.assign(invoice, updates);
+        if (updates.status !== undefined && updates.status !== 'draft') {
+          Object.assign(invoice, { scheduled_date: null, scheduled_time: null });
+        }
+      }
       return this.getInvoice(id, fields);
     },
     async deleteInvoice(id) {

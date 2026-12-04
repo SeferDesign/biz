@@ -4,7 +4,7 @@ import InvoiceActions from '../../components/InvoiceActions.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import { ButtonGroup } from '../../components/ui/button-group.js';
-import { formatMoney, formatTableDate, invoiceStatus, parsePage } from '../../lib/api.js';
+import { formatMoney, formatTableDate, parsePage, invoiceDisplayStatus } from '../../lib/api.js';
 import { getApiData } from '../../lib/api-server.js';
 
 export const metadata = { title: 'Invoices' };
@@ -96,7 +96,7 @@ export default async function InvoicesPage({ searchParams }) {
               ? <Link className="table-link" href={`/clients/${invoice.client_id}`}>{invoice.client_name}</Link>
               : `Client ${invoice.client_id || '-'}`;
           } },
-          { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceStatus(invoice)} /> },
+          { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceDisplayStatus(invoice)} /> },
           { key: 'paiddate', label: 'Paid date', className: 'date-cell', render: (invoice) => formatTableDate(invoice.paiddate) },
           { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (invoice) => formatMoney(invoice.cost ?? invoice.total, invoice.currency) },
           { key: 'actions', label: 'Actions', render: (invoice) => <InvoiceActions invoice={invoice} compact /> }

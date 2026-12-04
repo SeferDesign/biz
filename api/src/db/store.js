@@ -567,6 +567,36 @@ export class MySqlStore {
     return { items: rows, total: Number(countRows[0].total) };
   }
 
+  // Claims drafts whose scheduled send time has arrived by clearing the schedule,
+  // so each one is sent at most once.
+  async claimDueScheduledInvoices(now = new Date()) {
+    const today = businessDate(now);
+    const nowTime = businessTime(now);
+    const connection = await this.database.getConnection();
+    let transactionStarted = false;
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+      const [rows] = await connection.execute(
+        `SELECT id, scheduled_date, scheduled_time FROM invoices
+         WHERE status = 'draft' AND paid = FALSE AND scheduled_date IS NOT NULL
+           AND (scheduled_date < ? OR (scheduled_date = ? AND scheduled_time <= ?))
+         ORDER BY scheduled_date, scheduled_time, id FOR UPDATE`, [today, today, nowTime]
+      );
+      for (const row of rows) {
+        await connection.execute('UPDATE invoices SET scheduled_date = NULL, scheduled_time = NULL WHERE id = ?', [row.id]);
+      }
+      await connection.commit();
+      transactionStarted = false;
+      return rows.map((row) => Number(row.id));
+    } catch (error) {
+      if (transactionStarted) await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
   async listTriageDismissals() {
     const [rows] = await this.database.execute('SELECT item_key FROM triage_dismissals');
     return rows.map((row) => row.item_key);
@@ -603,7 +633,7 @@ export class MySqlStore {
       return { count: Number(totals[0].count), total: Number(totals[0].total), items, hidden: Number(hidden[0].count) };
     };
     const [drafts, overdue] = await Promise.all([
-      section("invoices.paid = FALSE AND invoices.status = 'draft'", [], dismissed.drafts),
+      section("invoices.paid = FALSE AND invoices.status = 'draft' AND invoices.scheduled_date IS NULL", [], dismissed.drafts),
       section("invoices.paid = FALSE AND invoices.status = 'sent' AND invoices.date <= ?", [overdueBefore], dismissed.overdue)
     ]);
     return { drafts, overdue };
@@ -633,7 +663,7 @@ export class MySqlStore {
         GROUP BY DATE_FORMAT(date, '%Y-%m')`, [rangeStart, rangeEnd]),
       this.database.execute('SELECT year, goal_year, goals_months FROM years WHERE year BETWEEN ? AND ? ORDER BY year', [firstTrailingYear, year]),
       this.database.execute(`SELECT invoices.id, invoices.client_id, invoices.date, invoices.cost, invoices.cost AS total,
-          invoices.paid, invoices.currency, invoices.paymenttype, invoices.description,
+          invoices.paid, invoices.currency, invoices.paymenttype, invoices.description, invoices.scheduled_date,
           CASE WHEN invoices.paid THEN 'paid' ELSE invoices.status END AS status,
           (SELECT p.status FROM invoice_payments p WHERE p.invoice_id = invoices.id ORDER BY p.submitted_at DESC, p.id DESC LIMIT 1) AS payment_status,
           clients.name AS client_name
@@ -1294,8 +1324,9 @@ export class MySqlStore {
     const paid = input.paid ?? input.status === 'paid';
     const [result] = await this.database.execute(
       `INSERT INTO invoices
-        (client_id, date, cost, paid, paiddate, paymenttype, description, status, currency, stripe_session_id, access_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (client_id, date, cost, paid, paiddate, paymenttype, description, status, currency, stripe_session_id, access_token,
+         scheduled_date, scheduled_time)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.client_id ?? null,
         input.date ?? null,
@@ -1307,7 +1338,9 @@ export class MySqlStore {
         input.status ?? (paid ? 'paid' : 'draft'),
         input.currency ?? 'USD',
         input.stripe_session_id ?? null,
-        createAccessToken()
+        createAccessToken(),
+        input.scheduled_date ?? null,
+        input.scheduled_time ?? null
       ]
     );
     return this.getInvoice(result.insertId);
@@ -1458,13 +1491,17 @@ export class MySqlStore {
   async updateInvoice(id, updates, fields = true) {
     const allowed = [
       'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description',
-      'status', 'currency', 'stripe_session_id'
+      'status', 'currency', 'stripe_session_id', 'scheduled_date', 'scheduled_time'
     ];
-    const changedFields = allowed.filter((field) => updates[field] !== undefined);
+    // Only drafts can be scheduled; any other status cancels the scheduled send.
+    const effective = updates.status !== undefined && updates.status !== 'draft'
+      ? { ...updates, scheduled_date: null, scheduled_time: null }
+      : updates;
+    const changedFields = allowed.filter((field) => effective[field] !== undefined);
     if (changedFields.length) {
       await this.database.execute(
         `UPDATE invoices SET ${changedFields.map((field) => `${field} = ?`).join(', ')} WHERE id = ?`,
-        [...changedFields.map((field) => updates[field]), id]
+        [...changedFields.map((field) => effective[field]), id]
       );
     }
     return this.getInvoice(id, fields);

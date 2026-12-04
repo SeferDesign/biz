@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Save, Send, Trash2 } from 'lucide-react';
@@ -9,7 +9,7 @@ import { Input } from './ui/input.js';
 import { Textarea } from './ui/textarea.js';
 import { Combobox } from './ui/combobox.js';
 import { DatePicker } from './ui/date-picker.js';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
@@ -25,7 +25,7 @@ function initialValue(field, initialValues) {
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
-export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
+export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
   const router = useRouter();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field, initialValues)])));
   const [lineItems, setLineItems] = useState(() => initialLines.map((line) => ({
@@ -150,8 +150,16 @@ export default function RecordForm({ title, description, fields, initialValues =
       return;
     }
     const optionIndex = Number(event.nativeEvent?.submitter?.value);
-    const overrides = submitOptions[optionIndex]?.values || {};
+    const option = submitOptions[optionIndex];
+    const scheduleOverrides = !scheduling ? {} : isScheduled && option?.scheduledLabel
+      ? { status: 'draft', scheduled_date: values.date, scheduled_time: values.scheduled_time }
+      : { scheduled_date: null, scheduled_time: null };
+    const overrides = { ...(option?.values || {}), ...scheduleOverrides };
     setActiveOption(Number.isInteger(optionIndex) ? optionIndex : null);
+    if (scheduling && isScheduled && !values.scheduled_time) {
+      setError('Add a send time for an invoice dated in the future.');
+      return;
+    }
     setSaving(true);
     try {
       const lines = lineItemsEnabled ? getLinePayload() : [];
@@ -227,6 +235,14 @@ export default function RecordForm({ title, description, fields, initialValues =
     }
   }
 
+  // A future date needs a send time; a future date and time schedules the send.
+  const businessNow = scheduling ? nowInBusinessZone() : null;
+  const hasFutureDate = Boolean(scheduling && values.date && values.date > businessNow.date);
+  const isScheduled = Boolean(scheduling && values.date &&
+    (hasFutureDate || (values.date === businessNow.date && values.scheduled_time && values.scheduled_time > businessNow.time)));
+  const isFieldRequired = (field) => Boolean(field.required || (field.name === 'scheduled_time' && hasFutureDate));
+  const visibleOptions = submitOptions.map((option, index) => ({ ...option, index }))
+    .filter((option) => !(isScheduled && option.hideWhenScheduled));
   const linePayload = lineItemsEnabled ? getLinePayload() : [];
   const lineItemsTotal = linePayload.reduce((total, line) => total + (line.total ?? 0), 0);
   const selectedClientRate = fields
@@ -240,6 +256,38 @@ export default function RecordForm({ title, description, fields, initialValues =
   const globalTemplateSelected = globalInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
   const clientTemplateSelected = clientInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
 
+  const hasDescriptionField = fields.some((field) => field.name === 'description');
+  function formatTotal(amount, currency) {
+    try {
+      return formatMoney(amount, String(currency || 'USD').toUpperCase());
+    } catch {
+      return Number(amount).toFixed(2);
+    }
+  }
+
+  const lineItemsSection = lineItemsEnabled ? (
+      <section className="invoice-line-editor form-field-wide" aria-labelledby="invoice-lines-heading">
+        <div className="invoice-line-heading">
+          <h2 id="invoice-lines-heading">Line items</h2>
+          <span>{linePayload.length} {linePayload.length === 1 ? 'item' : 'items'}</span>
+        </div>
+        {lineItems.map((line, index) => (
+          <div className="invoice-line-row" key={index}>
+            <label><span>Description</span><Input value={line.description} onChange={(event) => updateLineItem(index, 'description', event.target.value)} /></label>
+            <label><span>Hours</span><Input type="number" min="0" step="0.01" value={line.hours} onChange={(event) => updateLineItem(index, 'hours', event.target.value)} /></label>
+            <label><span>Rate</span><Input type="number" min="0" step="0.01" placeholder={selectedClientRate == null ? '' : String(selectedClientRate)} value={line.rate} onChange={(event) => updateLineItem(index, 'rate', event.target.value)} /></label>
+            <label><span>Amount</span><Input type="number" min="0" step="0.01" value={line.total === '' && line.hours !== '' && line.rate !== '' ? Number(line.hours) * Number(line.rate) : line.total} readOnly={line.hours !== '' && line.rate !== ''} onChange={(event) => updateLineItem(index, 'total', event.target.value)} /></label>
+            <Button className="invoice-line-remove md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove line item ${index + 1}`} title="Remove line item" onClick={() => setLineItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
+          </div>
+        ))}
+        <Button className="invoice-line-add md:justify-self-end" variant="secondary" type="button" onClick={() => setLineItems((current) => [...current, { description: '', hours: '', rate: '', total: '' }])}><Plus className="size-4" aria-hidden="true" />Add line item</Button>
+        <div className="invoice-line-total" aria-live="polite">
+          <span className="invoice-line-total-label">Total</span>
+          <span className="invoice-line-total-amount">{formatTotal(lineItemsTotal, values.currency)}</span>
+        </div>
+      </section>
+  ) : null;
+
   return (
     <section className="mx-auto w-full max-w-4xl space-y-6">
       <header className="space-y-2 border-b border-border pb-5">
@@ -247,7 +295,9 @@ export default function RecordForm({ title, description, fields, initialValues =
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
       </header>
       <form className="record-form" onSubmit={submit}>
-        {fields.map((field) => lineItemsEnabled && field.name === 'description' ? (
+        {fields.filter((field) => !(lineItemsEnabled && field.name === 'cost')).map((field) => (
+          <Fragment key={field.name}>
+          {lineItemsEnabled && field.name === 'description' ? (
           <div className="form-field form-field-wide" key={field.name}>
             <span className="form-label" id="invoice-description-label">{field.label}</span>
             <div className="invoice-template-toolbar">
@@ -313,7 +363,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           </div>
         ) : (
           <label className={`form-field${field.wide ? ' form-field-wide' : ''}`} key={field.name}>
-            <span className="form-label">{field.label}{field.required && <span className="required-mark"> *</span>}</span>
+            <span className="form-label">{field.label}{isFieldRequired(field) && <span className="required-mark"> *</span>}</span>
             {field.type === 'textarea' ? (
               <Textarea name={field.name} rows={field.rows || 3} value={values[field.name]} required={field.required} onChange={(event) => setField(field.name, event.target.value)} />
             ) : field.type === 'select' || field.type === 'relation' ? (
@@ -368,7 +418,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                 min={field.min}
                 max={field.max}
                 step={field.step}
-                required={field.required}
+                required={isFieldRequired(field)}
                 value={lineItemsEnabled && field.name === 'cost' ? lineItemsTotal : values[field.name]}
                 readOnly={lineItemsEnabled && field.name === 'cost'}
                 onChange={(event) => setField(field.name, event.target.value)}
@@ -376,33 +426,19 @@ export default function RecordForm({ title, description, fields, initialValues =
             )}
             {field.helpText && field.type !== 'checkbox' && <span className="form-help">{field.helpText}</span>}
           </label>
+          )}
+          {lineItemsEnabled && field.name === 'description' && lineItemsSection}
+          </Fragment>
         ))}
-        {lineItemsEnabled && (
-          <section className="invoice-line-editor form-field-wide" aria-labelledby="invoice-lines-heading">
-            <div className="invoice-line-heading">
-              <h2 id="invoice-lines-heading">Line items</h2>
-              <span>{linePayload.length} items · Total {lineItemsTotal.toFixed(2)}</span>
-            </div>
-            {lineItems.map((line, index) => (
-              <div className="invoice-line-row" key={index}>
-                <label><span>Description</span><Input value={line.description} onChange={(event) => updateLineItem(index, 'description', event.target.value)} /></label>
-                <label><span>Hours</span><Input type="number" min="0" step="0.01" value={line.hours} onChange={(event) => updateLineItem(index, 'hours', event.target.value)} /></label>
-                <label><span>Rate</span><Input type="number" min="0" step="0.01" placeholder={selectedClientRate == null ? '' : String(selectedClientRate)} value={line.rate} onChange={(event) => updateLineItem(index, 'rate', event.target.value)} /></label>
-                <label><span>Amount</span><Input type="number" min="0" step="0.01" value={line.total === '' && line.hours !== '' && line.rate !== '' ? Number(line.hours) * Number(line.rate) : line.total} readOnly={line.hours !== '' && line.rate !== ''} onChange={(event) => updateLineItem(index, 'total', event.target.value)} /></label>
-                <Button className="invoice-line-remove" variant="outline" size="sm" type="button" aria-label={`Remove line item ${index + 1}`} onClick={() => setLineItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" />Remove</Button>
-              </div>
-            ))}
-            <Button className="invoice-line-add" variant="outline" type="button" onClick={() => setLineItems((current) => [...current, { description: '', hours: '', rate: '', total: '' }])}><Plus className="size-4" aria-hidden="true" />Add line item</Button>
-          </section>
-        )}
+        {lineItemsEnabled && !hasDescriptionField && lineItemsSection}
         {error && <Alert className="form-field-wide" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="form-actions">
-          {submitOptions.length > 0 ? submitOptions.map((option, index) => {
-            const busy = saving && activeOption === index;
+          {submitOptions.length > 0 ? visibleOptions.map((option, position) => {
+            const busy = saving && activeOption === option.index;
             return (
-              <Button key={option.label} aria-busy={busy} disabled={saving} type="submit" name="intent" value={index} variant={index === 0 ? 'default' : 'outline'}>
+              <Button key={option.label} aria-busy={busy} disabled={saving} type="submit" name="intent" value={option.index} variant={position === 0 ? 'default' : 'outline'}>
                 {busy ? <Spinner /> : option.icon === 'send' ? <Send className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-                {busy ? 'Saving...' : option.label}
+                {busy ? 'Saving...' : isScheduled && option.scheduledLabel ? option.scheduledLabel : option.label}
               </Button>
             );
           }) : <Button aria-busy={saving} disabled={saving} type="submit">{saving ? <Spinner /> : saveMethod === 'POST' ? <Plus className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}{saving ? 'Saving...' : submitLabel || 'Save record'}</Button>}

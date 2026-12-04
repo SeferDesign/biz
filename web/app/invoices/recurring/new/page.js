@@ -1,6 +1,6 @@
 import RecordForm from '../../../../components/RecordForm.js';
 import Notice from '../../../../components/Notice.js';
-import { browserApiBaseUrl } from '../../../../lib/api.js';
+import { browserApiBaseUrl, todayInBusinessZone } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import { recurringInvoiceFields } from '../../../../lib/record-fields.js';
 
@@ -21,7 +21,7 @@ export default async function NewRecurringInvoicePage() {
         run_time: '09:00',
         delivery: 'draft',
         currency: 'USD',
-        start_date: new Date().toISOString().slice(0, 10)
+        start_date: todayInBusinessZone()
       }}
       endpoint={`${browserApiBaseUrl}/recurring-invoices`}
       lineItemsEnabled

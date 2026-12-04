@@ -7,24 +7,19 @@ import { DismissButton, RestoreDismissed } from './TriageDismiss.js';
 
 const maxRows = 5;
 
-function Section({ icon: Icon, iconClass, title, count, total, href, linkLabel, empty, children }) {
+function Section({ icon: Icon, iconClass, title, count, total, href, linkLabel, children }) {
+  if (count === 0) return null;
   return (
     <section className="min-w-0 space-y-3" aria-label={title}>
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-medium">
           <Icon className={`size-4 ${iconClass}`} aria-hidden="true" />{title}
         </h4>
-        {count > 0 && <Badge variant="secondary">{count}</Badge>}
+        <Badge variant="secondary">{count}</Badge>
       </div>
-      {count > 0 ? (
-        <>
-          {total != null && <p className="text-xs text-muted-foreground">{formatMoney(total)} total</p>}
-          <ul className="space-y-2 text-sm">{children}</ul>
-          {count > maxRows && <Link className="inline-link text-xs" href={href}>{linkLabel || `View all ${count}`}</Link>}
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      )}
+      {total != null && <p className="text-xs text-muted-foreground">{formatMoney(total)} total</p>}
+      <ul className="space-y-2 text-sm">{children}</ul>
+      {count > maxRows && <Link className="inline-link text-xs" href={href}>{linkLabel || `View all ${count}`}</Link>}
     </section>
   );
 }
@@ -47,6 +42,8 @@ function Row({ href, primary, secondary, amount, dismissKey }) {
 export default function TriageCard({ triage }) {
   if (!triage) return null;
   const { drafts, overdue, scheduled = [], scheduled_count: scheduledCount = 0, failed_rules: failedRules = [], dismissed_count: dismissedCount = 0 } = triage;
+  const visibleSections = [drafts.count, overdue.count, scheduledCount].filter((count) => count > 0).length;
+  const hasContent = visibleSections > 0 || failedRules.length > 0 || dismissedCount > 0;
   const attention = drafts.count + overdue.count + failedRules.length;
   const invoiceLabel = (invoice) => `${invoice.client_name || `Client ${invoice.client_id || '-'}`}`;
 
@@ -59,7 +56,7 @@ export default function TriageCard({ triage }) {
         </CardTitle>
         {attention === 0 && <CircleCheck className="absolute right-4 top-4 size-5 text-success" aria-hidden="true" />}
       </CardHeader>
-      <CardContent className="space-y-5 p-4 pt-0">
+      {hasContent && <CardContent className="space-y-5 p-4 pt-0">
         {failedRules.length > 0 && (
           <ul className="space-y-1 rounded-md border border-danger/20 bg-danger-soft p-3 text-sm text-danger" role="alert">
             {failedRules.map((rule) => (
@@ -74,31 +71,31 @@ export default function TriageCard({ triage }) {
             ))}
           </ul>
         )}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <Section icon={FilePen} iconClass="text-warning" title="Drafts to send" count={drafts.count} total={drafts.total} href="/invoices" empty="No draft invoices.">
+        {visibleSections > 0 && <div className={`grid grid-cols-1 gap-6 ${{ 1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3' }[visibleSections]}`}>
+          <Section icon={FilePen} iconClass="text-warning" title="Drafts to send" count={drafts.count} total={drafts.total} href="/invoices">
             {drafts.items.slice(0, maxRows).map((invoice) => (
               <Row key={invoice.id} href={`/invoices/${invoice.id}`} primary={invoiceLabel(invoice)}
                 secondary={`${invoice.display_id_number || invoice.id} · ${formatTableDate(invoice.date)}`}
                 amount={formatMoney(invoice.cost ?? invoice.total, invoice.currency)} dismissKey={invoice.dismiss_key} />
             ))}
           </Section>
-          <Section icon={TriangleAlert} iconClass="text-danger" title={`Unpaid after ${triage.overdue_after_days} days`} count={overdue.count} total={overdue.total} href="/invoices" empty="No overdue invoices.">
+          <Section icon={TriangleAlert} iconClass="text-danger" title={`Unpaid after ${triage.overdue_after_days} days`} count={overdue.count} total={overdue.total} href="/invoices">
             {overdue.items.slice(0, maxRows).map((invoice) => (
               <Row key={invoice.id} href={`/invoices/${invoice.id}`} primary={invoiceLabel(invoice)}
                 secondary={`${invoice.display_id_number || invoice.id} · ${invoice.days_old} days old`}
                 amount={formatMoney(invoice.cost ?? invoice.total, invoice.currency)} dismissKey={invoice.dismiss_key} />
             ))}
           </Section>
-          <Section icon={CalendarClock} iconClass="text-info" title="Coming up" count={scheduledCount} href="/invoices?future=true" linkLabel={`View all ${scheduledCount} scheduled`} empty="No recurring invoices scheduled.">
+          <Section icon={CalendarClock} iconClass="text-info" title="Coming up" count={scheduledCount} href="/invoices?future=true" linkLabel={`View all ${scheduledCount} scheduled`}>
             {scheduled.map((rule) => (
               <Row key={rule.id} href={`/invoices/recurring/${rule.id}/edit`} primary={rule.client_name || rule.name}
                 secondary={`${formatTableDate(rule.next_date)} · ${rule.delivery === 'send' ? 'sends automatically' : 'draft'}`}
                 amount={formatMoney(rule.amount, rule.currency)} dismissKey={rule.dismiss_key} />
             ))}
           </Section>
-        </div>
+        </div>}
         {dismissedCount > 0 && <RestoreDismissed count={dismissedCount} />}
-      </CardContent>
+      </CardContent>}
     </Card>
   );
 }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleCheck, Copy, Mail } from 'lucide-react';
-import { browserApiBaseUrl, invoiceStatus } from '../lib/api.js';
+import { browserApiBaseUrl, invoiceStatus, todayInBusinessZone } from '../lib/api.js';
 import { StatusBadge } from './ResourcePage.js';
 import { Button } from './ui/button.js';
 import { ButtonGroup } from './ui/button-group.js';
@@ -35,7 +35,7 @@ export default function InvoiceActions({ invoice, lines, linesAvailable = true, 
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(status === 'paid'
-          ? { status, paiddate: new Date().toISOString().slice(0, 10) }
+          ? { status, paiddate: todayInBusinessZone() }
           : { status })
       });
       setStatus(status);
@@ -59,7 +59,7 @@ export default function InvoiceActions({ invoice, lines, linesAvailable = true, 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           client_id: invoice.client_id,
-          date: new Date().toISOString().slice(0, 10),
+          date: todayInBusinessZone(),
           cost: invoice.cost ?? invoice.total,
           currency: invoice.currency,
           paymenttype: invoice.paymenttype,

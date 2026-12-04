@@ -336,4 +336,14 @@ export async function initializeSchema(database = getPool()) {
   if (!recurringRuleColumns.some((column) => column.COLUMN_NAME === 'next_index')) {
     await database.query('ALTER TABLE recurring_expense_rules ADD COLUMN next_index INT UNSIGNED NOT NULL DEFAULT 0 AFTER next_date');
   }
+  const [invoiceColumns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoices'`
+  );
+  if (!invoiceColumns.some((column) => column.COLUMN_NAME === 'scheduled_date')) {
+    await database.query(`ALTER TABLE invoices
+      ADD COLUMN scheduled_date DATE NULL AFTER status,
+      ADD COLUMN scheduled_time CHAR(5) NULL AFTER scheduled_date,
+      ADD INDEX invoices_scheduled_idx (scheduled_date)`);
+  }
 }

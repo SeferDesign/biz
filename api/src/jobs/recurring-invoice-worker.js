@@ -88,6 +88,26 @@ export async function processDueRecurringInvoices(store, { sendInvoiceEmail = de
   return created;
 }
 
+// Emails drafts whose scheduled send time has arrived. A failed send leaves the
+// invoice as an unscheduled draft and is recorded in the change history.
+export async function processDueScheduledInvoices(store, { sendInvoiceEmail = deliverInvoiceEmail, now = new Date() } = {}) {
+  const ids = await store.claimDueScheduledInvoices(now);
+  let sent = 0;
+  for (const id of ids) {
+    try {
+      await emailInvoice(store, id, sendInvoiceEmail);
+      sent += 1;
+    } catch (cause) {
+      console.error(`Could not send scheduled invoice #${id}: ${cause.message}`);
+      await store.recordHistory({
+        entity_type: 'invoice', entity_id: id, action: 'scheduled_send_failed', actor_user_id: null, actor_email: null,
+        source: 'scheduler', changes: { error: { from: null, to: String(cause.message).slice(0, 500) } }
+      });
+    }
+  }
+  return sent;
+}
+
 export function startRecurringInvoiceWorker(store, options = {}, intervalMs = 60_000) {
   let running = false;
   const processDue = async () => {
@@ -96,6 +116,8 @@ export function startRecurringInvoiceWorker(store, options = {}, intervalMs = 60
     try {
       const created = await processDueRecurringInvoices(store, options);
       if (created) console.info(`Created ${created} recurring invoice${created === 1 ? '' : 's'}`);
+      const sent = await processDueScheduledInvoices(store, options);
+      if (sent) console.info(`Sent ${sent} scheduled invoice${sent === 1 ? '' : 's'}`);
     } catch (error) {
       console.error(`Could not process recurring invoices: ${error.message}`);
     } finally {

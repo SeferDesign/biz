@@ -5,6 +5,7 @@ import { sendInvoiceEmail as deliverInvoiceEmail } from '../../email/invoice-mai
 import { createInvoicePdf } from '../../pdf/invoice-pdf.js';
 import { displayIdNumber, withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
+import { runTimePattern } from '../../recurring/invoice-schedule.js';
 
 const invoiceStatuses = new Set(['draft', 'sent', 'paid']);
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
@@ -17,6 +18,9 @@ function normalizeInvoiceInput(input = {}) {
   const normalized = { ...input };
   if (normalized.cost === undefined && normalized.total !== undefined) normalized.cost = normalized.total;
   delete normalized.total;
+  for (const field of ['scheduled_date', 'scheduled_time']) {
+    if (normalized[field] === '') normalized[field] = null;
+  }
   return normalized;
 }
 
@@ -31,6 +35,15 @@ function validateInvoiceInput(input, { partial = false } = {}) {
   if ((!partial || input.cost !== undefined) && !isFiniteNumber(input.cost)) return 'Invoice amount must be numeric';
   if (input.cost !== undefined && Number(input.cost) < 0) return 'Invoice amount cannot be negative';
   if (input.status !== undefined && !invoiceStatuses.has(input.status)) return 'Status must be draft, sent, or paid';
+  if (input.scheduled_date) {
+    if (!isDate(input.scheduled_date)) return 'Scheduled date must use YYYY-MM-DD';
+    if (typeof input.scheduled_time !== 'string' || !runTimePattern.test(input.scheduled_time)) {
+      return 'A scheduled invoice needs a send time as HH:MM';
+    }
+    if (input.status !== undefined && input.status !== 'draft') return 'Only draft invoices can be scheduled';
+  } else if (input.scheduled_time) {
+    return 'A scheduled time needs a scheduled date';
+  }
   if (input.paid !== undefined && typeof input.paid !== 'boolean' && ![0, 1].includes(input.paid)) {
     return 'Paid must be a boolean';
   }

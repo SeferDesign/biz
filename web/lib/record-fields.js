@@ -32,20 +32,22 @@ export const vendorFields = [
   { name: 'notes', label: 'Notes', type: 'textarea', wide: true }
 ];
 
-export function invoiceFields(clients) {
+export function invoiceFields(clients, { scheduling = false } = {}) {
   return [
-    { name: 'client_id', label: 'Client', type: 'relation', required: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
+    { name: 'client_id', label: 'Client', type: 'relation', required: true, wide: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
+    // Line items are rendered right after the description.
+    { name: 'description', label: 'Description', type: 'textarea', wide: true },
     { name: 'date', label: 'Issue date', type: 'date', required: true },
+    ...(scheduling ? [{ name: 'scheduled_time', label: 'Send time (optional)', type: 'time', helpText: 'Required for a future date. A future date and time schedules the invoice to be emailed then.' }] : []),
     { name: 'cost', label: 'Amount', type: 'number', min: 0, step: '0.01', required: true },
+    { name: 'currency', label: 'Currency', defaultValue: 'USD' },
     { name: 'status', label: 'Status', type: 'select', defaultValue: 'draft', options: [
       { value: 'draft', label: 'Draft' },
       { value: 'sent', label: 'Sent' },
       { value: 'paid', label: 'Paid' }
     ] },
     { name: 'paiddate', label: 'Paid date', type: 'date' },
-    { name: 'paymenttype', label: 'Payment method' },
-    { name: 'currency', label: 'Currency', defaultValue: 'USD' },
-    { name: 'description', label: 'Description', type: 'textarea', wide: true }
+    { name: 'paymenttype', label: 'Payment method' }
   ];
 }
 

@@ -112,6 +112,7 @@ export function StatusBadge({ status }) {
     planned: 'warning',
     succeeded: 'success',
     sent: 'info',
+    scheduled: 'info',
     due: 'warning',
     processing: 'info',
     submitted: 'info',

@@ -61,6 +61,25 @@ export function formatDateTime(value) {
   }).format(date);
 }
 
+// Date (YYYY-MM-DD) and time (HH:MM) right now in the business time zone, not UTC.
+export function nowInBusinessZone(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: businessTimeZone || undefined, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now).map(({ type, value }) => [type, value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+export function todayInBusinessZone(now = new Date()) {
+  return nowInBusinessZone(now).date;
+}
+
+// Drafts with a scheduled send show as "scheduled" in lists; actions still treat them as drafts.
+export function invoiceDisplayStatus(invoice) {
+  const status = invoiceStatus(invoice);
+  return status === 'draft' && invoice.scheduled_date ? 'scheduled' : status;
+}
+
 export function invoiceStatus(invoice) {
   const status = invoice.status || (invoice.paid ? 'paid' : 'draft');
   return status !== 'paid' && invoice.payment_status === 'processing' ? 'processing' : status;
