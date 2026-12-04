@@ -37,6 +37,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --prefix cdk --no-audit --no-fund
 
+      # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
       - name: Test
         run: npm test
 
