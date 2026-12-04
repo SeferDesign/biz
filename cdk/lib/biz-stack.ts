@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Annotations, CfnOutput, CustomResource, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -9,6 +11,8 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3Assets from 'aws-cdk-lib/aws-s3-assets';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as snsSubscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
@@ -28,9 +32,13 @@ export interface BizStackProps extends StackProps {
   hostedZoneId?: string;
   hostedZoneName: string;
   acmeEmail: string;
+  /** Receives alarm notifications; defaults to acmeEmail. The subscription must be confirmed from that inbox once. */
+  alertEmail?: string;
   instanceType: string;
   githubRepository?: string;
 }
+
+const hostMetricsNamespace = 'Biz/Host';
 
 export class BizStack extends Stack {
   constructor(scope: Construct, id: string, props: BizStackProps) {
@@ -140,6 +148,14 @@ export class BizStack extends Stack {
       }),
     );
     role.addToPolicy(new iam.PolicyStatement({ actions: ['iam:CreateAccessKey'], resources: [sesSmtpUser.userArn] }));
+    // The host reports disk usage and backup age (see host/report-metrics.sh) so alarms can watch them.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['cloudwatch:PutMetricData'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'cloudwatch:namespace': hostMetricsNamespace } },
+      }),
+    );
 
     // Kept stable on purpose: all deploy logic ships in the host bundle so user data never changes.
     const userData = ec2.UserData.forLinux();
@@ -237,6 +253,100 @@ export class BizStack extends Stack {
     });
     deployCommand.node.addDependency(deployParameter);
 
+    const alertTopic = new sns.Topic(this, 'Alerts', { displayName: `${this.stackName} alerts` });
+    alertTopic.addSubscription(new snsSubscriptions.EmailSubscription(props.alertEmail ?? props.acmeEmail));
+    const alarmAction = new cloudwatchActions.SnsAction(alertTopic);
+    const addAlarm = (id: string, alarmProps: cloudwatch.AlarmProps) => {
+      const alarm = new cloudwatch.Alarm(this, id, alarmProps);
+      alarm.addAlarmAction(alarmAction);
+      alarm.addOkAction(alarmAction);
+      return alarm;
+    };
+    const fiveMinutes = Duration.minutes(5);
+
+    addAlarm('HostStatusCheckAlarm', {
+      alarmDescription: 'The biz host failed its EC2 system or instance status checks.',
+      metric: new cloudwatch.Metric({
+        namespace: 'AWS/EC2',
+        metricName: 'StatusCheckFailed',
+        dimensionsMap: { InstanceId: host.instanceId },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 1,
+      evaluationPeriods: 2,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    });
+
+    addAlarm('RootDiskAlarm', {
+      alarmDescription: 'The biz host root volume is more than 80% full.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'DiskUsedPercent',
+        dimensionsMap: { Mount: 'root' },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 80,
+      evaluationPeriods: 3,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    // The host reports the age of the last good backup every five minutes. A backup that stopped succeeding makes
+    // the age grow past the threshold, and a host that stopped reporting at all leaves the data missing, which
+    // counts as breaching, so one alarm covers both a failed backup and a silent host. The metric is only
+    // published once a backup has succeeded, so a brand-new stack alarms until its first nightly backup.
+    addAlarm('BackupStaleAlarm', {
+      alarmDescription: 'No successful database backup in the last 26 hours, or the host stopped reporting.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'BackupAgeHours',
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 26,
+      evaluationPeriods: 6,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    });
+
+    // Route 53 health checks publish their metrics only in us-east-1, and only make sense with real DNS.
+    if (props.hostedZoneId && this.region === 'us-east-1') {
+      for (const [checkId, domainName, resourcePath, label] of [
+        ['AppHealthCheck', props.appDomainName, '/healthz', 'web app'],
+        ['ApiHealthCheck', props.apiDomainName, '/v1/health', 'API'],
+      ]) {
+        const check = new route53.CfnHealthCheck(this, checkId, {
+          healthCheckConfig: {
+            type: 'HTTPS',
+            fullyQualifiedDomainName: domainName,
+            port: 443,
+            resourcePath,
+            requestInterval: 30,
+            failureThreshold: 3,
+            enableSni: true,
+          },
+          healthCheckTags: [{ key: 'Name', value: `${this.stackName}-${label}` }],
+        });
+        addAlarm(`${checkId}Alarm`, {
+          alarmDescription: `The ${label} at https://${domainName}${resourcePath} is failing external health checks.`,
+          metric: new cloudwatch.Metric({
+            namespace: 'AWS/Route53',
+            metricName: 'HealthCheckStatus',
+            dimensionsMap: { HealthCheckId: check.attrHealthCheckId },
+            statistic: 'Minimum',
+            period: Duration.minutes(1),
+          }),
+          threshold: 1,
+          evaluationPeriods: 3,
+          comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+        });
+      }
+    }
+
     if (props.hostedZoneId) {
       const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
         hostedZoneId: props.hostedZoneId,
@@ -286,6 +396,7 @@ export class BizStack extends Stack {
       new CfnOutput(this, 'GitHubDeployRoleArn', { value: githubDeployRole.roleArn });
     }
 
+    new CfnOutput(this, 'AlertsTopicArn', { value: alertTopic.topicArn });
     new CfnOutput(this, 'InstanceId', { value: host.instanceId });
     new CfnOutput(this, 'PublicIp', { value: eip.attrPublicIp });
     new CfnOutput(this, 'AppUrl', { value: `https://${props.appDomainName}` });

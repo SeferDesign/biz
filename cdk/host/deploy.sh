@@ -465,6 +465,29 @@ EOF
 systemctl daemon-reload
 systemctl enable --now biz-backup.timer biz-backup-trigger.path >/dev/null
 
+cat >/etc/systemd/system/biz-metrics.service <<EOF
+[Unit]
+Description=Publish biz host health metrics to CloudWatch
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=${host_dir}/report-metrics.sh
+EOF
+cat >/etc/systemd/system/biz-metrics.timer <<'EOF'
+[Unit]
+Description=Publish biz host health metrics every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now biz-metrics.timer >/dev/null
+
 cat >/etc/systemd/system/biz-summary-weekly.service <<EOF
 [Unit]
 Description=Send the weekly biz activity summary
