@@ -7,6 +7,7 @@
 - `build.env`: versions and ports shared by every compose file.
 - `.env.sample`: copy to `.env` for secrets and cloud endpoints.
 - `api/`, `web/`, `company/`, `mcp/`: the Express API, the Next.js client, shared company details, and the MCP server (npm workspaces).
+- `api/src/db/store.js` and `api/src/db/store/`: the MySQL store. One module per resource (`invoices.js`, `expenses.js`, `users.js`, …) holds that resource's queries; `store.js` mixes them into the single `MySqlStore` class, and `shared.js` holds the helpers they share.
 - `scripts/`: `local.sh` and `cloud.sh` (behind `npm run local` and `npm run cloud`), the live-database importer, and the screenshot tooling.
 - `docs/`: this documentation and the generated screenshots.
 
