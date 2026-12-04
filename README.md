@@ -39,8 +39,13 @@ The API uses MySQL. On a fresh local stack, seed the legacy sample records with:
 npm run local -- seed
 ```
 
-The seed command creates the schema if needed and can be rerun to refresh its
-sample records. It also creates `rob@seferdesign.com` with password
+The seed generates about three years of history relative to today: 10 clients,
+roughly 280 invoices and 350 expenses across a wide range of amounts, recurring
+invoice and expense rules (with their past runs already recorded, and one ended
+rule), and scheduled one-off invoices from days to months
+ahead. The seed command creates the schema if needed and can be rerun on the
+same day to refresh its sample records; to start over on a later day, reset the
+database first. It also creates `rob@seferdesign.com` with password
 `example123` on first seed, with two-factor login disabled. For an existing
 database, run `npm run local -- seed-user` to create or preserve only that
 account without changing sample records. Existing accounts are never reset by

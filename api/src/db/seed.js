@@ -155,15 +155,25 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
   ], sample.clients);
   await insertRows(connection, 'vendors', ['id', 'name', 'category', 'notes'], sample.vendors);
   await insertRows(connection, 'invoices', [
-    'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status'
+    'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status',
+    'scheduled_date', 'scheduled_time'
   ], sample.invoices);
+  await insertRows(connection, 'recurring_invoice_rules', [
+    'id', 'name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'currency', 'description',
+    'line_items', 'start_date', 'end_date', 'next_date', 'active', 'last_run_date', 'last_invoice_id', 'last_error'
+  ], sample.recurringInvoiceRules);
+  await insertRows(connection, 'recurring_expense_rules', [
+    'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'interval_unit', 'interval_count',
+    'start_date', 'end_date', 'next_date', 'next_index', 'active'
+  ], sample.recurringExpenseRules);
   await insertRows(connection, 'lines', [
     'id', 'description', 'hourly', 'hours', 'rate', 'total', 'invoice_id', 'discount'
   ], sample.lines);
   await insertRows(connection, 'expenses', [
-    'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account'
+    'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'
   ], sample.expenses);
-  await insertRecurringExpenseSamples(connection, now);
+  // The recurring rules above supersede the forward-only recurring expense samples.
+  await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['recurring-expenses-v2']);
     await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);
     await connection.commit();
   } catch (error) {
