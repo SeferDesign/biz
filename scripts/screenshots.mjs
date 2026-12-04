@@ -24,6 +24,8 @@ const pages = [
   { slug: 'year', title: 'Year', path: `/years/${year}` }
 ];
 const schemes = ['light', 'dark'];
+// The dev server compiles pages on demand, so keep this modest.
+const concurrency = Math.max(1, Number(process.env.SCREENSHOT_CONCURRENCY) || 4);
 // Every shot is exactly one screen: a 16:9 monitor for desktop and an iPhone for mobile.
 const viewports = [
   { name: 'desktop', context: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.5 } },
@@ -126,14 +128,23 @@ await mkdir(stagingDir, { recursive: true });
 const browser = await launch();
 try {
   const state = await signIn(browser);
-  for (const scheme of schemes) {
-    for (const viewport of viewports) {
-      for (const target of pages) {
-        console.log(`Capturing ${target.slug} (${viewport.name}, ${scheme})`);
+  const jobs = schemes.flatMap((scheme) => viewports.flatMap((viewport) => pages.map((target) => ({ scheme, viewport, target }))));
+  let next = 0;
+  let failed = false;
+  // Each shot has its own browser context, so run several at once; stop handing out work after a failure.
+  const worker = async () => {
+    while (!failed && next < jobs.length) {
+      const { scheme, viewport, target } = jobs[next++];
+      console.log(`Capturing ${target.slug} (${viewport.name}, ${scheme})`);
+      try {
         await capture(browser, state, viewport, scheme, target);
+      } catch (error) {
+        failed = true;
+        throw error;
       }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
 } catch (error) {
   await rm(stagingDir, { recursive: true, force: true });
   throw error;
