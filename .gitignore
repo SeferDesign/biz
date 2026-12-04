@@ -20,6 +20,8 @@ config/secrets.yml
 
 /public/system/clients/logos/
 
+docs/.screenshots-staging
+
 # Ignore application configuration
 /config/google.json
 /config/application.yml

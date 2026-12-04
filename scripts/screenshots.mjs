@@ -24,11 +24,10 @@ const pages = [
   { slug: 'year', title: 'Year', path: `/years/${year}` }
 ];
 const schemes = ['light', 'dark'];
-// Desktop shots are full-page with the height capped (in CSS pixels) so long tables don't produce
-// enormous images. Mobile shots are exactly one iPhone screen.
+// Every shot is exactly one screen: a 16:9 monitor for desktop and an iPhone for mobile.
 const viewports = [
-  { name: 'desktop', context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, width: 1440, maxHeight: 1200 },
-  { name: 'mobile', context: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 }, screenOnly: true }
+  { name: 'desktop', context: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.5 } },
+  { name: 'mobile', context: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 } }
 ];
 
 async function launch() {
@@ -79,15 +78,7 @@ async function capture(browser, state, viewport, scheme, target) {
   const errors = await page.locator('[data-slot="alert"][role="alert"]').allInnerTexts();
   if (errors.length) throw new Error(`${target.path} (${viewport.name}, ${scheme}) shows an error: ${errors.join(' | ').replace(/\s+/g, ' ')}`);
   const file = `${target.slug}-${viewport.name}${scheme === 'dark' ? '-dark' : ''}.png`;
-  if (viewport.screenOnly) {
-    await page.screenshot({ path: path.join(stagingDir, file) });
-  } else {
-    const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
-    await page.screenshot({
-      path: path.join(stagingDir, file), fullPage: true,
-      clip: { x: 0, y: 0, width: viewport.width, height: Math.min(height, viewport.maxHeight) }
-    });
-  }
+  await page.screenshot({ path: path.join(stagingDir, file) });
   await context.close();
   return file;
 }
