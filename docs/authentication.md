@@ -1,0 +1,46 @@
+# Authentication and API access
+
+## Signing in
+
+The web office requires sign-in with an existing user email and password;
+accounts with two-factor login enabled also require their current code. The web
+session is HttpOnly and expires 30 days after sign-in.
+
+Each sign-in creates a database-backed device session; only a SHA-256 digest of
+its opaque bearer token is stored. Signing out revokes that session, and users
+can list or revoke their other sessions through `/v1/auth/sessions`. Password
+changes revoke other sessions; password resets revoke all sessions. Temporary
+API outages return a non-cacheable 503 response instead of redirecting
+signed-in users to login.
+
+The public web exceptions are `/payment` and matching invoice/client
+access-token read links.
+
+## Passwords
+
+Use "Forgot your password?" on the sign-in page to request a six-hour,
+single-use reset link by email. Signed-in users can change their password under
+Account settings (`/settings/account/password`) after confirming their current
+password. Reset mail uses the configured SMTP service and `PUBLIC_APP_URL`;
+locally, mail is caught by Mailpit at http://127.0.0.1:18026.
+
+## Two-factor authentication
+
+Set `OTP_SECRET_ENCRYPTION_KEY` to the legacy OTP encryption key when
+two-factor accounts are used. Local Compose uses a development-only key by
+default so the web setup flow is available; override it with the legacy key
+when importing users who already have two-factor authentication enabled.
+
+## API access
+
+Protected API routes accept the opaque user session or
+`Authorization: Bearer <API_ACCESS_TOKEN>`. Local Compose uses
+`local-development-api-token` unless overridden; cloud Compose requires a secret
+`API_ACCESS_TOKEN`. Health, OpenAPI, and docs routes remain public; invoice and
+client links grant access only to matching reads.
+
+## Hostnames and CORS
+
+The API hostname mirrors production: `api.biz.seferdesign.com` maps to
+`api.biz.loc` locally. Because the client and API are separate origins, the API
+only accepts browser requests from the hosts listed in `CORS_ALLOWED_ORIGINS`.

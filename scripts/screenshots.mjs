@@ -1,0 +1,146 @@
+// Captures desktop and mobile screenshots of key pages from the running local stack into
+// docs/screenshots and refreshes the screenshot table in README.md.
+// Usage: node scripts/screenshots.mjs   (normally run through `npm run docs:screenshots`)
+import { chromium, devices } from 'playwright-core';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { companyInfo } from '@seferbiz/company';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const outputDir = path.join(root, 'docs', 'screenshots');
+const readmePath = path.join(root, 'README.md');
+const baseUrl = (process.env.SCREENSHOT_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.loc'}:${process.env.HTTPS_PORT || 9443}`).replace(/\/$/, '');
+const email = process.env.SEED_USER_EMAIL || companyInfo.personMain.email;
+const password = process.env.SEED_USER_PASSWORD || 'example123';
+const year = new Intl.DateTimeFormat('en-US', { timeZone: process.env.TZ || 'America/Chicago', year: 'numeric' }).format(new Date());
+
+const pages = [
+  { slug: 'dashboard', title: 'Dashboard', path: '/' },
+  { slug: 'invoices', title: 'Invoices', path: '/invoices' },
+  { slug: 'recurring-invoices', title: 'Recurring invoices', path: '/invoices/recurring' },
+  { slug: 'client', title: 'Client', path: '/clients/1' },
+  { slug: 'expenses', title: 'Expenses', path: '/expenses' },
+  { slug: 'year', title: 'Year', path: `/years/${year}` }
+];
+// Desktop shots are full-page with the height capped (in CSS pixels) so long tables don't produce
+// enormous images. Mobile shots are exactly one iPhone screen.
+const viewports = [
+  { name: 'desktop', context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, width: 1440, maxHeight: 1200 },
+  { name: 'mobile', context: { ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 }, screenOnly: true }
+];
+
+async function launch() {
+  try {
+    return await chromium.launch({ channel: 'chrome' });
+  } catch {
+    return chromium.launch();
+  }
+}
+
+async function signIn(browser) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      await page.waitForSelector('input[name="email"]', { timeout: 15000 });
+      break;
+    } catch (error) {
+      if (attempt >= 20) throw new Error(`The local stack is not reachable at ${baseUrl}. Start it with \`npm start\`. (${error.message})`);
+      await page.waitForTimeout(3000);
+    }
+  }
+  await page.fill('input[name="email"]', email);
+  await page.fill('input[name="password"]', password);
+  await page.click('button[type="submit"]');
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30000 });
+  const state = await context.storageState();
+  await context.close();
+  return state;
+}
+
+async function capture(browser, state, viewport, target) {
+  const context = await browser.newContext({
+    ...viewport.context, ignoreHTTPSErrors: true, storageState: state, reducedMotion: 'reduce', colorScheme: 'light'
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseUrl}${target.path}`, { waitUntil: 'networkidle', timeout: 60000 });
+  if (new URL(page.url()).pathname.startsWith('/login')) throw new Error(`Signed out while opening ${target.path}`);
+  // The Next.js dev overlay badge isn't part of the app.
+  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(1500);
+  // A page that failed to load shows an error alert; never publish that as documentation.
+  const errors = await page.locator('[data-slot="alert"][role="alert"]').allInnerTexts();
+  if (errors.length) throw new Error(`${target.path} (${viewport.name}) shows an error: ${errors.join(' | ').replace(/\s+/g, ' ')}`);
+  const file = `${target.slug}-${viewport.name}.png`;
+  if (viewport.screenOnly) {
+    await page.screenshot({ path: path.join(stagingDir, file) });
+  } else {
+    const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+    await page.screenshot({
+      path: path.join(stagingDir, file), fullPage: true,
+      clip: { x: 0, y: 0, width: viewport.width, height: Math.min(height, viewport.maxHeight) }
+    });
+  }
+  await context.close();
+  return file;
+}
+
+function screenshotSection() {
+  const rows = pages.map((target) => {
+    const image = (name, width) => `<img src="docs/screenshots/${target.slug}-${name}.png" alt="${target.title} (${name})" width="${width}">`;
+    return `| ${target.title} | ${image('desktop', 520)} | ${image('mobile', 170)} |`;
+  });
+  return [
+    '<!-- screenshots:start -->',
+    '## Screenshots',
+    '',
+    'Generated from the demo seed data by `npm run docs:screenshots`.',
+    '',
+    '| Page | Desktop | Mobile |',
+    '| --- | --- | --- |',
+    ...rows,
+    '<!-- screenshots:end -->'
+  ].join('\n');
+}
+
+async function updateReadme() {
+  const readme = await readFile(readmePath, 'utf8');
+  const section = screenshotSection();
+  const block = /<!-- screenshots:start -->[\s\S]*?<!-- screenshots:end -->/;
+  const updated = block.test(readme)
+    ? readme.replace(block, () => section)
+    : readme.replace(/\n## Local Development/, () => `\n${section}\n\n## Local Development`);
+  if (updated === readme && !block.test(readme)) throw new Error('Could not find where to put the screenshots in README.md');
+  await writeFile(readmePath, updated);
+}
+
+const stagingDir = path.join(root, 'docs', '.screenshots-staging');
+await rm(stagingDir, { recursive: true, force: true });
+await mkdir(stagingDir, { recursive: true });
+const browser = await launch();
+try {
+  const state = await signIn(browser);
+  for (const viewport of viewports) {
+    for (const target of pages) {
+      console.log(`Capturing ${target.slug} (${viewport.name})`);
+      await capture(browser, state, viewport, target);
+    }
+  }
+} catch (error) {
+  await rm(stagingDir, { recursive: true, force: true });
+  throw error;
+} finally {
+  await browser.close();
+}
+// Replace the old screenshots only once every new one was captured.
+await mkdir(outputDir, { recursive: true });
+for (const name of await readdir(outputDir)) {
+  if (name.endsWith('.png')) await rm(path.join(outputDir, name));
+}
+await cp(stagingDir, outputDir, { recursive: true });
+await rm(stagingDir, { recursive: true, force: true });
+await updateReadme();
+console.log(`Updated ${pages.length * viewports.length} screenshots in docs/screenshots and README.md`);

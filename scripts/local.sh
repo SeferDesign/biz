@@ -20,6 +20,7 @@ Commands:
   test                 Run the API test suite inside the container
 	db:setup             Create the local MySQL tables
 	seed                 Load the legacy sample records into MySQL
+	reseed [--yes]       Wipe every local table and load fresh seed data (asks first unless --yes)
 	seed-recurring       Add sample recurring expenses without reseeding other records
 	seed-user            Create or preserve the local sign-in account
 	import-live <path>   Import a PostgreSQL Rails dump and reconcile into local MySQL
@@ -93,6 +94,23 @@ case "$command_name" in
 	seed)
 		load_local_env
 		compose_local exec api npm run db:seed --workspace @seferbiz/api
+		;;
+	reseed)
+		load_local_env
+		if [[ "${1:-}" != "--yes" && "${1:-}" != "-y" ]]; then
+			if [[ ! -t 0 ]]; then
+				printf 'reseed deletes all local data; pass --yes to confirm.\n' >&2
+				exit 2
+			fi
+			read -r -p "This deletes ALL data in the local database and loads fresh seed data. Continue? [y/N] " answer
+			[[ "$answer" =~ ^[Yy]$ ]] || { printf 'Cancelled.\n'; exit 1; }
+		fi
+		drop_statements="SELECT CONCAT('DROP TABLE IF EXISTS \`', table_name, '\`;') FROM information_schema.tables WHERE table_schema = 'biz_db_development'"
+		{
+			printf 'SET FOREIGN_KEY_CHECKS=0;\n'
+			compose_local exec -T db mysql -ubiz -pbiz -N -e "$drop_statements" 2>/dev/null
+		} | compose_local exec -T db mysql -ubiz -pbiz biz_db_development 2>/dev/null
+		compose_local exec -T api npm run db:seed --workspace @seferbiz/api
 		;;
 	seed-user)
 		load_local_env
