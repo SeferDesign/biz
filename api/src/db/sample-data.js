@@ -43,21 +43,21 @@ function dateInMonth(now, monthsAgo, day) {
 }
 
 export const sampleVendors = [
-  { id: 1, name: 'Example Cloud Hosting', category: 'Web Service' },
-  { id: 2, name: 'Sample Software Suite', category: 'Software' },
-  { id: 3, name: 'Placeholder Coworking', category: 'Office' },
-  { id: 4, name: 'Demo Internet Provider', category: 'Business Service' },
-  { id: 5, name: 'Example Professional Association', category: 'Education' },
-  { id: 6, name: 'Sample Hardware Store', category: 'Equipment' },
-  { id: 7, name: 'Demo Travel Co.', category: 'Travel' },
-  { id: 8, name: 'Sample Bookkeeping Services', category: 'Professional Services' },
-  { id: 9, name: 'Demo Legal Partners', category: 'Professional Services' },
-  { id: 10, name: 'Example Insurance Group', category: 'Insurance' },
-  { id: 11, name: 'Placeholder Ad Network', category: 'Marketing' },
-  { id: 12, name: 'Sample Print Shop', category: 'Printing' },
-  { id: 13, name: 'Demo Catering Co.', category: 'Meals' },
-  { id: 14, name: 'Example Mobile Carrier', category: 'Business Service' },
-  { id: 15, name: 'Sample Freelance Collective', category: 'Contractors' }
+  { id: 1, name: 'Lambda Cloud Hosting', category: 'Web Service' },
+  { id: 2, name: 'Mu Software Suite', category: 'Software' },
+  { id: 3, name: 'Nu Coworking', category: 'Office' },
+  { id: 4, name: 'Xi Internet Provider', category: 'Business Service' },
+  { id: 5, name: 'Omicron Professional Association', category: 'Education' },
+  { id: 6, name: 'Pi Hardware Store', category: 'Equipment' },
+  { id: 7, name: 'Rho Travel Co.', category: 'Travel' },
+  { id: 8, name: 'Sigma Bookkeeping Services', category: 'Professional Services' },
+  { id: 9, name: 'Tau Legal Partners', category: 'Professional Services' },
+  { id: 10, name: 'Upsilon Insurance Group', category: 'Insurance' },
+  { id: 11, name: 'Phi Ad Network', category: 'Marketing' },
+  { id: 12, name: 'Chi Print Shop', category: 'Printing' },
+  { id: 13, name: 'Psi Catering Co.', category: 'Meals' },
+  { id: 14, name: 'Omega Mobile Carrier', category: 'Business Service' },
+  { id: 15, name: 'Digamma Freelance Collective', category: 'Contractors' }
 ];
 
 const client = (id, parent_id, name, contact, slug, city, state, zipcode, payment, rate, terms, extra = {}) => ({
@@ -68,40 +68,40 @@ const client = (id, parent_id, name, contact, slug, city, state, zipcode, paymen
 
 export const sampleClients = [
   {
-    id: 1, parent_id: null, name: 'Acme Holdings', contact: 'Jordan Example',
-    site_url: 'https://acme-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 200',
-    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'accounting@acme-holdings.example',
+    id: 1, parent_id: null, name: 'Alpha Holdings', contact: 'Jordan Example',
+    site_url: 'https://alpha-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 200',
+    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'accounting@alpha-holdings.example',
     preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30'
   },
   {
-    id: 2, parent_id: 1, name: 'Acme Labs', contact: 'Casey Sample',
-    site_url: 'https://labs.acme-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 410',
-    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'labs-billing@acme-holdings.example',
+    id: 2, parent_id: 1, name: 'Beta Labs', contact: 'Casey Sample',
+    site_url: 'https://labs.alpha-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 410',
+    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'labs-billing@alpha-holdings.example',
     preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30'
   },
   {
-    id: 3, parent_id: null, name: 'Globex Partners', contact: 'Riley Demo',
-    site_url: 'https://globex-partners.example', address1: '250 Sample Street', address2: null,
-    city: 'Portland', state: 'OR', zipcode: '97201', email_accounting: 'ap@globex-partners.example',
+    id: 3, parent_id: null, name: 'Gamma Partners', contact: 'Riley Demo',
+    site_url: 'https://gamma-partners.example', address1: '250 Sample Street', address2: null,
+    city: 'Portland', state: 'OR', zipcode: '97201', email_accounting: 'ap@gamma-partners.example',
     preferred_paymenttype: 'Zelle', currentrate: 95 * AMOUNT_SCALE, payment_terms: 'Net 15'
   },
   {
-    id: 4, parent_id: null, name: 'Sample Studio Co.', contact: 'Taylor Test',
-    site_url: 'https://sample-studio.example', address1: '42 Demo Lane', address2: null,
-    city: 'Austin', state: 'TX', zipcode: '78701', email_accounting: 'billing@sample-studio.example',
+    id: 4, parent_id: null, name: 'Delta Studio Co.', contact: 'Taylor Test',
+    site_url: 'https://delta-studio.example', address1: '42 Demo Lane', address2: null,
+    city: 'Austin', state: 'TX', zipcode: '78701', email_accounting: 'billing@delta-studio.example',
     preferred_paymenttype: 'Credit Card', currentrate: 85 * AMOUNT_SCALE, payment_terms: 'Net 15'
   },
   {
-    id: 5, parent_id: null, name: 'Placeholder Industries', contact: 'Morgan Doe',
-    site_url: 'https://placeholder-industries.example', address1: '900 Example Boulevard', address2: null,
-    city: 'Denver', state: 'CO', zipcode: '80202', email_accounting: 'payables@placeholder-industries.example',
+    id: 5, parent_id: null, name: 'Epsilon Industries', contact: 'Morgan Doe',
+    site_url: 'https://epsilon-industries.example', address1: '900 Example Boulevard', address2: null,
+    city: 'Denver', state: 'CO', zipcode: '80202', email_accounting: 'payables@epsilon-industries.example',
     preferred_paymenttype: 'Check', currentrate: 140 * AMOUNT_SCALE, payment_terms: 'Net 30'
   },
-  client(6, null, 'Northwind Logistics', 'Avery Sample', 'northwind-logistics', 'Chicago', 'IL', '60601', 'ACH', 110, 'Net 30'),
-  client(7, null, 'Initech Software', 'Quinn Demo', 'initech-software', 'Seattle', 'WA', '98101', 'ACH', 130, 'Net 30', { address2: 'Floor 8' }),
-  client(8, null, 'Umbrella Health', 'Jamie Placeholder', 'umbrella-health', 'Boston', 'MA', '02108', 'Check', 125, 'Net 45'),
-  client(9, null, 'Soylent Foods', 'Reese Example', 'soylent-foods', 'Minneapolis', 'MN', '55401', 'Credit Card', 90, 'Net 15'),
-  client(10, null, 'Hooli Media', 'Skyler Test', 'hooli-media', 'Los Angeles', 'CA', '90012', 'Zelle', 75, 'Net 15')
+  client(6, null, 'Zeta Logistics', 'Avery Sample', 'zeta-logistics', 'Chicago', 'IL', '60601', 'ACH', 110, 'Net 30'),
+  client(7, null, 'Eta Software', 'Quinn Demo', 'eta-software', 'Seattle', 'WA', '98101', 'ACH', 130, 'Net 30', { address2: 'Floor 8' }),
+  client(8, null, 'Theta Health', 'Jamie Placeholder', 'theta-health', 'Boston', 'MA', '02108', 'Check', 125, 'Net 45'),
+  client(9, null, 'Iota Foods', 'Reese Example', 'iota-foods', 'Minneapolis', 'MN', '55401', 'Credit Card', 90, 'Net 15'),
+  client(10, null, 'Kappa Media', 'Skyler Test', 'kappa-media', 'Los Angeles', 'CA', '90012', 'Zelle', 75, 'Net 15')
 ];
 
 const hourlyLine = (description, hours, baseRate) => {
@@ -120,13 +120,13 @@ const industryPhases = [
   'Brand platform: strategy phase', 'Brand platform: identity phase',
   'Website redesign: design phase', 'Website redesign: build phase'
 ];
-const hooliJobs = ['Social media graphics pack', 'Campaign landing page tweaks', 'Newsletter template', 'Video thumbnails', 'Ad creative refresh'];
+const kappaJobs = ['Social media graphics pack', 'Campaign landing page tweaks', 'Newsletter template', 'Video thumbnails', 'Ad creative refresh'];
 
 // Each profile decides, per month, whether to bill and what the lines are. Clients that are billed
 // by a recurring rule (see recurringInvoiceDefinitions) only have profiles for their extra project work.
 // startMonthsAgo/endMonthsAgo bound when the client was active; `perMonth` bills several times a month.
 const billingProfiles = {
-  2: { // Acme Labs: occasional project milestones
+  2: { // Beta Labs: occasional project milestones
     day: 12, payDays: 31, payJitter: 12,
     describe: (lines) => lines[0].description,
     lines: (monthsAgo, rand, index) => {
@@ -136,7 +136,7 @@ const billingProfiles = {
       return lines;
     }
   },
-  3: { // Globex Partners: a landing page or similar project every few months, on top of the maintenance rule
+  3: { // Gamma Partners: a landing page or similar project every few months, on top of the maintenance rule
     day: 20, payDays: 13, payJitter: 9,
     describe: (lines) => lines[0].description,
     lines: (monthsAgo, rand) => {
@@ -146,7 +146,7 @@ const billingProfiles = {
       return lines;
     }
   },
-  4: { // Sample Studio Co.: irregular small jobs
+  4: { // Delta Studio Co.: irregular small jobs
     day: 18, payDays: 4, payJitter: 6, forceMonthsAgo: [2], stayUnpaidMonthsAgo: [2],
     describe: () => 'Illustration and layout work',
     lines: (monthsAgo, rand, index, forced) => {
@@ -156,7 +156,7 @@ const billingProfiles = {
         : [fixedLine('Logo refresh package', roundTo(1200 + rand() * 1200, 25))];
     }
   },
-  5: { // Placeholder Industries: large project phases every few months
+  5: { // Epsilon Industries: large project phases every few months
     day: 9, payDays: 33, payJitter: 14,
     describe: (lines) => lines[0].description,
     lines: (monthsAgo, rand, index) => {
@@ -166,7 +166,7 @@ const billingProfiles = {
       return lines;
     }
   },
-  6: { // Northwind Logistics: an add-on project every five months, beyond the support rule
+  6: { // Zeta Logistics: an add-on project every five months, beyond the support rule
     day: 14, payDays: 28, payJitter: 12, startMonthsAgo: 30,
     describe: (lines) => lines[0].description,
     lines: (monthsAgo, rand) => {
@@ -174,7 +174,7 @@ const billingProfiles = {
       return [fixedLine('Fleet dashboard integration', roundTo(3000 + rand() * 6000, 50))];
     }
   },
-  7: { // Initech Software: custom reporting work twice a year
+  7: { // Eta Software: custom reporting work twice a year
     day: 22, payDays: 24, payJitter: 10, startMonthsAgo: 26,
     describe: () => 'Custom reporting buildout',
     lines: (monthsAgo, rand) => {
@@ -182,7 +182,7 @@ const billingProfiles = {
       return [hourlyLine('Custom reporting buildout', roundTo(10 + rand() * 20, 0.5), 130)];
     }
   },
-  9: { // Soylent Foods: occasional hourly work
+  9: { // Iota Foods: occasional hourly work
     day: 7, payDays: 12, payJitter: 8, startMonthsAgo: 14,
     describe: () => 'Packaging and web updates',
     lines: (monthsAgo, rand) => {
@@ -190,13 +190,13 @@ const billingProfiles = {
       return [hourlyLine('Packaging and web updates', roundTo(3 + rand() * 12, 0.25), 90)];
     }
   },
-  10: { // Hooli Media: many small jobs every month
+  10: { // Kappa Media: many small jobs every month
     day: 6, payDays: 9, payJitter: 7, startMonthsAgo: 24, stayUnpaidMonthsAgo: [3],
     perMonth: (rand) => 1 + Math.floor(rand() * 3),
     describe: (lines) => lines[0].description,
     lines: (monthsAgo, rand, index) => rand() > 0.5
       ? [hourlyLine('Design support', roundTo(2 + rand() * 7, 0.5), 75)]
-      : [fixedLine(hooliJobs[index % hooliJobs.length], roundTo(150 + rand() * 550, 5))]
+      : [fixedLine(kappaJobs[index % kappaJobs.length], roundTo(150 + rand() * 550, 5))]
   }
 };
 
@@ -204,24 +204,24 @@ const billingProfiles = {
 // state (next date, last run) is derived from the current date. `earlier` lists the line items
 // used before `until` (a past rate change).
 const recurringInvoiceDefinitions = [
-  { key: 'acme-retainer', name: 'Acme Holdings retainer', client_id: 1, day_of_month: 26, delivery: 'send', startMonthsAgo: 35,
+  { key: 'alpha-retainer', name: 'Alpha Holdings retainer', client_id: 1, day_of_month: 26, delivery: 'send', startMonthsAgo: 35,
     payDays: 27, payJitter: 14, description: 'Monthly retainer for {current_month} {current_year}',
     line_items: [{ description: 'Monthly design retainer: {current_month}', total: 3750 * AMOUNT_SCALE }],
     earlier: { monthsAgo: 12, line_items: [{ description: 'Monthly design retainer: {current_month}', total: 3500 * AMOUNT_SCALE }] } },
-  { key: 'globex-maintenance', name: 'Globex site maintenance', client_id: 3, day_of_month: 1, delivery: 'send', startMonthsAgo: 34,
+  { key: 'gamma-maintenance', name: 'Gamma site maintenance', client_id: 3, day_of_month: 1, delivery: 'send', startMonthsAgo: 34,
     payDays: 13, payJitter: 9, description: 'Website maintenance for {last_month}',
     line_items: [{ description: 'Website maintenance and updates: {last_month}', hours: 24 }] },
-  { key: 'northwind-support', name: 'Northwind support plan', client_id: 6, last_day: true, delivery: 'send', startMonthsAgo: 30,
+  { key: 'zeta-support', name: 'Zeta support plan', client_id: 6, last_day: true, delivery: 'send', startMonthsAgo: 30,
     payDays: 28, payJitter: 12, description: 'Support plan for {current_month}',
     line_items: [{ description: 'Priority support plan: {current_month}', total: 1200 * AMOUNT_SCALE }] },
-  { key: 'initech-analytics', name: 'Initech analytics subscription', client_id: 7, day_of_month: 15, delivery: 'send', startMonthsAgo: 26,
+  { key: 'eta-analytics', name: 'Eta analytics subscription', client_id: 7, day_of_month: 15, delivery: 'send', startMonthsAgo: 26,
     payDays: 22, payJitter: 10, description: 'Analytics hosting for {current_month} {current_year}',
     line_items: [{ description: 'Analytics dashboard hosting: {current_month}', total: 450 * AMOUNT_SCALE },
       { description: 'Data refresh hours', hours: 3, rate: 120 }] },
-  { key: 'umbrella-pilot', name: 'Umbrella pilot support (ended)', client_id: 8, day_of_month: 10, delivery: 'send', startMonthsAgo: 22,
+  { key: 'theta-pilot', name: 'Theta pilot support (ended)', client_id: 8, day_of_month: 10, delivery: 'send', startMonthsAgo: 22,
     endMonthsAgo: 2, payDays: 41, payJitter: 14, description: 'Pilot program support for {current_month}',
     line_items: [{ description: 'Pilot program support: {current_month}', total: 2200 * AMOUNT_SCALE }] },
-  { key: 'soylent-site', name: 'Soylent storefront care', client_id: 9, runsInDays: 4, delivery: 'draft', startMonthsAgo: 13,
+  { key: 'iota-site', name: 'Iota storefront care', client_id: 9, runsInDays: 4, delivery: 'draft', startMonthsAgo: 13,
     payDays: 12, payJitter: 8, description: 'Storefront care for {current_month}',
     line_items: [{ description: 'Storefront care and updates: {current_month}', total: 350 * AMOUNT_SCALE }] }
 ];

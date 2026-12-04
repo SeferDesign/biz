@@ -58,9 +58,9 @@ async function insertRecurringExpenseSamples(connection, now) {
     );
     return Number(created.insertId);
   }
-  const awsVendorId = await ensureVendor('Example Cloud Hosting', 'Web Service');
-  const internetVendorId = await ensureVendor('Demo Internet Provider', 'Business Service');
-  const membershipVendorId = await ensureVendor('Example Professional Association', 'Education');
+  const awsVendorId = await ensureVendor('Lambda Cloud Hosting', 'Web Service');
+  const internetVendorId = await ensureVendor('Xi Internet Provider', 'Business Service');
+  const membershipVendorId = await ensureVendor('Omicron Professional Association', 'Education');
   const firstDayNextMonth = dateMonthsFromNow(1, now);
   const samples = [
     {
