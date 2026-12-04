@@ -8,6 +8,12 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    # eslint-plugin-react does not support ESLint 10 yet; npm ci fails on the peer conflict.
+    ignore:
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
+        update-types: [version-update:semver-major]
   - package-ecosystem: npm
     directory: /cdk
     schedule:
@@ -15,6 +21,10 @@ updates:
     groups:
       cdk-minor-and-patch:
         update-types: [minor, patch]
+    # ts-node, which runs the CDK app, does not support TypeScript 7 yet.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
