@@ -883,6 +883,103 @@ test('resource lists support pagination without changing unpaged responses', asy
   assert.equal((await request(app).get('/v1/invoices?page=0')).status, 400);
 });
 
+test('dashboard triage lists drafts, stale unsent invoices, and upcoming recurring invoices', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const daysAgo = (days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const sentOld = (await request(app).post('/v1/invoices').send({ client_id: 1, date: daysAgo(45), cost: 500, status: 'sent' })).body;
+  await request(app).post('/v1/invoices').send({ client_id: 1, date: daysAgo(10), cost: 70, status: 'sent' });
+  await request(app).post('/v1/recurring-invoices').send({
+    name: 'Retainer', client_id: 1, day_of_month: 'last', start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
+  });
+  const { triage } = (await request(app).get('/v1/dashboard')).body;
+  assert.equal(triage.drafts.count, 1);
+  assert.equal(triage.drafts.items[0].id, 1);
+  assert.deepEqual(triage.overdue.items.map((invoice) => invoice.id), [2, sentOld.id]);
+  assert.equal(triage.overdue.count, 2);
+  assert.equal(triage.overdue.items.at(-1).days_old, 45);
+  assert.equal(triage.scheduled.length, 1);
+  assert.equal(triage.scheduled[0].amount, 900);
+  assert.equal(triage.scheduled[0].client_name, 'Acme Inc.');
+  assert.deepEqual(triage.failed_rules, []);
+  assert.equal(triage.dismissed_count, 0);
+  assert.ok(triage.drafts.items[0].dismiss_key.startsWith('draft:'));
+});
+
+test('triage items can be dismissed and restored', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  await request(app).post('/v1/recurring-invoices').send({
+    name: 'Retainer', client_id: 1, day_of_month: 'last', start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
+  });
+  const triage = async () => (await request(app).get('/v1/dashboard')).body.triage;
+  const before = await triage();
+  assert.deepEqual([before.drafts.count, before.overdue.count, before.scheduled_count], [1, 1, 1]);
+  for (const key of [before.drafts.items[0].dismiss_key, before.overdue.items[0].dismiss_key, before.scheduled[0].dismiss_key]) {
+    assert.equal((await request(app).post('/v1/triage/dismissals').send({ item_key: key })).status, 201);
+  }
+  const after = await triage();
+  assert.deepEqual([after.drafts.count, after.overdue.count, after.scheduled_count], [0, 0, 0]);
+  assert.equal(after.dismissed_count, 3);
+  assert.equal((await request(app).post('/v1/triage/dismissals').send({ item_key: 'draft:1; DROP' })).status, 400);
+  assert.equal((await request(app).delete('/v1/triage/dismissals')).body.restored, 3);
+  assert.equal((await triage()).dismissed_count, 0);
+  assert.equal((await triage()).drafts.count, 1);
+});
+
+test('invoices can be scheduled as drafts and are emailed once at their send time', async () => {
+  const store = createMemoryStore();
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN, buildEnv: 'local' });
+  const base = { client_id: 1, date: '2026-03-10', cost: 100, status: 'draft' };
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_time: '09:00' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10', scheduled_time: '9am' })).status, 400);
+  assert.equal((await request(app).post('/v1/invoices').send({ ...base, status: 'sent', scheduled_date: '2026-03-10', scheduled_time: '09:00' })).status, 400);
+  const created = await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-10', scheduled_time: '09:00' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.scheduled_time, '09:00');
+  const sent = [];
+  const sendInvoiceEmail = async ({ invoice }) => { sent.push(invoice.id); return { recipient: 'billing@acme.com' }; };
+  const { processDueScheduledInvoices } = await import('../src/jobs/recurring-invoice-worker.js');
+  const original = process.env.TZ;
+  process.env.TZ = 'UTC';
+  try {
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T08:59:00Z') }), 0);
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T09:00:00Z') }), 1);
+    assert.equal(await processDueScheduledInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-10T09:05:00Z') }), 0);
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+  assert.deepEqual(sent, [created.body.id]);
+  const invoice = (await request(app).get(`/v1/invoices/${created.body.id}`)).body;
+  assert.equal(invoice.status, 'sent');
+  assert.equal(invoice.scheduled_date, null);
+  const later = await request(app).post('/v1/invoices').send({ ...base, scheduled_date: '2026-03-12', scheduled_time: '09:00' });
+  const cancelled = await request(app).patch(`/v1/invoices/${later.body.id}`).send({ status: 'sent' });
+  assert.equal(cancelled.body.scheduled_date, null);
+});
+
+test('paged invoice lists can filter recent, past, and upcoming invoices', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const daysFromToday = (days) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const create = (date, status = 'draft') => request(app).post('/v1/invoices').send({ client_id: 1, date, cost: 10, status });
+  const upcoming = (await create(daysFromToday(10))).body;
+  const recentPaid = (await create(daysFromToday(-5), 'paid')).body;
+  const staleUnpaid = (await create(daysFromToday(-800), 'sent')).body;
+  const ids = async (query) => (await request(app).get(`/v1/invoices?page=1&page_size=50&${query}`)).body.items.map((invoice) => invoice.id);
+
+  assert.deepEqual(await ids('future=true'), [upcoming.id]);
+  const recent = await ids('recent=true');
+  assert.ok(recent.includes(recentPaid.id) && recent.includes(staleUnpaid.id));
+  assert.ok(!recent.includes(upcoming.id));
+  assert.ok(!recent.includes(3), 'old paid invoices are not recent');
+  const past = await ids('inactive=true');
+  assert.ok(past.includes(3) && past.includes(staleUnpaid.id) && !past.includes(upcoming.id));
+  assert.ok((await ids('')).includes(upcoming.id));
+});
+
 test('recurring expense rules create a planned occurrence and support pausing and resuming', async () => {
   const app = createTestApp();
   const missingVendor = await request(app).post('/v1/recurring-expenses').send({

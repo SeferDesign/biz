@@ -3,9 +3,10 @@ import { Wallet, CalendarDays, CalendarFold } from 'lucide-react';
 import { ResourcePage, StatusBadge } from '../components/ResourcePage.js';
 import InvoiceActions from '../components/InvoiceActions.js';
 import Notice from '../components/Notice.js';
+import TriageCard from '../components/TriageCard.js';
 import ColumnChart from '../components/charts/ColumnChart.js';
 import { financeBars, goalOutlines } from '../components/charts/theme.js';
-import { formatMoney, formatTableDate, invoiceStatus } from '../lib/api.js';
+import { formatMoney, formatTableDate, invoiceDisplayStatus } from '../lib/api.js';
 import { getApiData } from '../lib/api-server.js';
 import { annualRunRate, monthlyGoal, trailingMonths } from '../lib/chart-data.js';
 import { iconColors } from '../lib/icon-colors.js';
@@ -68,6 +69,8 @@ export default async function Home() {
     <>
 
       {summaryResult.error && <Notice title="Some data is unavailable">{summaryResult.error}</Notice>}
+
+      <TriageCard triage={summary.triage} />
 
       <section className="overview-finance" aria-label="Receivables and current period finances">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -154,7 +157,7 @@ export default async function Home() {
             { key: 'id', label: 'Invoice', render: (invoice) => <Link className="table-link" href={`/invoices/${invoice.id}`}>{invoice.display_id || invoice.display_id_number || invoice.id}</Link> },
             { key: 'client', label: 'Client', render: (invoice) => invoice.client_name || `Client ${invoice.client_id || '-'}` },
             { key: 'date', label: 'Date', className: 'date-cell', render: (invoice) => formatTableDate(invoice.date) },
-            { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceStatus(invoice)} /> },
+            { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceDisplayStatus(invoice)} /> },
             { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (invoice) => formatMoney(invoice.cost ?? invoice.total, invoice.currency) },
             { key: 'actions', label: 'Actions', render: (invoice) => <InvoiceActions invoice={invoice} compact /> }
           ]}

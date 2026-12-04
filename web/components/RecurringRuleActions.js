@@ -6,18 +6,18 @@ import { Pause, Play } from 'lucide-react';
 import { browserApiBaseUrl } from '../lib/api.js';
 import { Button } from './ui/button.js';
 
-export default function RecurringRuleActions({ id, active }) {
+export default function RecurringRuleActions({ id, active, resource = 'recurring-expenses', noun = 'recurring expense' }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const nextActive = !active;
-  const label = nextActive ? 'Resume recurring expense' : 'Pause recurring expense';
+  const label = nextActive ? `Resume ${noun}` : `Pause ${noun}`;
 
   async function toggleActive() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/recurring-expenses/${id}`, {
+      const response = await fetch(`${browserApiBaseUrl}/${resource}/${id}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

@@ -68,7 +68,7 @@ const overviewNavigation = [
     label: 'Invoices',
     icon: FileText,
     iconColor: iconColors.invoices,
-    children: [{ href: '/settings/templates', label: 'Templates' }]
+    children: [{ href: '/invoices/recurring', label: 'Recurring' }, { href: '/settings/templates', label: 'Templates' }]
   },
   { href: '/vendors', label: 'Vendors', icon: Building2, iconColor: iconColors.vendors },
   {
@@ -96,6 +96,8 @@ const staticBreadcrumbs = {
   '/expenses': [{ label: 'Workspace', href: '/' }, { label: 'Expenses' }],
   '/expenses/recurring': [{ label: 'Workspace', href: '/' }, { label: 'Expenses', href: '/expenses' }, { label: 'Recurring' }],
   '/expenses/recurring/new': [{ label: 'Workspace', href: '/' }, { label: 'Expenses', href: '/expenses' }, { label: 'Recurring', href: '/expenses/recurring' }, { label: 'New' }],
+  '/invoices/recurring': [{ label: 'Workspace', href: '/' }, { label: 'Invoices', href: '/invoices' }, { label: 'Recurring' }],
+  '/invoices/recurring/new': [{ label: 'Workspace', href: '/' }, { label: 'Invoices', href: '/invoices' }, { label: 'Recurring', href: '/invoices/recurring' }, { label: 'New' }],
   '/years': [{ label: 'Workspace', href: '/' }, { label: 'Years' }],
   '/best': [{ label: 'Insights' }, { label: 'Best Performances' }],
   '/payments': [{ label: 'Insights' }, { label: 'Payment Options' }],
@@ -131,6 +133,16 @@ function getBreadcrumbItems(pathname) {
       { label: 'Recurring', href: '/expenses/recurring' }
     ];
     items.push({ label: `Rule #${segments[2]}`, href: `/expenses/recurring/${segments[2]}/edit` });
+    if (segments[3] === 'edit') items.push({ label: 'Edit' });
+    return items;
+  }
+  if (segments[0] === 'invoices' && segments[1] === 'recurring' && segments[2]) {
+    const items = [
+      { label: 'Workspace', href: '/' },
+      { label: 'Invoices', href: '/invoices' },
+      { label: 'Recurring', href: '/invoices/recurring' }
+    ];
+    items.push({ label: `Rule #${segments[2]}`, href: `/invoices/recurring/${segments[2]}/edit` });
     if (segments[3] === 'edit') items.push({ label: 'Edit' });
     return items;
   }

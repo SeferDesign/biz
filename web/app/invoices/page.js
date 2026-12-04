@@ -1,40 +1,107 @@
 import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../components/ResourcePage.js';
 import InvoiceActions from '../../components/InvoiceActions.js';
-import { formatMoney, formatTableDate, invoiceStatus, parsePage } from '../../lib/api.js';
+import { Badge } from '../../components/ui/badge.js';
+import { Button } from '../../components/ui/button.js';
+import { ButtonGroup } from '../../components/ui/button-group.js';
+import { formatMoney, formatTableDate, parsePage, invoiceDisplayStatus } from '../../lib/api.js';
 import { getApiData } from '../../lib/api-server.js';
 
 export const metadata = { title: 'Invoices' };
 
+const filters = {
+  recent: { label: 'Recent', href: '/invoices', query: 'recent=true' },
+  inactive: { label: 'Past', href: '/invoices?inactive=true', query: 'inactive=true' },
+  future: { label: 'Upcoming', href: '/invoices?future=true', query: 'future=true' }
+};
+
+// Estimated amount of an invoice a rule will create; blank rates use the client's rate.
+function scheduledAmount(rule, client) {
+  return (rule.line_items || []).reduce((sum, line) => {
+    if (line.total != null) return sum + Number(line.total);
+    const rate = line.rate ?? client?.currentrate;
+    return line.hours != null && rate != null ? sum + Number(line.hours) * Number(rate) : sum;
+  }, 0);
+}
+
+async function getScheduledRules() {
+  const [rulesResult, clientsResult] = await Promise.all([getApiData('/recurring-invoices'), getApiData('/clients')]);
+  const rules = (Array.isArray(rulesResult.data) ? rulesResult.data : [])
+    .filter((rule) => rule.active && rule.next_date)
+    .sort((left, right) => left.next_date.localeCompare(right.next_date) || left.id - right.id);
+  return { rules, clients: clientsResult.data || [], error: rulesResult.error || clientsResult.error };
+}
+
 export default async function InvoicesPage({ searchParams }) {
   const params = await searchParams;
+  const filterKey = ['inactive', 'future'].find((key) => params?.[key] === 'true') || 'recent';
+  const filter = filters[filterKey];
   const page = parsePage(params?.page);
-  const invoiceResult = await getApiData(`/invoices?page=${page}`);
+  const [invoiceResult, scheduled] = await Promise.all([
+    getApiData(`/invoices?page=${page}&${filter.query}`),
+    filterKey === 'future' ? getScheduledRules() : null
+  ]);
+  const clientsById = new Map((scheduled?.clients || []).map((client) => [Number(client.id), client]));
+  const showScheduled = Boolean(scheduled && (scheduled.error || scheduled.rules.length));
 
   return (
-    <ResourcePage
-      title="Invoices"
-      data={invoiceResult.data?.items}
-      total={invoiceResult.data?.total}
-      error={invoiceResult.error}
-      countLabel="invoices"
-      actionHref="/invoices/new"
-      actionLabel="New Invoice"
-      pageHref="/invoices"
-      page={page}
-      columns={[
-        { key: 'date', label: 'Invoice Date', className: 'date-cell', render: (invoice) => <Link className="table-link" href={`/invoices/${invoice.id}`}>{formatTableDate(invoice.date)}</Link> },
-        { key: 'id', label: 'Invoice ID', render: (invoice) => String(invoice.id) },
-        { key: 'client', label: 'Client', render: (invoice) => {
-          return invoice.client_name
-            ? <Link className="table-link" href={`/clients/${invoice.client_id}`}>{invoice.client_name}</Link>
-            : `Client ${invoice.client_id || '-'}`;
-        } },
-        { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceStatus(invoice)} /> },
-        { key: 'paiddate', label: 'Paid date', className: 'date-cell', render: (invoice) => formatTableDate(invoice.paiddate) },
-        { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (invoice) => formatMoney(invoice.cost ?? invoice.total, invoice.currency) },
-        { key: 'actions', label: 'Actions', render: (invoice) => <InvoiceActions invoice={invoice} compact /> }
-      ]}
-    />
+    <>
+      <nav className="filter-row" aria-label="Invoice date filter">
+        <ButtonGroup aria-label="Invoice filters">
+          {Object.entries(filters).map(([key, item]) => (
+            <Button asChild size="sm" variant={filterKey === key ? 'default' : 'outline'} key={key}>
+              <Link href={item.href} aria-current={filterKey === key ? 'page' : undefined}>{item.label}</Link>
+            </Button>
+          ))}
+          <Button asChild size="sm" variant="outline"><Link href="/invoices/recurring">Recurring</Link></Button>
+        </ButtonGroup>
+      </nav>
+      {showScheduled && (
+        <ResourcePage
+          title="Invoices"
+          description="Invoices scheduled by recurring rules, followed by any invoices dated in the future."
+          data={scheduled.rules}
+          error={scheduled.error}
+          countLabel="scheduled invoices"
+          actionHref="/invoices/new"
+          actionLabel="New Invoice"
+          columns={[
+            { key: 'date', label: 'Invoice Date', className: 'date-cell', render: (rule) => <Link className="table-link" href={`/invoices/recurring/${rule.id}/edit`}>{formatTableDate(rule.next_date)}</Link> },
+            { key: 'name', label: 'Recurring invoice', render: (rule) => rule.name },
+            { key: 'client', label: 'Client', render: (rule) => {
+              const client = clientsById.get(Number(rule.client_id));
+              return client ? <Link className="table-link" href={`/clients/${client.id}`}>{client.name}</Link> : '-';
+            } },
+            { key: 'status', label: 'Status', render: (rule) => <Badge variant="secondary">{rule.delivery === 'send' ? 'Scheduled to send' : 'Scheduled draft'}</Badge> },
+            { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (rule) => formatMoney(scheduledAmount(rule, clientsById.get(Number(rule.client_id))), rule.currency) }
+          ]}
+        />
+      )}
+      {!(showScheduled && !invoiceResult.error && !invoiceResult.data?.items?.length) && <ResourcePage
+        title="Invoices"
+        hideHeading={showScheduled}
+        data={invoiceResult.data?.items}
+        total={invoiceResult.data?.total}
+        error={invoiceResult.error}
+        countLabel="invoices"
+        actionHref="/invoices/new"
+        actionLabel="New Invoice"
+        pageHref={filterKey === 'recent' ? '/invoices' : filter.href}
+        page={page}
+        columns={[
+          { key: 'date', label: 'Invoice Date', className: 'date-cell', render: (invoice) => <Link className="table-link" href={`/invoices/${invoice.id}`}>{formatTableDate(invoice.date)}</Link> },
+          { key: 'id', label: 'Invoice ID', render: (invoice) => String(invoice.id) },
+          { key: 'client', label: 'Client', render: (invoice) => {
+            return invoice.client_name
+              ? <Link className="table-link" href={`/clients/${invoice.client_id}`}>{invoice.client_name}</Link>
+              : `Client ${invoice.client_id || '-'}`;
+          } },
+          { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceDisplayStatus(invoice)} /> },
+          { key: 'paiddate', label: 'Paid date', className: 'date-cell', render: (invoice) => formatTableDate(invoice.paiddate) },
+          { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (invoice) => formatMoney(invoice.cost ?? invoice.total, invoice.currency) },
+          { key: 'actions', label: 'Actions', render: (invoice) => <InvoiceActions invoice={invoice} compact /> }
+        ]}
+      />}
+    </>
   );
 }

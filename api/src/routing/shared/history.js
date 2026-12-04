@@ -1,16 +1,18 @@
 const numericFields = new Set([
   'account', 'client_id', 'parent_id', 'cost', 'goal_year', 'hours', 'id', 'rate', 'recurring_rule_id', 'taxrate', 'total', 'vendor_id', 'year'
 ]);
-const booleanFields = new Set(['discount', 'hourly', 'international', 'is_planned', 'paid']);
+const booleanFields = new Set(['active', 'discount', 'hourly', 'international', 'is_planned', 'last_day', 'paid']);
 
 export const historyFields = {
   client: ['parent_id', 'name', 'contact', 'site_url', 'logo', 'address1', 'address2', 'zipcode', 'city', 'state',
     'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
     'preferred_paymenttype', 'currentrate', 'payment_terms'],
-  invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency'],
+  invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency', 'scheduled_date', 'scheduled_time'],
   invoiceLine: ['description', 'hours', 'rate', 'total', 'hourly', 'discount'],
   expense: ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'],
   recurringExpense: ['name', 'vendor_id', 'cost', 'account', 'interval_unit', 'interval_count', 'start_date', 'end_date'],
+  recurringInvoice: ['name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'currency', 'description',
+    'line_items', 'start_date', 'end_date', 'active'],
   vendor: ['name', 'category', 'notes'],
   year: ['year', 'taxrate', 'goal_year', 'goals_months']
 };

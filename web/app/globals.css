@@ -170,7 +170,7 @@
   }
 
   .record-form {
-    @apply mx-auto grid w-full max-w-4xl grid-cols-1 gap-6 sm:grid-cols-2;
+    @apply mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-6 sm:grid-cols-2;
   }
 
   .password-change-form {
@@ -178,7 +178,7 @@
   }
 
   .form-field {
-    @apply grid min-w-0 gap-2;
+    @apply grid min-w-0 content-start gap-2;
   }
 
   .form-field-wide,
@@ -235,11 +235,11 @@
   }
 
   .invoice-line-row {
-    @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-2;
+    @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_8rem_auto];
   }
 
   .invoice-line-row > label:first-child {
-    @apply col-span-full;
+    @apply col-span-full md:col-span-1;
   }
 
   .invoice-line-row label {
@@ -248,6 +248,18 @@
 
   .invoice-line-row label > span {
     @apply text-sm text-muted-foreground;
+  }
+
+  .invoice-line-total {
+    @apply grid grid-cols-[1fr_auto] items-baseline gap-3 border-t border-border pt-3 text-sm md:grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_8rem_2.5rem];
+  }
+
+  .invoice-line-total-label {
+    @apply font-medium text-muted-foreground md:col-span-3 md:text-right;
+  }
+
+  .invoice-line-total-amount {
+    @apply font-semibold tabular-nums md:col-start-4 md:pl-3;
   }
 
   .invoice-template-toolbar {

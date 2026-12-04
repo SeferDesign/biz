@@ -362,6 +362,21 @@ paths:
       parameters:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/PageSizeParam'
+        - name: recent
+          in: query
+          schema:
+            type: boolean
+          description: With paging, return invoices dated up to today that are from the last year or still unpaid.
+        - name: inactive
+          in: query
+          schema:
+            type: boolean
+          description: With paging, return all invoices dated up to today.
+        - name: future
+          in: query
+          schema:
+            type: boolean
+          description: With paging, return invoices dated after today, soonest first.
       responses:
         '200':
           description: Invoice list
@@ -928,6 +943,149 @@ paths:
           description: Recurring rule deleted; historical expenses preserved
         '404':
           description: Recurring rule not found
+  /triage/dismissals:
+    post:
+      summary: Dismiss a home page triage item
+      description: >
+        Item keys look like draft:ID, overdue:ID, scheduled:RULE_ID:YYYY-MM-DD or failed:RULE_ID:YYYY-MM-DD, as
+        returned in the dismiss_key of the dashboard triage items. A dismissed item only reappears if it
+        changes into a different item, such as a rule's next run date moving on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_key]
+              properties:
+                item_key:
+                  type: string
+      responses:
+        '201':
+          description: Item dismissed
+        '400':
+          description: Invalid item key
+    delete:
+      summary: Restore every dismissed triage item
+      responses:
+        '200':
+          description: Number of dismissals removed
+  /recurring-invoices:
+    get:
+      summary: List recurring invoice rules
+      responses:
+        '200':
+          description: Recurring invoice rules and their next scheduled run dates
+    post:
+      summary: Create a recurring invoice rule
+      description: >
+        Creates an invoice for the client on the given day of every month, at the given time of day in the
+        business time zone. Descriptions may use the placeholders {today}, {yesterday}, {current_month},
+        {last_month} and {current_year}, which are filled in when each invoice is created. A line item with
+        hours but no rate uses the client's hourly rate at that time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, client_id, day_of_month, start_date]
+              properties:
+                name:
+                  type: string
+                client_id:
+                  type: integer
+                day_of_month:
+                  description: Day of the month from 1 to 31, or "last" for the last day. Short months use their last day.
+                  oneOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 31
+                    - type: string
+                      enum: [last]
+                run_time:
+                  type: string
+                  pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+                  default: '09:00'
+                delivery:
+                  type: string
+                  enum: [draft, send]
+                  default: draft
+                  description: draft creates the invoice only; send also emails it to the client.
+                currency:
+                  type: string
+                  default: USD
+                description:
+                  type: string
+                  nullable: true
+                line_items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      description:
+                        type: string
+                      hours:
+                        type: number
+                        nullable: true
+                      rate:
+                        type: number
+                        nullable: true
+                      total:
+                        type: number
+                        nullable: true
+                start_date:
+                  type: string
+                  format: date
+                end_date:
+                  type: string
+                  format: date
+                  nullable: true
+                active:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Rule created
+        '400':
+          description: Invalid recurring invoice rule
+  /recurring-invoices/{id}:
+    get:
+      summary: Get a recurring invoice rule
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Recurring invoice rule
+        '404':
+          description: Recurring invoice not found
+    patch:
+      summary: Update, pause or resume a recurring invoice rule
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Rule updated
+        '400':
+          description: Invalid recurring invoice rule
+        '404':
+          description: Recurring invoice not found
+    delete:
+      summary: Delete a recurring invoice rule
+      description: Invoices the rule already created are kept.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Rule deleted
+        '404':
+          description: Recurring invoice not found
   /expenses:
     get:
       summary: List expenses; page and page_size opt in to a paged response with items and total

@@ -6,7 +6,7 @@ import NewButton from '../../../components/NewButton.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import ClientPortalLinkPanel from '../../../components/ClientPortalLinkPanel.js';
 import Notice from '../../../components/Notice.js';
-import { browserApiBaseUrl, formatMoney, formatTableDate, invoiceStatus, newestInvoicesFirst, parsePage } from '../../../lib/api.js';
+import { browserApiBaseUrl, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
 export const metadata = { title: 'Client Details' };
@@ -88,7 +88,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
               { key: 'id', label: 'Invoice', render: (invoice) => <Link className="table-link" href={`/invoices/${invoice.id}${accessTokenQuery}`}>{invoice.display_id || invoice.display_id_number || invoice.id}</Link> },
               { key: 'date', label: 'Date', className: 'date-cell', render: (invoice) => formatTableDate(invoice.date) },
               { key: 'description', label: 'Description' },
-              { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceStatus(invoice)} /> },
+              { key: 'status', label: 'Status', render: (invoice) => <StatusBadge status={invoiceDisplayStatus(invoice)} /> },
               { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (invoice) => formatMoney(invoice.cost ?? invoice.total, invoice.currency) }
             ]}
           />

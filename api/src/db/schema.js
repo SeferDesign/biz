@@ -154,6 +154,35 @@ const statements = [
     INDEX invoices_date_idx (date),
     INDEX invoices_paiddate_idx (paiddate)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS recurring_invoice_rules (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    client_id BIGINT UNSIGNED NOT NULL,
+    day_of_month TINYINT UNSIGNED NULL,
+    last_day BOOLEAN NOT NULL DEFAULT FALSE,
+    run_time CHAR(5) NOT NULL DEFAULT '09:00',
+    delivery VARCHAR(16) NOT NULL DEFAULT 'draft',
+    currency VARCHAR(8) NOT NULL DEFAULT 'USD',
+    description TEXT,
+    line_items JSON NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NULL,
+    next_date DATE NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    last_run_date DATE NULL,
+    last_invoice_id BIGINT UNSIGNED NULL,
+    last_error VARCHAR(500) NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT recurring_invoices_client_fk FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
+    INDEX recurring_invoices_due_idx (active, next_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS triage_dismissals (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    item_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    dismissed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX triage_dismissals_key_unique (item_key)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS \`lines\` (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     description VARCHAR(255), hourly BOOLEAN,
@@ -306,5 +335,15 @@ export async function initializeSchema(database = getPool()) {
   );
   if (!recurringRuleColumns.some((column) => column.COLUMN_NAME === 'next_index')) {
     await database.query('ALTER TABLE recurring_expense_rules ADD COLUMN next_index INT UNSIGNED NOT NULL DEFAULT 0 AFTER next_date');
+  }
+  const [invoiceColumns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoices'`
+  );
+  if (!invoiceColumns.some((column) => column.COLUMN_NAME === 'scheduled_date')) {
+    await database.query(`ALTER TABLE invoices
+      ADD COLUMN scheduled_date DATE NULL AFTER status,
+      ADD COLUMN scheduled_time CHAR(5) NULL AFTER scheduled_date,
+      ADD INDEX invoices_scheduled_idx (scheduled_date)`);
   }
 }

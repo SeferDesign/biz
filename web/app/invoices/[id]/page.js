@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Button } from '../../../components/ui/button.js';
 import { Separator } from '../../../components/ui/separator.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table.js';
-import { browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage } from '../../../lib/api.js';
+import { browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import { iconColors } from '../../../lib/icon-colors.js';
 
@@ -114,7 +114,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
             <h1 className="break-words text-3xl font-semibold">Invoice #{invoice.display_id || displayId(invoice.client?.name, invoice.id)}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={invoiceStatus(invoice)} />
+            <StatusBadge status={invoiceDisplayStatus(invoice)} />
             <Button asChild variant="outline"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className={`size-4 ${iconColors.invoices}`} aria-hidden="true" />Download PDF</a></Button>
           </div>
         </header>

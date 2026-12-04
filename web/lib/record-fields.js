@@ -32,20 +32,22 @@ export const vendorFields = [
   { name: 'notes', label: 'Notes', type: 'textarea', wide: true }
 ];
 
-export function invoiceFields(clients) {
+export function invoiceFields(clients, { scheduling = false } = {}) {
   return [
-    { name: 'client_id', label: 'Client', type: 'relation', required: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
+    { name: 'client_id', label: 'Client', type: 'relation', required: true, wide: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
+    // Line items are rendered right after the description.
+    { name: 'description', label: 'Description', type: 'textarea', wide: true },
     { name: 'date', label: 'Issue date', type: 'date', required: true },
+    ...(scheduling ? [{ name: 'scheduled_time', label: 'Send time (optional)', type: 'time', helpText: 'Required for a future date. A future date and time schedules the invoice to be emailed then.' }] : []),
     { name: 'cost', label: 'Amount', type: 'number', min: 0, step: '0.01', required: true },
+    { name: 'currency', label: 'Currency', defaultValue: 'USD' },
     { name: 'status', label: 'Status', type: 'select', defaultValue: 'draft', options: [
       { value: 'draft', label: 'Draft' },
       { value: 'sent', label: 'Sent' },
       { value: 'paid', label: 'Paid' }
     ] },
     { name: 'paiddate', label: 'Paid date', type: 'date' },
-    { name: 'paymenttype', label: 'Payment method' },
-    { name: 'currency', label: 'Currency', defaultValue: 'USD' },
-    { name: 'description', label: 'Description', type: 'textarea', wide: true }
+    { name: 'paymenttype', label: 'Payment method' }
   ];
 }
 
@@ -84,6 +86,28 @@ export function recurringExpenseFields(vendors) {
 		{ name: 'start_date', label: 'First occurrence', type: 'date', required: true },
     { name: 'end_date', label: 'Last occurrence (optional)', type: 'date' },
     { name: 'notes', label: 'Notes', type: 'textarea', wide: true }
+  ];
+}
+
+const ordinal = (day) => `${day}${['th', 'st', 'nd', 'rd'][(day % 100 >= 11 && day % 100 <= 13) || day % 10 > 3 ? 0 : day % 10]}`;
+
+export function recurringInvoiceFields(clients) {
+  return [
+    { name: 'name', label: 'Name', required: true, helpText: 'For your own reference, e.g. "Monthly retainer".' },
+    { name: 'client_id', label: 'Client', type: 'relation', required: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
+    { name: 'day_of_month', label: 'Day of the month', type: 'select', required: true, defaultValue: '1', options: [
+      ...Array.from({ length: 31 }, (_, index) => ({ value: String(index + 1), label: ordinal(index + 1) })),
+      { value: 'last', label: 'Last day of the month' }
+    ], helpText: 'Months that are too short use their last day instead.' },
+    { name: 'run_time', label: 'Time of day', type: 'time', required: true, defaultValue: '09:00', helpText: 'In the business time zone.' },
+    { name: 'delivery', label: 'When it runs', type: 'select', required: true, defaultValue: 'draft', options: [
+      { value: 'draft', label: 'Create as a draft' },
+      { value: 'send', label: 'Create and email to the client' }
+    ] },
+    { name: 'currency', label: 'Currency', defaultValue: 'USD' },
+    { name: 'start_date', label: 'First eligible date', type: 'date', required: true },
+    { name: 'end_date', label: 'Last eligible date (optional)', type: 'date' },
+    { name: 'description', label: 'Description', type: 'textarea', wide: true, helpText: 'Placeholders: {today}, {yesterday}, {current_month}, {last_month}, {current_year}. They are filled in when the invoice is created, and also apply to line item descriptions.' }
   ];
 }
 

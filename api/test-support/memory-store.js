@@ -1,4 +1,6 @@
 import { recurringDate } from '../src/recurring/schedule.js';
+import { collectDueInvoiceRuns } from '../src/recurring/invoice-schedule.js';
+import { businessTime } from '../src/date.js';
 import { businessDate } from '../src/date.js';
 
 const initialSnapshot = {
@@ -36,6 +38,8 @@ export function createMemoryStore() {
   const invoiceTemplates = [];
   const invoicePayments = [];
   const recurringExpenseRules = [];
+  const recurringInvoiceRules = [];
+  const triageDismissals = [];
   const history = [];
   const users = [];
   const userSessions = [];
@@ -47,6 +51,7 @@ export function createMemoryStore() {
     userSessions,
     invoicePayments,
     recurringExpenseRules,
+    recurringInvoiceRules,
     history,
     async getClientAccess(id) {
       const client = snapshot.clients.find((item) => item.id === Number(id));
@@ -357,6 +362,43 @@ export function createMemoryStore() {
       });
       return { items, total: filtered.length };
     },
+    async claimDueScheduledInvoices(now = new Date()) {
+      const today = businessDate(now);
+      const nowTime = businessTime(now);
+      const due = snapshot.invoices.filter((invoice) => invoice.status === 'draft' && !invoice.paid && invoice.scheduled_date &&
+        (invoice.scheduled_date < today || (invoice.scheduled_date === today && invoice.scheduled_time <= nowTime)));
+      for (const invoice of due) Object.assign(invoice, { scheduled_date: null, scheduled_time: null });
+      return due.map((invoice) => invoice.id);
+    },
+    async listTriageDismissals() {
+      return [...triageDismissals];
+    },
+    async dismissTriageItem(itemKey) {
+      if (!triageDismissals.includes(itemKey)) triageDismissals.push(itemKey);
+    },
+    async restoreTriageDismissals() {
+      return triageDismissals.splice(0).length;
+    },
+    async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
+      const section = (predicate, hiddenIds = []) => {
+        const open = snapshot.invoices.filter((invoice) => invoice.paid !== true && predicate(invoice));
+        const matches = open.filter((invoice) => !hiddenIds.includes(invoice.id))
+          .sort((left, right) => String(left.date || '').localeCompare(String(right.date || '')) || left.id - right.id);
+        return {
+          count: matches.length,
+          hidden: open.length - matches.length,
+          total: matches.reduce((sum, invoice) => sum + Number(invoice.cost ?? invoice.total ?? 0), 0),
+          items: matches.slice(0, limit).map((invoice) => ({
+            ...invoice,
+            client_name: snapshot.clients.find((client) => Number(client.id) === Number(invoice.client_id))?.name
+          }))
+        };
+      };
+      return {
+        drafts: section((invoice) => invoice.status === 'draft' && !invoice.scheduled_date, dismissed.drafts),
+        overdue: section((invoice) => invoice.status === 'sent' && String(invoice.date || '9999') <= overdueBefore, dismissed.overdue)
+      };
+    },
     async getDashboardSummary() {
       const asOf = businessDate();
       const [year, month] = asOf.split('-').map(Number);
@@ -446,11 +488,23 @@ export function createMemoryStore() {
         total: clients.length
       };
     },
-    async listInvoices({ pageSize, offset }) {
+    async listInvoices({ pageSize, offset, filter }) {
+      const today = businessDate();
+      const cutoff = new Date(`${today}T00:00:00Z`);
+      cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+      const cutoffDate = cutoff.toISOString().slice(0, 10);
+      const isPaid = (invoice) => Boolean(invoice.paid) || invoice.status === 'paid';
       const statusOrder = { draft: 0, sent: 1, paid: 2 };
-      const invoices = [...snapshot.invoices].sort((left, right) =>
-        (statusOrder[left.status] ?? 3) - (statusOrder[right.status] ?? 3) ||
-        String(right.date || '').localeCompare(String(left.date || '')) || Number(right.id) - Number(left.id));
+      const invoices = snapshot.invoices.filter((invoice) => {
+        const date = invoice.date || '';
+        if (filter === 'future') return date > today;
+        if (filter === 'inactive') return date && date <= today;
+        if (filter === 'recent') return date && date <= today && (date >= cutoffDate || !isPaid(invoice));
+        return true;
+      }).sort((left, right) => filter === 'future'
+        ? String(left.date).localeCompare(String(right.date)) || Number(left.id) - Number(right.id)
+        : (statusOrder[left.status] ?? 3) - (statusOrder[right.status] ?? 3) ||
+          String(right.date || '').localeCompare(String(left.date || '')) || Number(right.id) - Number(left.id));
       return { items: invoices.slice(offset, offset + pageSize), total: invoices.length };
     },
     async listExpenses({ pageSize, offset, filter }) {
@@ -582,6 +636,51 @@ export function createMemoryStore() {
     },
     async getExpense(id) {
       return snapshot.expenses.find((item) => item.id === Number(id));
+    },
+    async listRecurringInvoiceRules() {
+      return [...recurringInvoiceRules].sort((left, right) => Number(right.active) - Number(left.active) ||
+        String(left.next_date || '').localeCompare(String(right.next_date || '')) || left.id - right.id);
+    },
+    async getRecurringInvoiceRule(id) {
+      return recurringInvoiceRules.find((item) => item.id === Number(id));
+    },
+    async createRecurringInvoiceRule(input) {
+      const rule = {
+        id: Math.max(0, ...recurringInvoiceRules.map((item) => item.id)) + 1,
+        end_date: null, last_run_date: null, last_invoice_id: null, last_error: null,
+        ...structuredClone(input)
+      };
+      recurringInvoiceRules.push(rule);
+      return rule;
+    },
+    async updateRecurringInvoiceRule(id, updates) {
+      const rule = await this.getRecurringInvoiceRule(id);
+      if (rule) Object.assign(rule, structuredClone(updates));
+      return rule;
+    },
+    async deleteRecurringInvoiceRule(id) {
+      const rule = await this.getRecurringInvoiceRule(id);
+      if (rule) removeById(recurringInvoiceRules, id);
+      return rule || null;
+    },
+    async claimDueRecurringInvoiceRuns(now = new Date()) {
+      const today = businessDate(now);
+      const nowTime = businessTime(now);
+      const claims = [];
+      for (const rule of recurringInvoiceRules) {
+        if (!rule.active || !rule.next_date || rule.next_date > today) continue;
+        const due = collectDueInvoiceRuns(rule, today, nowTime);
+        if (!due.runs.length) continue;
+        Object.assign(rule, { next_date: due.next_date, active: due.active });
+        for (const runDate of due.runs) claims.push({ rule: structuredClone(rule), run_date: runDate });
+      }
+      return claims;
+    },
+    async recordRecurringInvoiceRun(id, { run_date, invoice_id = null, error = null }) {
+      const rule = await this.getRecurringInvoiceRule(id);
+      if (!rule) return;
+      Object.assign(rule, { last_run_date: run_date, last_error: error ? String(error).slice(0, 500) : null });
+      if (invoice_id) rule.last_invoice_id = invoice_id;
     },
     async listRecurringExpenseRules() {
       return [...recurringExpenseRules].sort((left, right) => Number(right.active) - Number(left.active) ||
@@ -823,7 +922,12 @@ export function createMemoryStore() {
     },
     async updateInvoice(id, updates, fields = true) {
       const invoice = snapshot.invoices.find((item) => item.id === Number(id));
-      if (invoice) Object.assign(invoice, updates);
+      if (invoice) {
+        Object.assign(invoice, updates);
+        if (updates.status !== undefined && updates.status !== 'draft') {
+          Object.assign(invoice, { scheduled_date: null, scheduled_time: null });
+        }
+      }
       return this.getInvoice(id, fields);
     },
     async deleteInvoice(id) {
