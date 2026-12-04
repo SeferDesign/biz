@@ -14,7 +14,7 @@
 - No redundant file reads. Read each file once.
 - One focused coding pass. Avoid write-delete-rewrite cycles.
 - Test once, fix if needed, verify once. No unnecessary iterations.
-- Budget: 50 tool calls maximum. Work efficiently.
+- Aim for about 50 tool calls on a typical task. This is a guide, not a cap: multi-file work (a schema migration plus UI, a refactor) legitimately needs more, so spend what the task needs and avoid wasted calls rather than cutting corners to fit.
 
 ## What you need from me
 - End every turn where you're blocked on me, or where the next step needs me, with a short
