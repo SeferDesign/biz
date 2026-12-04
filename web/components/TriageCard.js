@@ -86,11 +86,12 @@ export default function TriageCard({ triage }) {
                 amount={formatMoney(invoice.cost ?? invoice.total, invoice.currency)} dismissKey={invoice.dismiss_key} />
             ))}
           </Section>
-          <Section icon={CalendarClock} iconClass="text-info" title="Coming up" count={scheduledCount} href="/invoices?future=true" linkLabel={`View all ${scheduledCount} scheduled`}>
-            {scheduled.map((rule) => (
-              <Row key={rule.id} href={`/invoices/recurring/${rule.id}/edit`} primary={rule.client_name || rule.name}
-                secondary={`${formatTableDate(rule.next_date)} · ${rule.delivery === 'send' ? 'sends automatically' : 'draft'}`}
-                amount={formatMoney(rule.amount, rule.currency)} dismissKey={rule.dismiss_key} />
+          <Section icon={CalendarClock} iconClass="text-info" title="Upcoming" count={scheduledCount} href="/invoices?future=true" linkLabel={`View all ${scheduledCount} upcoming`}>
+            {scheduled.map((item) => (
+              <Row key={`${item.kind}:${item.id}`} href={item.kind === 'invoice' ? `/invoices/${item.id}` : `/invoices/recurring/${item.id}/edit`}
+                primary={item.client_name || item.name}
+                secondary={`${formatTableDate(item.date)}${item.time ? ` ${item.time}` : ''} · ${item.delivery === 'send' ? 'sends automatically' : 'draft'}`}
+                amount={formatMoney(item.amount, item.currency)} dismissKey={item.dismiss_key} />
             ))}
           </Section>
         </div>}

@@ -379,6 +379,15 @@ export function createMemoryStore() {
     async restoreTriageDismissals() {
       return triageDismissals.splice(0).length;
     },
+    async listScheduledInvoices() {
+      return snapshot.invoices.filter((invoice) => invoice.status === 'draft' && invoice.paid !== true && invoice.scheduled_date)
+        .sort((left, right) => left.scheduled_date.localeCompare(right.scheduled_date) ||
+          String(left.scheduled_time || '').localeCompare(String(right.scheduled_time || '')) || left.id - right.id)
+        .map((invoice) => ({
+          ...invoice,
+          client_name: snapshot.clients.find((client) => Number(client.id) === Number(invoice.client_id))?.name
+        }));
+    },
     async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
       const section = (predicate, hiddenIds = []) => {
         const open = snapshot.invoices.filter((invoice) => invoice.paid !== true && predicate(invoice));

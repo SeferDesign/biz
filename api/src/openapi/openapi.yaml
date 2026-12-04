@@ -947,7 +947,7 @@ paths:
     post:
       summary: Dismiss a home page triage item
       description: >
-        Item keys look like draft:ID, overdue:ID, scheduled:RULE_ID:YYYY-MM-DD or failed:RULE_ID:YYYY-MM-DD, as
+        Item keys look like draft:ID, overdue:ID, scheduled-invoice:INVOICE_ID:YYYY-MM-DD, scheduled:RULE_ID:YYYY-MM-DD or failed:RULE_ID:YYYY-MM-DD, as
         returned in the dismiss_key of the dashboard triage items. A dismissed item only reappears if it
         changes into a different item, such as a rule's next run date moving on.
       requestBody:

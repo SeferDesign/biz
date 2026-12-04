@@ -886,11 +886,12 @@ test('resource lists support pagination without changing unpaged responses', asy
 test('dashboard triage lists drafts, stale unsent invoices, and upcoming recurring invoices', async () => {
   const app = createTestApp();
   const today = businessDate();
+  const inTwoDays = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
   const daysAgo = (days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
   const sentOld = (await request(app).post('/v1/invoices').send({ client_id: 1, date: daysAgo(45), cost: 500, status: 'sent' })).body;
   await request(app).post('/v1/invoices').send({ client_id: 1, date: daysAgo(10), cost: 70, status: 'sent' });
   await request(app).post('/v1/recurring-invoices').send({
-    name: 'Retainer', client_id: 1, day_of_month: 'last', start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
+    name: 'Retainer', client_id: 1, day_of_month: Number(inTwoDays.slice(8)), start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
   });
   const { triage } = (await request(app).get('/v1/dashboard')).body;
   assert.equal(triage.drafts.count, 1);
@@ -906,11 +907,34 @@ test('dashboard triage lists drafts, stale unsent invoices, and upcoming recurri
   assert.ok(triage.drafts.items[0].dismiss_key.startsWith('draft:'));
 });
 
+test('triage upcoming includes scheduled invoices on any date and only recurring invoices due within a week', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const daysAhead = (days) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const rule = (name, date) => request(app).post('/v1/recurring-invoices').send({
+    name, client_id: 1, day_of_month: Number(date.slice(8)), start_date: date, line_items: [{ description: name, total: 100 }]
+  });
+  await rule('Soon', daysAhead(3));
+  await rule('Later', daysAhead(20));
+  const draft = { client_id: 1, date: today, cost: 250, status: 'draft', scheduled_time: '09:00' };
+  await request(app).post('/v1/invoices').send({ ...draft, scheduled_date: daysAhead(1) });
+  await request(app).post('/v1/invoices').send({ ...draft, scheduled_date: daysAhead(200) });
+  const { triage } = (await request(app).get('/v1/dashboard')).body;
+  assert.deepEqual(triage.scheduled.map((item) => [item.kind, item.date]),
+    [['invoice', daysAhead(1)], ['recurring', daysAhead(3)], ['invoice', daysAhead(200)]]);
+  assert.equal(triage.scheduled_count, 3);
+  assert.equal(triage.scheduled[0].amount, 250);
+  assert.ok(triage.scheduled[0].dismiss_key.startsWith('scheduled-invoice:'));
+  assert.equal((await request(app).post('/v1/triage/dismissals').send({ item_key: triage.scheduled[0].dismiss_key })).status, 201);
+  assert.equal((await request(app).get('/v1/dashboard')).body.triage.scheduled_count, 2);
+});
+
 test('triage items can be dismissed and restored', async () => {
   const app = createTestApp();
   const today = businessDate();
+  const inTwoDays = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
   await request(app).post('/v1/recurring-invoices').send({
-    name: 'Retainer', client_id: 1, day_of_month: 'last', start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
+    name: 'Retainer', client_id: 1, day_of_month: Number(inTwoDays.slice(8)), start_date: today, line_items: [{ description: 'Retainer', total: 900 }]
   });
   const triage = async () => (await request(app).get('/v1/dashboard')).body.triage;
   const before = await triage();

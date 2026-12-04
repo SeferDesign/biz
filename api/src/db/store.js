@@ -611,6 +611,16 @@ export class MySqlStore {
     return result.affectedRows;
   }
 
+  // Unpaid drafts waiting on a scheduled send, any date, soonest first.
+  async listScheduledInvoices() {
+    const [rows] = await this.database.execute(`SELECT invoices.id, invoices.client_id, invoices.cost, invoices.currency,
+        invoices.scheduled_date, invoices.scheduled_time, clients.name AS client_name
+      FROM invoices LEFT JOIN clients ON clients.id = invoices.client_id
+      WHERE invoices.paid = FALSE AND invoices.status = 'draft' AND invoices.scheduled_date IS NOT NULL
+      ORDER BY invoices.scheduled_date, invoices.scheduled_time, invoices.id`);
+    return rows;
+  }
+
   // Invoices that need a decision: unsent drafts, and sent invoices still unpaid
   // on or before `overdueBefore` (YYYY-MM-DD). Ids in `dismissed` are left out
   // of the results and counted as hidden.
