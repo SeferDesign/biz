@@ -39,6 +39,7 @@ export function createMemoryStore() {
   const invoicePayments = [];
   const recurringExpenseRules = [];
   const recurringInvoiceRules = [];
+  const triageDismissals = [];
   const history = [];
   const users = [];
   const userSessions = [];
@@ -360,6 +361,35 @@ export function createMemoryStore() {
         };
       });
       return { items, total: filtered.length };
+    },
+    async listTriageDismissals() {
+      return [...triageDismissals];
+    },
+    async dismissTriageItem(itemKey) {
+      if (!triageDismissals.includes(itemKey)) triageDismissals.push(itemKey);
+    },
+    async restoreTriageDismissals() {
+      return triageDismissals.splice(0).length;
+    },
+    async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
+      const section = (predicate, hiddenIds = []) => {
+        const open = snapshot.invoices.filter((invoice) => invoice.paid !== true && predicate(invoice));
+        const matches = open.filter((invoice) => !hiddenIds.includes(invoice.id))
+          .sort((left, right) => String(left.date || '').localeCompare(String(right.date || '')) || left.id - right.id);
+        return {
+          count: matches.length,
+          hidden: open.length - matches.length,
+          total: matches.reduce((sum, invoice) => sum + Number(invoice.cost ?? invoice.total ?? 0), 0),
+          items: matches.slice(0, limit).map((invoice) => ({
+            ...invoice,
+            client_name: snapshot.clients.find((client) => Number(client.id) === Number(invoice.client_id))?.name
+          }))
+        };
+      };
+      return {
+        drafts: section((invoice) => invoice.status === 'draft', dismissed.drafts),
+        overdue: section((invoice) => invoice.status === 'sent' && String(invoice.date || '9999') <= overdueBefore, dismissed.overdue)
+      };
     },
     async getDashboardSummary() {
       const asOf = businessDate();

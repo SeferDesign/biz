@@ -943,6 +943,33 @@ paths:
           description: Recurring rule deleted; historical expenses preserved
         '404':
           description: Recurring rule not found
+  /triage/dismissals:
+    post:
+      summary: Dismiss a home page triage item
+      description: >
+        Item keys look like draft:ID, overdue:ID, scheduled:RULE_ID:YYYY-MM-DD or failed:RULE_ID:YYYY-MM-DD, as
+        returned in the dismiss_key of the dashboard triage items. A dismissed item only reappears if it
+        changes into a different item, such as a rule's next run date moving on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_key]
+              properties:
+                item_key:
+                  type: string
+      responses:
+        '201':
+          description: Item dismissed
+        '400':
+          description: Invalid item key
+    delete:
+      summary: Restore every dismissed triage item
+      responses:
+        '200':
+          description: Number of dismissals removed
   /recurring-invoices:
     get:
       summary: List recurring invoice rules

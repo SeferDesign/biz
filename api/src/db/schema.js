@@ -177,6 +177,12 @@ const statements = [
     CONSTRAINT recurring_invoices_client_fk FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
     INDEX recurring_invoices_due_idx (active, next_date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS triage_dismissals (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    item_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    dismissed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX triage_dismissals_key_unique (item_key)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS \`lines\` (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     description VARCHAR(255), hourly BOOLEAN,

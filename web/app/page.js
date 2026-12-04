@@ -3,6 +3,7 @@ import { Wallet, CalendarDays, CalendarFold } from 'lucide-react';
 import { ResourcePage, StatusBadge } from '../components/ResourcePage.js';
 import InvoiceActions from '../components/InvoiceActions.js';
 import Notice from '../components/Notice.js';
+import TriageCard from '../components/TriageCard.js';
 import ColumnChart from '../components/charts/ColumnChart.js';
 import { financeBars, goalOutlines } from '../components/charts/theme.js';
 import { formatMoney, formatTableDate, invoiceStatus } from '../lib/api.js';
@@ -68,6 +69,8 @@ export default async function Home() {
     <>
 
       {summaryResult.error && <Notice title="Some data is unavailable">{summaryResult.error}</Notice>}
+
+      <TriageCard triage={summary.triage} />
 
       <section className="overview-finance" aria-label="Receivables and current period finances">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

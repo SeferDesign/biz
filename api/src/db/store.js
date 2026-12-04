@@ -567,6 +567,48 @@ export class MySqlStore {
     return { items: rows, total: Number(countRows[0].total) };
   }
 
+  async listTriageDismissals() {
+    const [rows] = await this.database.execute('SELECT item_key FROM triage_dismissals');
+    return rows.map((row) => row.item_key);
+  }
+
+  async dismissTriageItem(itemKey) {
+    await this.database.execute('INSERT IGNORE INTO triage_dismissals (item_key) VALUES (?)', [itemKey]);
+  }
+
+  async restoreTriageDismissals() {
+    const [result] = await this.database.execute('DELETE FROM triage_dismissals');
+    return result.affectedRows;
+  }
+
+  // Invoices that need a decision: unsent drafts, and sent invoices still unpaid
+  // on or before `overdueBefore` (YYYY-MM-DD). Ids in `dismissed` are left out
+  // of the results and counted as hidden.
+  async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
+    const section = async (where, values, hiddenIds = []) => {
+      const placeholders = hiddenIds.map(() => '?').join(', ');
+      const visible = hiddenIds.length ? `${where} AND invoices.id NOT IN (${placeholders})` : where;
+      const visibleValues = [...values, ...hiddenIds];
+      const [[totals], [items], [hidden]] = await Promise.all([
+        this.database.execute(`SELECT COUNT(*) AS count, COALESCE(SUM(cost), 0) AS total FROM invoices WHERE ${visible}`, visibleValues),
+        this.database.execute(`SELECT invoices.id, invoices.client_id, invoices.date, invoices.cost, invoices.cost AS total,
+            invoices.paid, invoices.currency, invoices.status, clients.name AS client_name
+          FROM invoices LEFT JOIN clients ON clients.id = invoices.client_id
+          WHERE ${visible}
+          ORDER BY invoices.date, invoices.id LIMIT ${Number(limit)}`, visibleValues),
+        hiddenIds.length
+          ? this.database.execute(`SELECT COUNT(*) AS count FROM invoices WHERE ${where} AND invoices.id IN (${placeholders})`, visibleValues)
+          : Promise.resolve([[{ count: 0 }]])
+      ]);
+      return { count: Number(totals[0].count), total: Number(totals[0].total), items, hidden: Number(hidden[0].count) };
+    };
+    const [drafts, overdue] = await Promise.all([
+      section("invoices.paid = FALSE AND invoices.status = 'draft'", [], dismissed.drafts),
+      section("invoices.paid = FALSE AND invoices.status = 'sent' AND invoices.date <= ?", [overdueBefore], dismissed.overdue)
+    ]);
+    return { drafts, overdue };
+  }
+
   async getDashboardSummary() {
     const asOf = businessDate();
     const [year, month] = asOf.split('-').map(Number);
