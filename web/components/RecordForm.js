@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { Plus, Save, Send, Trash2 } from 'lucide-react';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Textarea } from './ui/textarea.js';
@@ -25,7 +25,7 @@ function initialValue(field, initialValues) {
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
-export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
+export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
   const router = useRouter();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field, initialValues)])));
   const [lineItems, setLineItems] = useState(() => initialLines.map((line) => ({
@@ -38,6 +38,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   const [saveMethod, setSaveMethod] = useState(method);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [activeOption, setActiveOption] = useState(null);
   const [invoiceTemplates, setInvoiceTemplates] = useState([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [templateLoading, setTemplateLoading] = useState(false);
@@ -148,6 +149,9 @@ export default function RecordForm({ title, description, fields, initialValues =
       setError(`${missingOption.label} is required.`);
       return;
     }
+    const optionIndex = Number(event.nativeEvent?.submitter?.value);
+    const overrides = submitOptions[optionIndex]?.values || {};
+    setActiveOption(Number.isInteger(optionIndex) ? optionIndex : null);
     setSaving(true);
     try {
       const lines = lineItemsEnabled ? getLinePayload() : [];
@@ -155,7 +159,7 @@ export default function RecordForm({ title, description, fields, initialValues =
         method: saveMethod,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(lineItemsInPayload ? { ...getPayload(lines), line_items: lines } : getPayload(lines))
+        body: JSON.stringify({ ...(lineItemsInPayload ? { ...getPayload(lines), line_items: lines } : getPayload(lines)), ...overrides })
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -182,7 +186,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           return;
         }
       }
-      if (emailEndpoint && values.status === 'sent' && initialValues.status !== 'sent') {
+      if (emailEndpoint && (overrides.status ?? values.status) === 'sent' && initialValues.status !== 'sent') {
         let emailResponse;
         try {
           emailResponse = await fetch(emailEndpoint.replace(':id', encodeURIComponent(invoiceId)), { method: 'POST', credentials: 'include' });
@@ -393,7 +397,15 @@ export default function RecordForm({ title, description, fields, initialValues =
         )}
         {error && <Alert className="form-field-wide" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="form-actions">
-          <Button aria-busy={saving} disabled={saving} type="submit">{saving ? <Spinner /> : saveMethod === 'POST' ? <Plus className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}{saving ? 'Saving...' : submitLabel || 'Save record'}</Button>
+          {submitOptions.length > 0 ? submitOptions.map((option, index) => {
+            const busy = saving && activeOption === index;
+            return (
+              <Button key={option.label} aria-busy={busy} disabled={saving} type="submit" name="intent" value={index} variant={index === 0 ? 'default' : 'outline'}>
+                {busy ? <Spinner /> : option.icon === 'send' ? <Send className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
+                {busy ? 'Saving...' : option.label}
+              </Button>
+            );
+          }) : <Button aria-busy={saving} disabled={saving} type="submit">{saving ? <Spinner /> : saveMethod === 'POST' ? <Plus className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}{saving ? 'Saving...' : submitLabel || 'Save record'}</Button>}
           <Button asChild variant="link"><Link href={returnTo}>Cancel</Link></Button>
         </div>
       </form>
