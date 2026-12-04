@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
 import { Spinner } from './ui/spinner.js';
 import { Button } from './ui/button.js';
-import { emptyValue, formatMoney } from '../lib/api.js';
+import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
 import { recordsPerPage } from '../lib/api.js';
 import Notice from './Notice.js';

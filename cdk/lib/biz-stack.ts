@@ -1,6 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Annotations, CfnOutput, CustomResource, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import { Annotations, CfnOutput, CustomResource, Duration, RemovalPolicy, Size, Stack, StackProps, Tags } from 'aws-cdk-lib';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as dlm from 'aws-cdk-lib/aws-dlm';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -9,6 +12,8 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3Assets from 'aws-cdk-lib/aws-s3-assets';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as snsSubscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
@@ -28,9 +33,13 @@ export interface BizStackProps extends StackProps {
   hostedZoneId?: string;
   hostedZoneName: string;
   acmeEmail: string;
+  /** Receives alarm notifications; defaults to acmeEmail. The subscription must be confirmed from that inbox once. */
+  alertEmail?: string;
   instanceType: string;
   githubRepository?: string;
 }
+
+const hostMetricsNamespace = 'Biz/Host';
 
 export class BizStack extends Stack {
   constructor(scope: Construct, id: string, props: BizStackProps) {
@@ -104,6 +113,17 @@ export class BizStack extends Stack {
       }),
     );
 
+    // MySQL's data lives on its own volume, so it has its own snapshots and can outlive the root volume. The host
+    // formats, mounts and migrates onto it (see host/deploy.sh); the volume is retained if the stack is deleted.
+    const dataVolume = new ec2.Volume(this, 'DataVolume', {
+      availabilityZone: vpc.availabilityZones[0],
+      size: Size.gibibytes(10),
+      volumeType: ec2.EbsDeviceVolumeType.GP3,
+      encrypted: true,
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+    Tags.of(dataVolume).add('Backup', 'biz-data');
+
     const deployParameter = new ssm.StringParameter(this, 'DeployParameter', {
       parameterName: `/${this.stackName}/deploy`,
       stringValue: JSON.stringify({
@@ -119,6 +139,7 @@ export class BizStack extends Stack {
         backupBucket: backupBucket.bucketName,
         secretsParameter: secretsParameterName,
         sesSmtpUser: sesSmtpUser.userName,
+        dataVolumeId: dataVolume.volumeId,
       }),
     });
 
@@ -140,6 +161,14 @@ export class BizStack extends Stack {
       }),
     );
     role.addToPolicy(new iam.PolicyStatement({ actions: ['iam:CreateAccessKey'], resources: [sesSmtpUser.userArn] }));
+    // The host reports disk usage and backup age (see host/report-metrics.sh) so alarms can watch them.
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['cloudwatch:PutMetricData'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'cloudwatch:namespace': hostMetricsNamespace } },
+      }),
+    );
 
     // Kept stable on purpose: all deploy logic ships in the host bundle so user data never changes.
     const userData = ec2.UserData.forLinux();
@@ -192,6 +221,36 @@ export class BizStack extends Stack {
       ],
     });
 
+    const dataVolumeAttachment = new ec2.CfnVolumeAttachment(this, 'DataVolumeAttachment', {
+      instanceId: host.instanceId,
+      volumeId: dataVolume.volumeId,
+      device: '/dev/sdf',
+    });
+
+    // Daily crash-consistent snapshots of the data volume, kept for a week. They complement the nightly logical
+    // dumps in S3: a snapshot restores the whole database in minutes, a dump survives a MySQL-level mistake.
+    const snapshotRole = new iam.Role(this, 'SnapshotRole', {
+      assumedBy: new iam.ServicePrincipal('dlm.amazonaws.com'),
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSDataLifecycleManagerServiceRole')],
+    });
+    new dlm.CfnLifecyclePolicy(this, 'DataSnapshots', {
+      description: `${this.stackName} daily data volume snapshots`,
+      state: 'ENABLED',
+      executionRoleArn: snapshotRole.roleArn,
+      policyDetails: {
+        resourceTypes: ['VOLUME'],
+        targetTags: [{ key: 'Backup', value: 'biz-data' }],
+        schedules: [
+          {
+            name: 'Daily',
+            createRule: { interval: 24, intervalUnit: 'HOURS', times: ['09:30'] },
+            retainRule: { count: 7 },
+            copyTags: true,
+          },
+        ],
+      },
+    });
+
     const eip = new ec2.CfnEIP(this, 'HostIp', { domain: 'vpc', instanceId: host.instanceId });
 
     // Rolls new images/scripts onto the running host. Ignored on first boot, when user data deploys itself.
@@ -236,6 +295,117 @@ export class BizStack extends Stack {
       },
     });
     deployCommand.node.addDependency(deployParameter);
+    // The host moves MySQL onto the data volume during a deploy, so the volume must be attached first.
+    deployCommand.node.addDependency(dataVolumeAttachment);
+
+    const alertTopic = new sns.Topic(this, 'Alerts', { displayName: `${this.stackName} alerts` });
+    alertTopic.addSubscription(new snsSubscriptions.EmailSubscription(props.alertEmail ?? props.acmeEmail));
+    const alarmAction = new cloudwatchActions.SnsAction(alertTopic);
+    const addAlarm = (id: string, alarmProps: cloudwatch.AlarmProps) => {
+      const alarm = new cloudwatch.Alarm(this, id, alarmProps);
+      alarm.addAlarmAction(alarmAction);
+      alarm.addOkAction(alarmAction);
+      return alarm;
+    };
+    const fiveMinutes = Duration.minutes(5);
+
+    addAlarm('HostStatusCheckAlarm', {
+      alarmDescription: 'The biz host failed its EC2 system or instance status checks.',
+      metric: new cloudwatch.Metric({
+        namespace: 'AWS/EC2',
+        metricName: 'StatusCheckFailed',
+        dimensionsMap: { InstanceId: host.instanceId },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 1,
+      evaluationPeriods: 2,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    });
+
+    addAlarm('RootDiskAlarm', {
+      alarmDescription: 'The biz host root volume is more than 80% full.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'DiskUsedPercent',
+        dimensionsMap: { Mount: 'root' },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 80,
+      evaluationPeriods: 3,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    addAlarm('DataDiskAlarm', {
+      alarmDescription: 'The biz database volume is more than 80% full.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'DiskUsedPercent',
+        dimensionsMap: { Mount: 'data' },
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 80,
+      evaluationPeriods: 3,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    // The host reports the age of the last good backup every five minutes. A backup that stopped succeeding makes
+    // the age grow past the threshold, and a host that stopped reporting at all leaves the data missing, which
+    // counts as breaching, so one alarm covers both a failed backup and a silent host. The metric is only
+    // published once a backup has succeeded, so a brand-new stack alarms until its first nightly backup.
+    addAlarm('BackupStaleAlarm', {
+      alarmDescription: 'No successful database backup in the last 26 hours, or the host stopped reporting.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'BackupAgeHours',
+        statistic: 'Maximum',
+        period: fiveMinutes,
+      }),
+      threshold: 26,
+      evaluationPeriods: 6,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    });
+
+    // Route 53 health checks publish their metrics only in us-east-1, and only make sense with real DNS.
+    if (props.hostedZoneId && this.region === 'us-east-1') {
+      for (const [checkId, domainName, resourcePath, label] of [
+        ['AppHealthCheck', props.appDomainName, '/healthz', 'web app'],
+        ['ApiHealthCheck', props.apiDomainName, '/v1/health', 'API'],
+      ]) {
+        const check = new route53.CfnHealthCheck(this, checkId, {
+          healthCheckConfig: {
+            type: 'HTTPS',
+            fullyQualifiedDomainName: domainName,
+            port: 443,
+            resourcePath,
+            requestInterval: 30,
+            failureThreshold: 3,
+            enableSni: true,
+          },
+          healthCheckTags: [{ key: 'Name', value: `${this.stackName}-${label}` }],
+        });
+        addAlarm(`${checkId}Alarm`, {
+          alarmDescription: `The ${label} at https://${domainName}${resourcePath} is failing external health checks.`,
+          metric: new cloudwatch.Metric({
+            namespace: 'AWS/Route53',
+            metricName: 'HealthCheckStatus',
+            dimensionsMap: { HealthCheckId: check.attrHealthCheckId },
+            statistic: 'Minimum',
+            period: Duration.minutes(1),
+          }),
+          threshold: 1,
+          evaluationPeriods: 3,
+          comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+        });
+      }
+    }
 
     if (props.hostedZoneId) {
       const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
@@ -284,8 +454,25 @@ export class BizStack extends Stack {
         }),
       );
       new CfnOutput(this, 'GitHubDeployRoleArn', { value: githubDeployRole.roleArn });
+
+      // Read-only: lets the scheduled "Verify backup" workflow download the newest dump and find the bucket's name.
+      const githubBackupVerifyRole = new iam.Role(this, 'GitHubBackupVerifyRole', {
+        roleName: `${this.stackName}-github-backup-verify`,
+        assumedBy: new iam.WebIdentityPrincipal(githubOidc.oidcProviderArn, {
+          StringEquals: {
+            'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+            'token.actions.githubusercontent.com:sub': ['main', 'master'].map(
+              (branch) => `repo:${props.githubRepository}:ref:refs/heads/${branch}`,
+            ),
+          },
+        }),
+      });
+      backupBucket.grantRead(githubBackupVerifyRole);
+      deployParameter.grantRead(githubBackupVerifyRole);
     }
 
+    new CfnOutput(this, 'AlertsTopicArn', { value: alertTopic.topicArn });
+    new CfnOutput(this, 'DataVolumeId', { value: dataVolume.volumeId });
     new CfnOutput(this, 'InstanceId', { value: host.instanceId });
     new CfnOutput(this, 'PublicIp', { value: eip.attrPublicIp });
     new CfnOutput(this, 'AppUrl', { value: `https://${props.appDomainName}` });

@@ -75,7 +75,7 @@ async function capture(browser, state, viewport, scheme, target) {
   if (new URL(page.url()).pathname.startsWith('/login')) throw new Error(`Signed out while opening ${target.path}`);
   // The Next.js dev overlay badge isn't part of the app.
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => globalThis.document.fonts.ready);
   await page.waitForTimeout(1500);
   // A page that failed to load shows an error alert; never publish that as documentation.
   const errors = await page.locator('[data-slot="alert"][role="alert"]').allInnerTexts();

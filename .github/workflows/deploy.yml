@@ -37,6 +37,16 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --prefix cdk --no-audit --no-fund
 
+      # Fails on known high or critical vulnerabilities in what ships to production. Dependabot opens the fixes.
+      - name: Audit dependencies
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm audit --omit=dev --audit-level=high --prefix cdk
+
+      - name: Lint
+        run: npm run lint
+
+      # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
       - name: Test
         run: npm test
 

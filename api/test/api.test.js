@@ -8,7 +8,7 @@ import bcrypt from 'bcryptjs';
 import Stripe from 'stripe';
 import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { companyInfo } from '@seferbiz/company';
-import { createSessionToken, generateOtpSecret, generateTotpCode, hashSessionToken, SESSION_TTL_SECONDS, validOtpTimestep } from '../src/auth/session.js';
+import { createSessionToken, generateTotpCode, hashSessionToken, SESSION_TTL_SECONDS, validOtpTimestep } from '../src/auth/session.js';
 import { seedUser } from '../src/db/seed.js';
 import { createApp } from '../src/routing/app.js';
 import { toCsv } from '../src/routing/shared/csv.js';
