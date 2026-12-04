@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
 import { Spinner } from './ui/spinner.js';
 import { Button } from './ui/button.js';
-import { formatMoney } from '../lib/api.js';
+import { emptyValue, formatMoney } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
 import { recordsPerPage } from '../lib/api.js';
 import Notice from './Notice.js';
@@ -57,7 +57,7 @@ async function requestExpenses(url, method, expenses) {
 }
 
 function SheetCell({ label, type = 'text', value, onChange, vendors, step }) {
-  if (type === 'status') return value == null ? '-' : <StatusBadge status={value ? 'planned' : 'actual'} />;
+  if (type === 'status') return value == null ? emptyValue : <StatusBadge status={value ? 'planned' : 'actual'} />;
   if (type === 'date') {
     return <DatePicker aria-label={label} label={label} value={value} onChange={onChange} compact className="spreadsheet-date-picker" />;
   }

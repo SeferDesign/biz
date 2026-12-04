@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CalendarClock, CircleCheck, FilePen, ListChecks, TriangleAlert } from 'lucide-react';
 import { Badge } from './ui/badge.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
-import { formatMoney, formatTableDate } from '../lib/api.js';
+import { emptyValue, formatMoney, formatTableDate } from '../lib/api.js';
 import { DismissButton, RestoreDismissed } from './TriageDismiss.js';
 
 const maxRows = 5;
@@ -45,7 +45,7 @@ export default function TriageCard({ triage }) {
   const visibleSections = [drafts.count, overdue.count, scheduledCount].filter((count) => count > 0).length;
   const hasContent = visibleSections > 0 || failedRules.length > 0 || dismissedCount > 0;
   const attention = drafts.count + overdue.count + failedRules.length;
-  const invoiceLabel = (invoice) => `${invoice.client_name || `Client ${invoice.client_id || '-'}`}`;
+  const invoiceLabel = (invoice) => `${invoice.client_name || `Client ${invoice.client_id || emptyValue}`}`;
 
   return (
     <Card className="min-w-0" aria-labelledby="triage-heading">

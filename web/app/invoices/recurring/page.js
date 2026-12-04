@@ -3,7 +3,7 @@ import { ResourcePage } from '../../../components/ResourcePage.js';
 import RecurringRuleActions from '../../../components/RecurringRuleActions.js';
 import DeleteButton from '../../../components/DeleteButton.js';
 import { Badge } from '../../../components/ui/badge.js';
-import { browserApiBaseUrl, formatTableDate } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatTableDate } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
 export const metadata = { title: 'Recurring Invoices' };
@@ -33,10 +33,10 @@ export default async function RecurringInvoicesPage() {
       actionLabel="New recurring invoice"
       columns={[
         { key: 'name', label: 'Name', render: (rule) => <Link className="table-link" href={`/invoices/recurring/${rule.id}/edit`}>{rule.name}</Link> },
-        { key: 'client', label: 'Client', render: (rule) => clientsById.get(Number(rule.client_id))?.name || '-' },
+        { key: 'client', label: 'Client', render: (rule) => clientsById.get(Number(rule.client_id))?.name || emptyValue },
         { key: 'schedule', label: 'Schedule', render: scheduleLabel },
         { key: 'delivery', label: 'Delivery', render: (rule) => rule.delivery === 'send' ? 'Create and send' : 'Draft' },
-        { key: 'next_date', label: 'Next run', className: 'date-cell', render: (rule) => rule.next_date ? formatTableDate(rule.next_date) : '—' },
+        { key: 'next_date', label: 'Next run', className: 'date-cell', render: (rule) => rule.next_date ? formatTableDate(rule.next_date) : emptyValue },
         { key: 'status', label: 'Status', render: (rule) => (
           <div className="flex flex-col items-start gap-1">
             <Badge variant={rule.active ? 'success' : 'secondary'}>{rule.active ? 'Active' : rule.next_date ? 'Paused' : 'Ended'}</Badge>

@@ -3,7 +3,7 @@ import { ResourcePage } from '../../../components/ResourcePage.js';
 import RecurringRuleActions from '../../../components/RecurringRuleActions.js';
 import DeleteButton from '../../../components/DeleteButton.js';
 import { Badge } from '../../../components/ui/badge.js';
-import { browserApiBaseUrl, formatMoney, formatTableDate } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
 export const metadata = { title: 'Recurring Expenses' };
@@ -31,9 +31,9 @@ export default async function RecurringExpensesPage() {
       actionLabel="New recurring expense"
       columns={[
         { key: 'name', label: 'Expense', render: (rule) => <Link className="table-link" href={`/expenses/recurring/${rule.id}/edit`}>{rule.name}</Link> },
-        { key: 'vendor', label: 'Vendor', render: (rule) => vendorsById.get(Number(rule.vendor_id))?.name || '-' },
+        { key: 'vendor', label: 'Vendor', render: (rule) => vendorsById.get(Number(rule.vendor_id))?.name || emptyValue },
         { key: 'frequency', label: 'Frequency', render: frequencyLabel },
-        { key: 'next_date', label: 'Next date', className: 'date-cell', render: (rule) => rule.next_date ? formatTableDate(rule.next_date) : '—' },
+        { key: 'next_date', label: 'Next date', className: 'date-cell', render: (rule) => rule.next_date ? formatTableDate(rule.next_date) : emptyValue },
         { key: 'cost', label: 'Cost', className: 'numeric-cell', render: (rule) => formatMoney(rule.cost) },
         { key: 'status', label: 'Status', render: (rule) => <Badge variant={rule.active ? 'success' : 'secondary'}>{rule.active ? 'Active' : 'Paused'}</Badge> },
         { key: 'actions', label: 'Actions', className: 'action-cell', render: (rule) => (

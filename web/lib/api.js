@@ -35,27 +35,30 @@ export async function getApiData(path, { version = defaultApiVersion, accessToke
   }
 }
 
+// Shown wherever a value is missing, so empty fields look the same across the site.
+export const emptyValue = '—';
+
 export function formatMoney(value, currency = 'USD') {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(value || 0));
 }
 
 export function formatDate(value) {
-  if (!value) return '-';
+  if (!value) return emptyValue;
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(date.getTime())) return '-';
+  if (Number.isNaN(date.getTime())) return emptyValue;
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
 export function formatTableDate(value) {
-  if (!value) return '-';
+  if (!value) return emptyValue;
   const normalized = String(value).slice(0, 10);
-  return datePattern.test(normalized) ? normalized : '-';
+  return datePattern.test(normalized) ? normalized : emptyValue;
 }
 
 export function formatDateTime(value) {
-  if (!value) return '-';
+  if (!value) return emptyValue;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
+  if (Number.isNaN(date.getTime())) return emptyValue;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: businessTimeZone
   }).format(date);

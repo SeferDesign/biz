@@ -1,4 +1,4 @@
-import { recordsPerPage } from '../lib/api.js';
+import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
 import { Badge } from './ui/badge.js';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
@@ -60,7 +60,7 @@ export function ResourcePage({ title, description, data, error, columns, renderR
                 <TableRow key={record.id}>
                   {columns.map((column, index) => (
                     <TableCell className={column.className || (index === 0 ? 'primary-cell' : '')} key={column.key}>
-                      {column.render ? column.render(record) : (record[column.key] ?? '-')}
+                      {column.render ? column.render(record) : (record[column.key] ?? emptyValue)}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -138,7 +138,7 @@ export function DetailGrid({ items, children, hideHeading = false }) {
           {items.map(([label, value]) => (
             <div className="min-w-0 space-y-1" key={label}>
               <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="break-words text-sm font-medium">{value == null || value === '' ? '—' : value}</dd>
+              <dd className="break-words text-sm font-medium">{value == null || value === '' ? emptyValue : value}</dd>
             </div>
           ))}
         </dl>

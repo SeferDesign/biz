@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../components/ResourcePage.js';
-import { formatMoney, formatTableDate, parsePage } from '../../lib/api.js';
+import { emptyValue, formatMoney, formatTableDate, parsePage } from '../../lib/api.js';
 import { getApiData } from '../../lib/api-server.js';
 import { Button } from '../../components/ui/button.js';
 import { ButtonGroup } from '../../components/ui/button-group.js';
@@ -42,10 +42,10 @@ export default async function ExpensesPage({ searchParams }) {
           { key: 'vendor', label: 'Vendor', render: (expense) => {
             return expense.vendor_name
               ? <Link className="table-link" href={`/vendors/${expense.vendor_id}`}>{expense.vendor_name}</Link>
-              : '-';
+              : emptyValue;
           } },
           { key: 'account', label: 'Account' },
-          { key: 'status', label: 'Status', render: (expense) => expense.is_planned ? <StatusBadge status="planned" /> : '-' },
+          { key: 'status', label: 'Status', render: (expense) => expense.is_planned ? <StatusBadge status="planned" /> : emptyValue },
           { key: 'cost', label: 'Cost', className: 'numeric-cell', render: (expense) => formatMoney(expense.cost) }
         ]}
       />

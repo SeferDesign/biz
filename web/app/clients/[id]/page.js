@@ -6,7 +6,7 @@ import NewButton from '../../../components/NewButton.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import ClientPortalLinkPanel from '../../../components/ClientPortalLinkPanel.js';
 import Notice from '../../../components/Notice.js';
-import { browserApiBaseUrl, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
 export const metadata = { title: 'Client Details' };
@@ -66,13 +66,13 @@ export default async function ClientDetailPage({ params, searchParams }) {
         ))]] : []),
         ['Contact', client.contact],
         [`Billing email${billingEmails.length > 1 ? 's' : ''}`, billingEmailsDisplay],
-        ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : '-'],
+        ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : emptyValue],
         ['Address', address ? <address className="whitespace-pre-line not-italic">{address}</address> : null],
         ['Outstanding balance', outstandingBalance],
         ...(accessToken ? [] : [
           ['Preferred payment', client.preferred_paymenttype],
           ['Payment terms', client.payment_terms || 'Net 15'],
-          ['Current rate', client.currentrate ? formatMoney(client.currentrate) : '-']
+          ['Current rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue]
         ])
       ]} />
       {!accessToken && <ClientPortalLinkPanel clientId={client.id} initialAccessToken={client.access_token} />}

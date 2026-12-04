@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DetailGrid, StatusBadge } from '../../../components/ResourcePage.js';
 import ResourceActions from '../../../components/ResourceActions.js';
-import { browserApiBaseUrl, formatDate, formatMoney } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatDate, formatMoney } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import Notice from '../../../components/Notice.js';
 
@@ -44,7 +44,7 @@ export default async function ExpenseDetailPage({ params }) {
       <DetailGrid items={[
         ['Cost', formatMoney(expense.cost)],
         ['Status', planned ? <StatusBadge status="planned" /> : 'Actual'],
-        ['Vendor', vendor ? <Link href={`/vendors/${vendor.id}`} key="vendor">{vendor.name}</Link> : '-'],
+        ['Vendor', vendor ? <Link href={`/vendors/${vendor.id}`} key="vendor">{vendor.name}</Link> : emptyValue],
         ['Account', expense.account],
         ['Date', formatDate(expense.date)],
         ['Notes', expense.notes]

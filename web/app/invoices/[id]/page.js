@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Button } from '../../../components/ui/button.js';
 import { Separator } from '../../../components/ui/separator.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table.js';
-import { browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import { iconColors } from '../../../lib/icon-colors.js';
 
@@ -42,7 +42,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
     accessToken ? Promise.resolve({ data: [] }) : getApiData(`/invoices/${encodeURIComponent(id)}/payments`),
     accessToken ? Promise.resolve({ data: null }) : getApiData(`/clients/${encodeURIComponent(invoice.client_id)}`)
   ]);
-  const clientName = clientResult?.data?.name || invoice.client?.name || `Client ${invoice.client_id || '-'}`;
+  const clientName = clientResult?.data?.name || invoice.client?.name || `Client ${invoice.client_id || emptyValue}`;
   const lines = lineResult.data || [];
   const paymentOptions = paymentOptionsResult.data;
   const paymentStatus = paymentResult?.data?.status;
@@ -62,12 +62,12 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
     : [
       ['Amount', formatMoney(invoice.cost ?? invoice.total, invoice.currency)],
       ['Client', <Link href={`/clients/${invoice.client_id}`} key="client">{clientName}</Link>],
-      ['Payment type', invoice.paymenttype],
+      ...(isPaid ? [['Payment type', invoice.paymenttype]] : []),
       ['Issue date', formatDate(invoice.date)],
-      ['Paid date', formatDate(invoice.paiddate)]
+      ...(isPaid ? [['Paid date', formatDate(invoice.paiddate)]] : [])
     ];
   const publicDetailItems = detailItems.filter(([label, value]) => (
-    label !== 'Amount' && label !== 'Amount due' && value != null && value !== '' && value !== '-'
+    label !== 'Amount' && label !== 'Amount due' && value != null && value !== '' && value !== emptyValue
   ));
   const lineItemsContent = lineResult.error ? (
     <Notice>{lineResult.error}</Notice>
@@ -79,8 +79,8 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
       page={parsePage(query?.page)}
       columns={[
         { key: 'description', label: 'Description' },
-        { key: 'hours', label: 'Hours', className: 'numeric-cell', render: (line) => line.hours ?? '-' },
-        { key: 'rate', label: 'Rate', className: 'numeric-cell', render: (line) => line.rate ? formatMoney(line.rate) : '-' },
+        { key: 'hours', label: 'Hours', className: 'numeric-cell', render: (line) => line.hours ?? emptyValue },
+        { key: 'rate', label: 'Rate', className: 'numeric-cell', render: (line) => line.rate ? formatMoney(line.rate) : emptyValue },
         { key: 'total', label: 'Line total', className: 'numeric-cell', render: (line) => formatMoney(line.total ?? line.amount, invoice.currency) }
       ]}
     />
@@ -140,7 +140,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
               {publicDetailItems.map(([label, value]) => (
                 <div className="min-w-0 space-y-1" key={label}>
                   <dt className="text-sm text-muted-foreground">{label}</dt>
-                  <dd className="break-words text-sm font-medium">{value ?? '—'}</dd>
+                  <dd className="break-words text-sm font-medium">{value ?? emptyValue}</dd>
                 </div>
               ))}
             </dl>
@@ -173,7 +173,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
                 {payments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="primary-cell date-cell">{formatDateTime(payment.submitted_at)}</TableCell>
-                    <TableCell>{payment.method === 'us_bank_account' ? 'ACH' : payment.method === 'card' ? 'Card' : payment.method || '-'}</TableCell>
+                    <TableCell>{payment.method === 'us_bank_account' ? 'ACH' : payment.method === 'card' ? 'Card' : payment.method || emptyValue}</TableCell>
                     <TableCell><StatusBadge status={payment.status} />{payment.failure_message && <span className="section-note"> {payment.failure_message}</span>}</TableCell>
                     <TableCell className="date-cell">{formatDateTime(payment.completed_at)}</TableCell>
                     <TableCell className="numeric-cell">{formatMoney(payment.amount, payment.currency)}</TableCell>

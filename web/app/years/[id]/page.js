@@ -8,7 +8,7 @@ import DonutChart from '../../../components/charts/DonutChart.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card.js';
 import { Separator } from '../../../components/ui/separator.js';
 import { chartColors, financeBars, goalOutlines } from '../../../components/charts/theme.js';
-import { browserApiBaseUrl, formatMoney, formatTableDate, parsePage } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import {
   annualRunRate, calendarMonths, monthlyFinances, monthlyRunRate, onOrBefore, quarterlyTaxes, totalsByCategory
@@ -162,7 +162,7 @@ export default async function YearDetailPage({ params, searchParams }) {
         <div className="section-heading">
           <h2>Paid invoices</h2>
           <span className="section-note">
-            {incomeResult.data?.total != null ? formatMoney(incomeResult.data.total) : '-'}
+            {incomeResult.data?.total != null ? formatMoney(incomeResult.data.total) : emptyValue}
             {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${year.id}/income/csv`} download>Download CSV</a>
           </span>
         </div>
@@ -186,7 +186,7 @@ export default async function YearDetailPage({ params, searchParams }) {
         <div className="section-heading">
           <h2>Expenses</h2>
           <span className="section-note">
-            {expenseResult.data?.total != null ? formatMoney(expenseResult.data.total) : '-'}
+            {expenseResult.data?.total != null ? formatMoney(expenseResult.data.total) : emptyValue}
             {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${year.id}/expenses/csv`} download>Download CSV</a>
           </span>
         </div>
