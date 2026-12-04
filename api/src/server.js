@@ -4,7 +4,7 @@ import { MySqlStore } from './db/store.js';
 import { startRecurringExpenseWorker } from './jobs/recurring-expense-worker.js';
 import { startRecurringInvoiceWorker } from './jobs/recurring-invoice-worker.js';
 
-// Tables are created with IF NOT EXISTS, so this only adds missing ones.
+// Applies any pending numbered schema migrations (see api/src/db/schema.js) before serving requests.
 await initializeSchema();
 const store = new MySqlStore();
 startRecurringExpenseWorker(store);

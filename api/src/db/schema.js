@@ -252,7 +252,10 @@ const statements = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
 ];
 
-export async function initializeSchema(database = getPool()) {
+// Creates every table and catches older databases up to the schema as it stood before numbered migrations existed.
+// Every step is idempotent (IF NOT EXISTS, or a check against INFORMATION_SCHEMA), so it is safe on a fresh
+// database and on a production one that predates the schema_migrations table. Do not add new changes here.
+async function applyBaseline(database) {
   for (const statement of statements) {
     await database.query(statement);
   }
@@ -345,5 +348,56 @@ export async function initializeSchema(database = getPool()) {
       ADD COLUMN scheduled_date DATE NULL AFTER status,
       ADD COLUMN scheduled_time CHAR(5) NULL AFTER scheduled_date,
       ADD INDEX invoices_scheduled_idx (scheduled_date)`);
+  }
+}
+
+// Ordered, append-only list of schema changes. To change the schema, add an entry with the next number; never edit
+// or reorder an entry that has shipped. Each `up` runs exactly once per database, under a lock, and is recorded in
+// schema_migrations only after it succeeds. MySQL commits DDL implicitly, so write each `up` to be safe to retry
+// if the process dies halfway (for example `ADD COLUMN IF NOT EXISTS` style checks against INFORMATION_SCHEMA).
+export const migrations = [
+  { id: '0001_baseline', up: applyBaseline }
+];
+
+const migrationLockName = 'biz_schema_migrations';
+const migrationLockTimeoutSeconds = 120;
+
+const createMigrationsTable = `CREATE TABLE IF NOT EXISTS schema_migrations (
+  id VARCHAR(100) NOT NULL PRIMARY KEY,
+  applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+
+async function runMigrations(connection, list) {
+  await connection.query(createMigrationsTable);
+  const [appliedRows] = await connection.query('SELECT id FROM schema_migrations');
+  const applied = new Set(appliedRows.map((row) => row.id));
+  const ran = [];
+  for (const migration of list) {
+    if (applied.has(migration.id)) continue;
+    await migration.up(connection);
+    await connection.query('INSERT INTO schema_migrations (id) VALUES (?)', [migration.id]);
+    ran.push(migration.id);
+  }
+  return ran;
+}
+
+// Brings the database up to date and returns the ids of the migrations it applied. Two containers starting at the
+// same time (a deploy overlaps the old and new API) serialize on a MySQL advisory lock, which belongs to a single
+// connection, so the whole run happens on one.
+export async function initializeSchema(database = getPool(), list = migrations) {
+  const pooled = typeof database.getConnection === 'function';
+  const connection = pooled ? await database.getConnection() : database;
+  try {
+    const [[lock]] = await connection.query('SELECT GET_LOCK(?, ?) AS acquired', [migrationLockName, migrationLockTimeoutSeconds]);
+    if (Number(lock.acquired) !== 1) {
+      throw new Error(`Timed out after ${migrationLockTimeoutSeconds}s waiting for another process to finish running schema migrations`);
+    }
+    try {
+      return await runMigrations(connection, list);
+    } finally {
+      await connection.query('SELECT RELEASE_LOCK(?)', [migrationLockName]);
+    }
+  } finally {
+    if (pooled) connection.release();
   }
 }

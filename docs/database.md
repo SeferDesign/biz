@@ -4,6 +4,17 @@ The API uses MySQL. Production `DATABASE_URL` values must use the `mysql://`
 scheme. Use `npm run local -- mysql` to open a MySQL client against the local
 database.
 
+## Schema migrations
+
+The API applies schema changes itself on startup (and `npm run local -- db:setup` runs the same code). Changes live in
+the ordered `migrations` list in `api/src/db/schema.js`; each entry runs once per database, under a MySQL advisory lock
+so overlapping containers cannot race, and is recorded in the `schema_migrations` table only after it succeeds.
+
+To change the schema, append an entry with the next number (`0002_add_something`) and an `up(connection)` function.
+Never edit or reorder an entry that has shipped. MySQL commits DDL implicitly, so write each `up` so it is safe to
+retry if the process dies partway through. `0001_baseline` creates every table and catches pre-migration databases up;
+it is idempotent and must not grow.
+
 ## Seeding
 
 On a fresh local stack, load the sample records with:
