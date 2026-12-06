@@ -58,13 +58,27 @@ build cache in `~/.cache/biz-cli` and take a few seconds. If the script fails, t
 Things to know:
 
 - `biz --version` prints the release it was built from, for example `biz 2026.12.001`. Releases are numbered
-  `YYYY.MM.NNN` (see [Releases](operations.md#releases-and-versions)); the number is passed to the build by the install
-  script, so `Cargo.toml` keeps an ordinary placeholder version and never needs bumping.
+  `YYYY.MM.NNN` (see [Releases](operations.md#releases-and-versions)). The install script passes the number to the build,
+  and also stamps it on its throwaway copy as `0.0.0+2026.12.001`, so even Cargo's "Compiling biz-cli v..." line shows the
+  real release. `Cargo.toml` keeps the placeholder `0.0.0` and never needs bumping.
 - Until the first release exists, and for `--branch NAME` (a branch or a tag), it builds that branch instead. A build from
-  a branch reports `dev-<commit>`, and a plain `cargo build` or `npm run cli:install` reports `0.1.0-dev`.
+  a branch reports `dev-<commit>`, and a plain `cargo build` or `npm run cli:install` reports `dev`.
 - `BIZ_REF`, `BIZ_GIT_URL`, and `CARGO_INSTALL_ROOT` change which branch or tag, repository, and install folder the script
   uses. If you change a dependency in `cli/Cargo.toml`, commit the updated `cli/Cargo.lock` too, because the script
   builds with `--locked`.
+
+### Being told when you are behind
+
+When you run `biz` in a terminal and your copy is not the latest release, it adds a line after the command's output:
+
+```text
+A newer release of biz is available: 2026.12.004 (this is 2026.12.001). Run `biz update` to install it.
+```
+
+It asks GitHub for the latest release at most every six hours (waiting two seconds at most) and keeps the answer in
+`~/.biz/release-check.json`, so it costs nothing the rest of the time and is silent whenever it cannot reach GitHub. It
+says nothing with `--json`, when the output is piped, in `biz update` and the background sync, or for a `dev` build. Set
+`BIZ_NO_UPDATE_CHECK=1` to turn it off.
 
 ## Sign in
 

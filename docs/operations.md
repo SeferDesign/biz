@@ -80,7 +80,7 @@ Where the version shows up:
 | API | `GET /v1/health` (`version`) and the OpenAPI document (`info.version`) |
 | Web app | `GET /healthz` (`version`) and the account menu in the sidebar (**Version ...**) |
 | MCP server | the server version it reports when a client connects |
-| `biz` command line tool | `biz --version`; `biz update` installs the latest release (see [cli.md](cli.md)) |
+| `biz` command line tool | `biz --version`, and a reminder in a terminal when it is behind; `biz update` installs the latest release (see [cli.md](cli.md)) |
 
 Locally and in tests the version is `dev`. The `package.json` and `Cargo.toml` versions are placeholders, not the release
 number: npm and Cargo only accept semver, which forbids the leading zeros in `2026.03.001`.

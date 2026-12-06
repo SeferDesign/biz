@@ -172,6 +172,22 @@ pub fn get_text(url: &str) -> Result<(u16, String)> {
     Ok((status, response.body_mut().read_to_string().unwrap_or_default()))
 }
 
+/// A GET of a public JSON API that gives up quickly and says nothing about why, for lookups that must never get in the way.
+pub fn get_json_quickly(url: &str, seconds: u64) -> Option<String> {
+    let config = ureq::Agent::config_builder()
+        .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(seconds)))
+        .build();
+    let agent: ureq::Agent = config.into();
+    // GitHub's API refuses requests that do not say who is asking.
+    let mut response = agent.get(url).header("User-Agent", "biz-cli").header("Accept", "application/vnd.github+json").call().ok()?;
+    if response.status().as_u16() != 200 {
+        return None;
+    }
+    response.body_mut().read_to_string().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::normalize_url;

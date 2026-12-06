@@ -49,6 +49,22 @@ else
 fi
 export BIZ_VERSION
 
+# Cargo prints the package version while it compiles ("Compiling biz-cli v..."). A release number cannot be a Cargo version
+# (semver forbids leading zeros), but build metadata can hold it, so the throwaway copy is stamped with 0.0.0+<number>.
+# Cargo.toml and Cargo.lock change together, so --locked still holds. Nothing in the repository needs to name a version.
+stamp="0.0.0+$BIZ_VERSION"
+stamp_file() { # file, sed script
+  sed "$2" "$1" > "$1.stamped" && mv "$1.stamped" "$1"
+}
+stamp_file "$work/repo/cli/Cargo.toml" "s/^version = \"0\.0\.0\"\$/version = \"$stamp\"/"
+stamp_file "$work/repo/cli/Cargo.lock" "/^name = \"biz-cli\"\$/{n;s/^version = .*/version = \"$stamp\"/;}"
+for file in Cargo.toml Cargo.lock; do
+  if ! grep -qFx "version = \"$stamp\"" "$work/repo/cli/$file"; then
+    echo "biz: could not stamp the version $stamp on the build ($file); the checkout does not look right." >&2
+    exit 1
+  fi
+done
+
 echo "Building biz $BIZ_VERSION (the first build takes a minute; later ones reuse the cache)..."
 export CARGO_TARGET_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/biz-cli/target"
 cargo install --path "$work/repo/cli" --locked --force

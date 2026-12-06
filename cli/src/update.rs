@@ -41,11 +41,16 @@ pub fn check_script(text: &str) -> Result<()> {
     Ok(())
 }
 
+/// The GitHub repository releases and the install script come from (BIZ_REPO overrides it, for testing).
+pub fn repo() -> String {
+    std::env::var("BIZ_REPO").ok().filter(|repo| !repo.is_empty()).unwrap_or_else(|| REPO.to_string())
+}
+
 pub fn run(out: &Out, options: Options) -> Result<()> {
     // Without a branch or tag the install script installs the latest release; the script itself is read from master.
     let requested = options.branch.or_else(|| std::env::var("BIZ_REF").ok()).filter(|branch| !branch.is_empty());
     let reference = requested.clone().unwrap_or_else(|| DEFAULT_REF.to_string());
-    let repo = std::env::var("BIZ_REPO").ok().filter(|repo| !repo.is_empty()).unwrap_or_else(|| REPO.to_string());
+    let repo = repo();
     let url = options.url.or_else(|| std::env::var("BIZ_UPDATE_URL").ok()).filter(|url| !url.is_empty()).unwrap_or_else(|| script_url(&repo, &reference));
 
     let script = match api::get_text(&url) {
