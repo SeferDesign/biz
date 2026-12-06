@@ -1,29 +1,34 @@
+import { accountingEmailColumns } from './emails.js';
 import { settingOn } from './time-settings.js';
 
 export function clientFields(clients = [], currentClientId = null) {
+  const main = 'Main info';
+  const payment = 'Payment terms';
+  const time = 'Time options';
+  const address = 'Address';
   return [
-  { name: 'parent_id', label: 'Parent client', type: 'relation', options: clients
+  { section: main, name: 'parent_id', label: 'Parent client', type: 'relation', options: clients
     .filter((client) => client.id !== currentClientId)
     .map((client) => ({ value: client.id, label: client.name })) },
-  { name: 'name', label: 'Company name', required: true },
-  { name: 'contact', label: 'Contact' },
-  { name: 'email_accounting', label: 'Billing email', type: 'email' },
-  { name: 'email_accounting_2', label: 'Additional accounting email 1', type: 'email' },
-  { name: 'email_accounting_3', label: 'Additional accounting email 2', type: 'email' },
-  { name: 'site_url', label: 'Website', type: 'url' },
-  { name: 'currentrate', label: 'Hourly rate', type: 'number', min: 0, step: '0.01' },
-  { name: 'time_billable', label: 'Time is billable', type: 'checkbox', defaultValue: true, helpText: 'Time logged for this client is billable. Turn off for retainer clients.' },
-  { name: 'archive_time_on_invoice', label: 'Archive time on invoices', type: 'checkbox', defaultValue: true, helpText: 'Archive this client\u2019s open time when an invoice is created' },
-  { name: 'payment_terms', label: 'Payment Terms', type: 'select', defaultValue: 'Net 15', options: ['Net 15', 'Net 30', 'Net 60', 'Net 90'].map((terms) => ({ value: terms, label: terms })) },
-  { name: 'preferred_paymenttype', label: 'Preferred payment method', type: 'select', options: ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'].map((method) => ({ value: method, label: method })) },
-  { name: 'address1', label: 'Address line 1' },
-  { name: 'address2', label: 'Address line 2' },
-  { name: 'city', label: 'City' },
-  { name: 'state', label: 'State / region' },
-  { name: 'zipcode', label: 'Postal code' },
-  { name: 'federalein', label: 'Federal EIN' },
-  { name: 'international', label: 'International client', type: 'checkbox' },
-  { name: 'intinfo', label: 'International billing information', wide: true }
+  { section: main, name: 'name', label: 'Company name', required: true },
+  { section: main, name: 'contact', label: 'Contact' },
+  // One field for the three accounting email columns: the first is the billing email, then two additional ones.
+  { section: main, name: 'accounting_emails', label: 'Accounting emails', type: 'emails', targets: accountingEmailColumns, wide: true, placeholder: 'billing@example.com, accounting@example.com',
+    helpText: 'Up to three, separated by commas. The first is the billing email; the second and third are additional accounting emails.' },
+  { section: main, name: 'site_url', label: 'Website', type: 'url' },
+  { section: main, name: 'federalein', label: 'Federal EIN' },
+  { section: payment, name: 'currentrate', label: 'Hourly rate', type: 'number', min: 0, step: '0.01' },
+  { section: payment, name: 'payment_terms', label: 'Payment Terms', type: 'select', defaultValue: 'Net 15', options: ['Net 15', 'Net 30', 'Net 60', 'Net 90'].map((terms) => ({ value: terms, label: terms })) },
+  { section: payment, name: 'preferred_paymenttype', label: 'Preferred payment method', type: 'select', options: ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'].map((method) => ({ value: method, label: method })) },
+  { section: time, name: 'time_billable', label: 'Time is billable', type: 'checkbox', defaultValue: true, helpText: 'Time logged for this client is billable. Turn off for retainer clients.' },
+  { section: time, name: 'archive_time_on_invoice', label: 'Archive time on invoices', type: 'checkbox', defaultValue: true, helpText: 'Archive this client\u2019s open time when an invoice is created' },
+  { section: address, name: 'address1', label: 'Address line 1' },
+  { section: address, name: 'address2', label: 'Address line 2' },
+  { section: address, name: 'city', label: 'City' },
+  { section: address, name: 'state', label: 'State / region' },
+  { section: address, name: 'zipcode', label: 'Postal code' },
+  { section: address, name: 'international', label: 'International client', type: 'checkbox' },
+  { section: address, name: 'intinfo', label: 'International billing information', wide: true }
   ];
 }
 

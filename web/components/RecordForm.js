@@ -12,6 +12,7 @@ import { DatePicker } from './ui/date-picker.js';
 import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
+import { formatEmails, parseEmails } from '../lib/emails.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Skeleton } from './ui/skeleton.js';
@@ -24,6 +25,7 @@ const recordPlaceholderPattern = /:(id|year)\b/g;
 function initialValue(field, initialValues) {
   const value = initialValues[field.name] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '');
   if (field.type === 'duration') return formatDuration(value);
+  if (field.type === 'emails') return formatEmails(field.targets.map((target) => initialValues[target]));
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
@@ -134,7 +136,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   }
 
   function getPayload(lines) {
-    return Object.fromEntries(fields.map((field) => {
+    const entry = (field) => {
       const value = values[field.name];
       if (lineItemsEnabled && field.name === 'cost') {
         return [field.name, lines.reduce((total, line) => total + (line.total ?? 0), 0)];
@@ -146,7 +148,11 @@ export default function RecordForm({ title, description, fields, initialValues =
       if (field.type === 'relation') return [field.name, value === '' ? null : Number(value)];
       if (field.type === 'date') return [field.name, value || null];
       return [field.name, value];
-    }));
+    };
+    // One field can fill several columns (field.targets): the first address is the first column, and so on, and the
+    // columns it does not use are cleared.
+    const emailEntries = (field) => field.targets.map((target, index) => [target, parseEmails(values[field.name], field.targets.length).emails[index] ?? null]);
+    return Object.fromEntries(fields.flatMap((field) => (field.type === 'emails' ? emailEntries(field) : [entry(field)])));
   }
 
   async function submit(event) {
@@ -160,6 +166,13 @@ export default function RecordForm({ title, description, fields, initialValues =
     if (missingOption) {
       setError(`${missingOption.label} is required.`);
       return;
+    }
+    for (const field of fields.filter((item) => item.type === 'emails')) {
+      const { error: emailError } = parseEmails(values[field.name], field.targets.length);
+      if (emailError) {
+        setError(`${field.label}: ${emailError}`);
+        return;
+      }
     }
     const badDuration = fields.find((field) => field.type === 'duration' && parseDuration(values[field.name]) === null);
     if (badDuration) {
@@ -275,6 +288,7 @@ export default function RecordForm({ title, description, fields, initialValues =
 
   // A field can word its help text by what another field is set to (field.dependsOn, field.helpTextByValue).
   const helpTextFor = (field) => field.helpTextByValue?.[String(values[field.dependsOn] ?? '')] ?? field.helpText;
+  const visibleFields = fields.filter((field) => !(lineItemsEnabled && field.name === 'cost'));
   const hasDescriptionField = fields.some((field) => field.name === 'description');
   function formatTotal(amount, currency) {
     try {
@@ -314,8 +328,9 @@ export default function RecordForm({ title, description, fields, initialValues =
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
       </header>
       <form className="record-form" onSubmit={submit}>
-        {fields.filter((field) => !(lineItemsEnabled && field.name === 'cost')).map((field) => (
+        {visibleFields.map((field, index) => (
           <Fragment key={field.name}>
+          {field.section && field.section !== visibleFields[index - 1]?.section && <h2 className="form-section">{field.section}</h2>}
           {lineItemsEnabled && field.name === 'description' ? (
           <div className="form-field form-field-wide" key={field.name}>
             <span className="form-label" id="invoice-description-label">{field.label}</span>
@@ -433,7 +448,7 @@ export default function RecordForm({ title, description, fields, initialValues =
             ) : (
               <Input
                 name={field.name}
-                type={field.type === 'duration' ? 'text' : field.type || 'text'}
+                type={['duration', 'emails'].includes(field.type) ? 'text' : field.type || 'text'}
                 placeholder={field.placeholder}
                 min={field.min}
                 max={field.max}

@@ -181,6 +181,15 @@
     @apply grid min-w-0 content-start gap-2;
   }
 
+  /* A titled group of fields in a longer form. */
+  .form-section {
+    @apply col-span-full border-b border-border pb-2 text-base font-semibold leading-none;
+  }
+
+  .form-section:not(:first-child) {
+    @apply mt-4;
+  }
+
   .form-field-wide,
   .form-error {
     @apply col-span-full;
