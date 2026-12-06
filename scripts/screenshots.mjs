@@ -1,5 +1,5 @@
 // Captures light and dark, desktop and mobile screenshots of key pages from the running local stack into
-// docs/screenshots and refreshes the screenshot table in README.md.
+// docs/screenshots.
 // Usage: node scripts/screenshots.mjs   (normally run through `npm run docs:screenshots`)
 import { chromium, devices } from 'playwright-core';
 import sharp from 'sharp';
@@ -10,7 +10,6 @@ import { companyInfo } from '@seferbiz/company';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'docs', 'screenshots');
-const readmePath = path.join(root, 'README.md');
 const baseUrl = (process.env.SCREENSHOT_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.loc'}:${process.env.HTTPS_PORT || 9443}`).replace(/\/$/, '');
 const email = process.env.SEED_USER_EMAIL || companyInfo.personMain.email;
 const password = process.env.SEED_USER_PASSWORD || 'example123';
@@ -88,43 +87,6 @@ async function capture(browser, state, viewport, scheme, target) {
   return file;
 }
 
-function screenshotSection() {
-  const table = (scheme) => {
-    const suffix = scheme === 'dark' ? '-dark' : '';
-    const rows = pages.map((target) => {
-      const image = (name, width) => `<img src="docs/screenshots/${target.slug}-${name}${suffix}.png" alt="${target.title} (${name}, ${scheme})" width="${width}">`;
-      return `| ${target.title} | ${image('desktop', 520)} | ${image('mobile', 170)} |`;
-    });
-    return ['| Page | Desktop | Mobile |', '| --- | --- | --- |', ...rows];
-  };
-  return [
-    '<!-- screenshots:start -->',
-    '## Screenshots',
-    '',
-    'Generated from the demo seed data by `npm run docs:screenshots`.',
-    '',
-    '### Light',
-    '',
-    ...table('light'),
-    '',
-    '### Dark',
-    '',
-    ...table('dark'),
-    '<!-- screenshots:end -->'
-  ].join('\n');
-}
-
-async function updateReadme() {
-  const readme = await readFile(readmePath, 'utf8');
-  const section = screenshotSection();
-  const block = /<!-- screenshots:start -->[\s\S]*?<!-- screenshots:end -->/;
-  const updated = block.test(readme)
-    ? readme.replace(block, () => section)
-    : readme.replace(/\n## Local Development/, () => `\n${section}\n\n## Local Development`);
-  if (updated === readme && !block.test(readme)) throw new Error('Could not find where to put the screenshots in README.md');
-  await writeFile(readmePath, updated);
-}
-
 const stagingDir = path.join(root, 'docs', '.screenshots-staging');
 await rm(stagingDir, { recursive: true, force: true });
 await mkdir(stagingDir, { recursive: true });
@@ -172,5 +134,4 @@ for (const name of await readdir(outputDir)) {
 }
 await cp(stagingDir, outputDir, { recursive: true });
 await rm(stagingDir, { recursive: true, force: true });
-await updateReadme();
-console.log(`Updated ${pages.length * viewports.length * schemes.length} screenshots in docs/screenshots and README.md`);
+console.log(`Updated ${pages.length * viewports.length * schemes.length} screenshots in docs/screenshots`);
