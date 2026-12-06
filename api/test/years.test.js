@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toCsv } from '../src/routing/shared/csv.js';
+import { createMemoryStore } from '../test-support/memory-store.js';
+import { request, createTestApp } from '../test-support/helpers.js';
+
+test('year endpoints return records and report totals', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  await store.createExpense({ name: 'Planned equipment', date: '2025-03-20', cost: 5000, is_planned: true });
+
+  const years = await request(app).get('/v1/years');
+  const income = await request(app).get('/v1/years/2025/income');
+  const yearExpenses = await request(app).get('/v1/years/2025/expenses');
+  const year = await request(app).get('/v1/years/2025');
+  const edit = await request(app).get('/v1/years/1/edit');
+  const calendarEdit = await request(app).get('/v1/years/2025/edit');
+  const form = await request(app).get('/v1/years/new');
+
+  assert.equal(years.status, 200);
+  assert.equal(years.body[0].year, 2025);
+  assert.equal(years.body[0].income_total, 2150);
+  assert.equal(years.body[0].expenses_total, 102.49);
+  assert.equal(income.body.total, 2150);
+  assert.equal(yearExpenses.body.total, 102.49);
+  assert.equal(yearExpenses.body.expenses.some((expense) => expense.name === 'Planned equipment'), false);
+  assert.equal(year.body.net_income, 2047.51);
+  assert.equal(edit.body.year.year, 2025);
+  assert.deepEqual(calendarEdit.body, edit.body);
+  assert.equal(form.body.year.goals_months.length, 12);
+  assert.equal((await request(app).get('/v1/years/1900')).status, 404);
+});
+
+test('year income ranks clients by total paid and counts their invoices by payment year', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  await store.createInvoice({ client_id: 2, status: 'paid', date: '2024-12-31', paiddate: '2025-01-02', cost: 1300.12 });
+  await store.createInvoice({ client_id: 2, status: 'paid', date: '2025-01-04', paiddate: '2025-01-05', cost: 1000.19 });
+  await store.createInvoice({ client_id: 1, status: 'paid', date: '2025-12-31', paiddate: '2026-01-02', cost: 500 });
+  await store.createInvoice({ client_id: null, status: 'paid', date: '2025-02-01', paiddate: '2025-02-02', cost: 15 });
+
+  const income = await request(app).get('/v1/years/2025/income');
+  assert.equal(income.status, 200);
+  assert.deepEqual(income.body.clients, [
+    { id: 2, name: 'Northwind', invoice_count: 2, total: 2300.31 },
+    { id: 1, name: 'Acme Inc.', invoice_count: 1, total: 2150 }
+  ]);
+  assert.equal(income.body.total, 4465.31);
+  assert.deepEqual((await request(app).get('/v1/years/2024/income')).body.clients, []);
+});
+
+test('year CSV exports list paid invoices and expenses', async () => {
+  const app = createTestApp();
+
+  const income = await request(app).get('/v1/years/2025/income/csv');
+  const expenses = await request(app).get('/v1/years/2025/expenses/csv');
+
+  assert.equal(income.status, 200);
+  assert.match(income.headers['content-type'], /^text\/csv/);
+  assert.equal(income.headers['content-disposition'], 'attachment; filename="2025paidinvoices.csv"');
+  assert.equal(income.text.split('\r\n')[0], 'Paid Date,Client,Amount,Payment Type,Description');
+  assert.equal(expenses.headers['content-disposition'], 'attachment; filename="2025expenses.csv"');
+  assert.equal(expenses.text.split('\r\n')[0], 'Date,Item,Vendor,Category,Account,Cost,Description');
+  assert.ok(expenses.text.split('\r\n').length > 2);
+  assert.equal((await request(app).get('/v1/years/1900/income/csv')).status, 404);
+  assert.equal(toCsv(['A', 'B'], [['x, "y"', '=SUM(1)'], [-5, null]]), 'A,B\r\n"x, ""y""",\'=SUM(1)\r\n-5,\r\n');
+});

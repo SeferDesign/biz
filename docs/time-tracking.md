@@ -65,7 +65,10 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
 - Every entry has a **uuid** the client makes up when it creates the entry offline. Entries made on the server (web,
   API) get one too.
 - **updated_at** is when that device last changed the entry. The server keeps the version with the later one, so
-  repeating a request, or two devices editing the same entry, never duplicates or loses the newer edit.
+  repeating a request, or two devices editing the same entry, never duplicates or loses the newer edit. A tie keeps what
+  the server already has, and the order of entries inside one request never changes the result. Edits made on the
+  server (web, API, archiving time on an invoice) are stamped with the server's clock, so a device edit has to be
+  newer than that to win; a device clock up to 10 minutes ahead is tolerated, and anything further ahead is rejected.
 - **Deleting** sends `{ "uuid", "updated_at", "deleted_at" }`. The server keeps a tombstone so the delete reaches every
   other device. A later `updated_at` without `deleted_at` brings the entry back.
 - The response is `{ server_time, applied, entries }`: everything the server changed at or after `since` (inclusive, so a change in the same millisecond is never missed; entries you just pushed come back too), tombstones

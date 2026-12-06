@@ -52,3 +52,10 @@ conventions. Gathering them here would break all of that for no gain; this file 
 `tests/e2e/smoke.test.mjs` signs in as the demo user and checks the pages that matter. It depends on the demo seed (for
 example, Alpha Holdings is the sample retainer client, so its time is unbillable), and the tests that create records delete
 them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
+
+## API test files
+
+`api/test/` has one file per area of the API (`auth`, `invoices`, `time-entries`, `time-entries-sync`, `years`,
+`payments`, and so on), plus unit tests for pure modules (`finance`, `date`) and the store contract tests. Shared setup
+(the app wired to the in-memory store, and an authenticated client) is in `api/test-support/helpers.js`; import
+`createTestApp` and `request` from there instead of redefining them.
