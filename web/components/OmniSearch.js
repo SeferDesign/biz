@@ -2,7 +2,7 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useRouter } from 'next/navigation';
-import { Building2, CalendarDays, FileText, ListTree, Receipt, Search, Users } from 'lucide-react';
+import { Building2, CalendarDays, Clock, FileText, ListTree, Receipt, Search, Users } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { browserApiBaseUrl } from '../lib/api.js';
 import { iconColors } from '../lib/icon-colors.js';
@@ -15,17 +15,27 @@ const resultGroups = [
   { type: 'Vendor', label: 'Vendors', Icon: Building2, iconColor: iconColors.vendors },
   { type: 'Invoice', label: 'Invoices', Icon: FileText, iconColor: iconColors.invoices },
   { type: 'Expense', label: 'Expenses', Icon: Receipt, iconColor: iconColors.expenses },
+  { type: 'Time entry', label: 'Time', Icon: Clock, iconColor: iconColors.time },
   { type: 'Line item', label: 'Line items', Icon: ListTree, iconColor: iconColors.invoices },
   { type: 'Year', label: 'Years', Icon: CalendarDays, iconColor: iconColors.years }
 ];
 
 const createActions = [
   { label: 'New invoice', detail: 'Create a client invoice', href: '/invoices/new', Icon: FileText, iconColor: iconColors.invoices },
+  { label: 'Log time', detail: 'Record time for a client', href: '/time/new', Icon: Clock, iconColor: iconColors.time },
   { label: 'New expense', detail: 'Record a business expense', href: '/expenses/new', Icon: Receipt, iconColor: iconColors.expenses },
   { label: 'New client', detail: 'Add a client', href: '/clients/new', Icon: Users, iconColor: iconColors.clients },
   { label: 'New vendor', detail: 'Add a vendor', href: '/vendors/new', Icon: Building2, iconColor: iconColors.vendors },
   { label: 'New financial year', detail: 'Set goals and tax rate', href: '/years/new', Icon: CalendarDays, iconColor: iconColors.years },
   { label: 'New invoice template', detail: 'Create a reusable invoice description', href: '/settings/templates/new', Icon: FileText, iconColor: iconColors.invoices }
+];
+
+// Quick views of logged time. Open time is not yet archived on an invoice.
+const timeViews = [
+  { label: 'All time', detail: 'Every logged entry', href: '/time' },
+  { label: 'Open billable time', detail: 'Ready to invoice', href: '/time?status=open&billing=billable' },
+  { label: 'Open unbillable time', detail: 'Not yet archived', href: '/time?status=open&billing=unbillable' },
+  { label: 'Archived time', detail: 'Already on an invoice', href: '/time?status=archived' }
 ];
 
 export default function OmniSearch({ compact = false }) {
@@ -123,7 +133,7 @@ export default function OmniSearch({ compact = false }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] data-[state=closed]:animate-out data-[state=open]:animate-in" />
         <DialogPrimitive.Content className="fixed left-1/2 top-[12vh] z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl outline-none">
           <DialogPrimitive.Title className="sr-only">Search</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">Search clients, invoices, expenses, vendors, line items, and years.</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">Search clients, invoices, expenses, vendors, time entries, line items, and years.</DialogPrimitive.Description>
           <Command className="rounded-none border-0 p-0 shadow-none" shouldFilter={false} loop>
             <CommandInput
               aria-label="Search"
@@ -148,6 +158,20 @@ export default function OmniSearch({ compact = false }) {
                     </CommandItem>
                   ))}
                 </CommandGroup>
+              )}
+              {!hasQuery && (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup heading="Time">
+                    {timeViews.map(({ label, detail, href }) => (
+                      <CommandItem key={href} value={`${label} ${detail}`} onSelect={() => navigateTo(href)}>
+                        <Clock className={`size-4 shrink-0 ${iconColors.time}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="truncate text-xs text-muted-foreground">{detail}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </>
               )}
               {hasQuery && canSearch && <CommandSeparator />}
               {loading || error ? (
@@ -174,14 +198,32 @@ export default function OmniSearch({ compact = false }) {
                                 {item.detail && <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>}
                               </span>
                             </CommandItem>
-                            {item.type === 'Client' && (
+                            {item.type === 'Vendor' && (
                               <CommandItem
-                                value={`new invoice for ${item.title}`}
-                                onSelect={() => navigateTo(`/invoices/new?client_id=${encodeURIComponent(item.href.split('/').at(-1))}`)}
+                                value={`new expense for ${item.title}`}
+                                onSelect={() => navigateTo(`/expenses/new?vendor_id=${encodeURIComponent(item.href.split('/').at(-1))}`)}
                               >
-                                <FileText className={`size-4 shrink-0 ${iconColors.invoices}`} aria-hidden="true" />
-                                <span className="min-w-0 flex-1 truncate">New invoice for {item.title}</span>
+                                <Receipt className={`size-4 shrink-0 ${iconColors.expenses}`} aria-hidden="true" />
+                                <span className="min-w-0 flex-1 truncate">New expense for {item.title}</span>
                               </CommandItem>
+                            )}
+                            {item.type === 'Client' && (
+                              <>
+                                <CommandItem
+                                  value={`new invoice for ${item.title}`}
+                                  onSelect={() => navigateTo(`/invoices/new?client_id=${encodeURIComponent(item.href.split('/').at(-1))}`)}
+                                >
+                                  <FileText className={`size-4 shrink-0 ${iconColors.invoices}`} aria-hidden="true" />
+                                  <span className="min-w-0 flex-1 truncate">New invoice for {item.title}</span>
+                                </CommandItem>
+                                <CommandItem
+                                  value={`log time for ${item.title}`}
+                                  onSelect={() => navigateTo(`/time/new?client_id=${encodeURIComponent(item.href.split('/').at(-1))}`)}
+                                >
+                                  <Clock className={`size-4 shrink-0 ${iconColors.time}`} aria-hidden="true" />
+                                  <span className="min-w-0 flex-1 truncate">Log time for {item.title}</span>
+                                </CommandItem>
+                              </>
                             )}
                           </Fragment>
                         ))}

@@ -345,7 +345,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [client, invoice, expense, vendor, year]
+            enum: [client, invoice, expense, recurring_expense, recurring_invoice, time_entry, vendor, year]
         - name: entity_id
           in: query
           schema:
@@ -1012,6 +1012,9 @@ paths:
                   enum: [draft, send]
                   default: draft
                   description: draft creates the invoice only; send also emails it to the client.
+                archive_time:
+                  type: boolean
+                  description: Archive the client's open time (billable or not, dated up to the invoice date) on each invoice this rule creates. Defaults to the client's archive_time_on_invoice setting when the rule is created.
                 currency:
                   type: string
                   default: USD
@@ -1253,6 +1256,173 @@ paths:
       responses:
         '204':
           description: Vendor deleted
+  /time-entries:
+    get:
+      summary: List time entries, newest first; page and page_size opt in to a paged response with items, total, and total_minutes
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: client_id
+          in: query
+          schema:
+            type: integer
+          description: Only entries for this client.
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only entries on or after this date.
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only entries on or before this date.
+        - name: billable
+          in: query
+          schema:
+            type: boolean
+          description: Only billable (true) or non-billable (false) entries.
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+          description: Only archived entries (already closed out on an invoice, true) or open entries (false).
+      responses:
+        '200':
+          description: Time entry list
+        '400':
+          description: Invalid filter or pagination parameter
+    post:
+      summary: Log time against a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '201':
+          description: Time entry created
+        '400':
+          description: Invalid time entry
+  /time-entries/summary:
+    get:
+      summary: Per-client open and archived time totals in whole minutes
+      description: 'Each row has open_billable_minutes and open_billable_entries (billable time not yet archived), open_unbillable_minutes and open_unbillable_entries (unbillable time not yet archived), and archived_billable_minutes and archived_unbillable_minutes (time already archived on an invoice).'
+      parameters:
+        - name: client_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: One row per client that has time entries
+        '400':
+          description: Invalid client id
+  /time-entries/csv:
+    get:
+      summary: Download time entries as CSV, oldest first
+      description: 'Columns: date, time, client id, client, minutes, billable (yes/no), invoice (the id of the invoice that archived the entry), description, id. Accepts the same filters as the list.'
+      parameters:
+        - name: client_id
+          in: query
+          schema:
+            type: integer
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: billable
+          in: query
+          schema:
+            type: boolean
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Time entries CSV
+        '400':
+          description: Invalid filter
+  /time-entries/sync:
+    post:
+      summary: Push local time entry changes and pull everyone else's in one idempotent request
+      description: |
+        For offline-first clients. Each pushed entry carries a client-generated uuid and the updated_at of its last
+        change; the server keeps whichever version has the later updated_at, so repeating a request changes nothing.
+        An entry with deleted_at set is a tombstone: it deletes the entry and the tombstone is returned to other
+        clients. The response lists every entry the server changed at or after `since` (inclusive, so a change made in the same millisecond is never missed), including the ones just pushed.
+        Store the returned server_time and send it as `since` on the next sync (omit it for a full pull).
+        The whole request is rejected with 400, applying nothing, if any entry is invalid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntrySyncRequest'
+      responses:
+        '200':
+          description: Server time, the number of pushed entries applied, and the entries changed since `since`
+        '400':
+          description: Invalid request; the message names the offending entries[index]
+  /time-entries/{id}:
+    get:
+      summary: Get time entry by id
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Time entry record
+        '404':
+          description: Time entry not found
+    put:
+      summary: Replace time entry fields
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '200':
+          description: Time entry updated
+        '404':
+          description: Time entry not found
+    patch:
+      summary: Update time entry fields
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '200':
+          description: Time entry updated
+        '404':
+          description: Time entry not found
+    delete:
+      summary: Delete time entry
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Time entry deleted
+        '404':
+          description: Time entry not found
 components:
   securitySchemes:
     ApiToken:
@@ -1356,6 +1526,10 @@ components:
           type: string
         description:
           type: string
+        archive_time:
+          type: boolean
+          default: false
+          description: On create, archive all of the client's open time entries, billable or not, on this invoice. Deleting the invoice reopens them.
     ClientInput:
       type: object
       required:
@@ -1373,6 +1547,14 @@ components:
           format: uri
         currentrate:
           type: number
+        time_billable:
+          type: boolean
+          default: true
+          description: Whether time logged for this client is billable unless an entry says otherwise. Turn off for retainer clients.
+        archive_time_on_invoice:
+          type: boolean
+          default: true
+          description: The starting value of the archive-time option when creating an invoice for this client in the web app. Invoices created through the API only archive time when they send archive_time true. A new recurring invoice rule starts with this value as its own archive_time.
         city:
           type: string
         state:
@@ -1413,6 +1595,82 @@ components:
           maxItems: 12
           items:
             type: number
+    TimeEntrySyncRequest:
+      type: object
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: The server_time from the previous sync. Omit for a full pull.
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/TimeEntrySyncItem'
+    TimeEntrySyncItem:
+      type: object
+      description: A tombstone (deleted_at set) needs only uuid, updated_at, and deleted_at. Otherwise client_id, date, and minutes are required too. invoice_id is set by the server when time is archived on an invoice and is ignored if sent.
+      required:
+        - uuid
+        - updated_at
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        client_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        description:
+          type: string
+          nullable: true
+        billable:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+          description: When the entry last changed on the client. Rejected if more than ten minutes in the future.
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    TimeEntryInput:
+      type: object
+      description: On create, client_id and minutes are required, and date and time default to now in the business time zone. PUT also requires date.
+      required:
+        - client_id
+        - minutes
+      properties:
+        client_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+          description: Time of day (24-hour HH:MM, business time zone). Defaults to now on create; blank or null means unknown.
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: Whole minutes worked, at most 24 hours per entry. Display converts to hours.
+        description:
+          type: string
+          nullable: true
+        billable:
+          type: boolean
+          default: true
     ExpenseInput:
       type: object
       required:

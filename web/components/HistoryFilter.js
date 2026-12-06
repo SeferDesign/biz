@@ -10,6 +10,7 @@ const options = [
   { value: 'client', label: 'Clients' },
   { value: 'invoice', label: 'Invoices' },
   { value: 'expense', label: 'Expenses' },
+  { value: 'time_entry', label: 'Time entries' },
   { value: 'vendor', label: 'Vendors' },
   { value: 'year', label: 'Years' }
 ];

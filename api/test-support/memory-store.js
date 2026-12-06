@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { recurringDate } from '../src/recurring/schedule.js';
 import { collectDueInvoiceRuns } from '../src/recurring/invoice-schedule.js';
 import { businessTime } from '../src/date.js';
@@ -39,6 +40,11 @@ export function createMemoryStore() {
   const invoicePayments = [];
   const recurringExpenseRules = [];
   const recurringInvoiceRules = [];
+  const timeEntries = [];
+  const withClientName = (entry) => {
+    const { changed_at: changedAt, ...visible } = entry;
+    return { ...visible, client_name: snapshot.clients.find((client) => client.id === entry.client_id)?.name ?? null };
+  };
   const triageDismissals = [];
   const history = [];
   const users = [];
@@ -347,14 +353,16 @@ export function createMemoryStore() {
       ).toSorted((left, right) => String(right.created_at).localeCompare(String(left.created_at)) || right.id - left.id);
       const items = filtered.slice(offset, offset + pageSize).map((record) => {
         const collection = { client: 'clients', expense: 'expenses', vendor: 'vendors', invoice: 'invoices' }[record.entity_type];
-        const entity = snapshot[collection]?.find((item) => item.id === record.entity_id);
+        const entity = record.entity_type === 'time_entry'
+          ? timeEntries.find((item) => item.id === record.entity_id)
+          : snapshot[collection]?.find((item) => item.id === record.entity_id);
         const actor = users.find((user) => user.id === record.actor_user_id);
         return {
           ...record,
           actor_first_name: actor?.first_name ?? null,
           actor_last_name: actor?.last_name ?? null,
           entity_name: entity?.name ?? null,
-          client_name: record.entity_type === 'invoice'
+          client_name: ['invoice', 'time_entry'].includes(record.entity_type)
             ? snapshot.clients.find((client) => client.id === entity?.client_id)?.name ?? null : null,
           vendor_name: record.entity_type === 'expense'
             ? snapshot.vendors.find((vendor) => vendor.id === entity?.vendor_id)?.name ?? null : null
@@ -484,7 +492,9 @@ export function createMemoryStore() {
           ...line,
           client_name: clientsById.get(Number(snapshot.invoices.find((invoice) => Number(invoice.id) === Number(line.invoice_id))?.client_id))?.name
         })),
-        years: snapshot.years
+        years: snapshot.years,
+        timeEntries: timeEntries.filter((entry) => !entry.deleted_at)
+          .toSorted((left, right) => right.date.localeCompare(left.date) || right.id - left.id).map(withClientName)
       };
     },
     async listClients({ pageSize, offset }) {
@@ -596,6 +606,9 @@ export function createMemoryStore() {
       for (const client of snapshot.clients) {
         if (client.parent_id === Number(id)) client.parent_id = null;
       }
+      for (let index = timeEntries.length - 1; index >= 0; index -= 1) {
+        if (timeEntries[index].client_id === Number(id)) timeEntries.splice(index, 1);
+      }
       return removeById(snapshot.clients, id);
     },
     async ensureClientAccessToken(id) {
@@ -645,6 +658,88 @@ export function createMemoryStore() {
     },
     async getExpense(id) {
       return snapshot.expenses.find((item) => item.id === Number(id));
+    },
+    async getTimeEntry(id) {
+      const entry = timeEntries.find((item) => item.id === Number(id));
+      return entry && !entry.deleted_at ? withClientName(entry) : undefined;
+    },
+    async getTimeEntryByUuid(uuid) {
+      const entry = timeEntries.find((item) => item.uuid === uuid);
+      return entry && withClientName(entry);
+    },
+    async createTimeEntry(input) {
+      const now = new Date().toISOString();
+      const entry = {
+        id: Math.max(0, ...timeEntries.map((item) => item.id)) + 1, uuid: randomUUID(),
+        time: null, description: null, billable: true, invoice_id: null, ...pick(input, timeEntryColumns),
+        deleted_at: null, updated_at: now, changed_at: now
+      };
+      timeEntries.push(entry);
+      return withClientName(entry);
+    },
+    async updateTimeEntry(id, input) {
+      const entry = timeEntries.find((item) => item.id === Number(id) && !item.deleted_at);
+      if (entry) Object.assign(entry, pick(input, timeEntryColumns), { updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return this.getTimeEntry(id);
+    },
+    async deleteTimeEntry(id) {
+      const entry = timeEntries.find((item) => item.id === Number(id) && !item.deleted_at);
+      if (!entry) return false;
+      Object.assign(entry, { deleted_at: new Date().toISOString(), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return true;
+    },
+    async saveSyncedTimeEntry(input) {
+      let entry = timeEntries.find((item) => item.uuid === input.uuid);
+      if (!entry) {
+        entry = { id: Math.max(0, ...timeEntries.map((item) => item.id)) + 1, uuid: input.uuid, time: null, description: null, billable: true, invoice_id: null };
+        timeEntries.push(entry);
+      }
+      Object.assign(entry, pick(input, [...timeEntryColumns, 'deleted_at', 'updated_at']), { changed_at: new Date().toISOString() });
+      return withClientName(entry);
+    },
+    async listTimeEntryChanges(since) {
+      // At or after the cursor: an entry stored in the same millisecond as it must not be missed.
+      return timeEntries.filter((entry) => !since || entry.changed_at >= new Date(since).toISOString())
+        .toSorted((left, right) => left.changed_at.localeCompare(right.changed_at) || left.id - right.id).map(withClientName);
+    },
+    async archiveTimeEntries(clientId, invoiceId, { through } = {}) {
+      const entries = timeEntries.filter((entry) => entry.client_id === Number(clientId) && !entry.invoice_id && !entry.deleted_at &&
+        (!through || entry.date <= through));
+      for (const entry of entries) Object.assign(entry, { invoice_id: Number(invoiceId), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return entries.length;
+    },
+    async releaseTimeEntries(invoiceId) {
+      const entries = timeEntries.filter((entry) => entry.invoice_id === Number(invoiceId));
+      for (const entry of entries) Object.assign(entry, { invoice_id: null, updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return entries.length;
+    },
+    async getTimeSummary({ clientId } = {}) {
+      const live = timeEntries.filter((entry) => !entry.deleted_at && (!clientId || entry.client_id === clientId));
+      const total = (entries) => entries.reduce((sum, entry) => sum + entry.minutes, 0);
+      return [...new Set(live.map((entry) => entry.client_id))].map((id) => {
+        const own = live.filter((entry) => entry.client_id === id);
+        const open = (billable) => own.filter((entry) => entry.billable === billable && !entry.invoice_id);
+        const archived = (billable) => own.filter((entry) => entry.billable === billable && entry.invoice_id);
+        return {
+          client_id: id, client_name: snapshot.clients.find((client) => client.id === id)?.name ?? null,
+          open_billable_minutes: total(open(true)), open_billable_entries: open(true).length,
+          open_unbillable_minutes: total(open(false)), open_unbillable_entries: open(false).length,
+          archived_billable_minutes: total(archived(true)), archived_unbillable_minutes: total(archived(false))
+        };
+      }).toSorted((left, right) => String(left.client_name).localeCompare(String(right.client_name)));
+    },
+    async listTimeEntries({ pageSize, offset = 0, clientId, from, to, billable, archived } = {}) {
+      const matches = timeEntries
+        .filter((entry) => !entry.deleted_at && (!clientId || entry.client_id === clientId) && (!from || entry.date >= from) &&
+          (!to || entry.date <= to) && (billable === undefined || entry.billable === billable) &&
+          (archived === undefined || Boolean(entry.invoice_id) === archived))
+        .toSorted((left, right) => right.date.localeCompare(left.date) || String(right.time ?? '').localeCompare(String(left.time ?? '')) || right.id - left.id);
+      const page = pageSize === undefined ? matches : matches.slice(offset, offset + pageSize);
+      return {
+        items: page.map(withClientName),
+        total: matches.length,
+        total_minutes: matches.reduce((sum, entry) => sum + entry.minutes, 0)
+      };
     },
     async listRecurringInvoiceRules() {
       return [...recurringInvoiceRules].sort((left, right) => Number(right.active) - Number(left.active) ||
@@ -998,6 +1093,12 @@ export function createMemoryStore() {
       return changed;
     }
   };
+}
+
+const timeEntryColumns = ['client_id', 'date', 'time', 'minutes', 'description', 'billable'];
+
+function pick(input, fields) {
+  return Object.fromEntries(fields.filter((field) => Object.hasOwn(input, field)).map((field) => [field, input[field]]));
 }
 
 function removeById(records, id) {

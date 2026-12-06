@@ -143,3 +143,80 @@ test('a failed email leaves the invoice as a draft and records the error', async
   assert.equal(invoices[0].status, 'draft');
   assert.match((await store.getRecurringInvoiceRule(rule.id)).last_error, /SMTP down/);
 });
+
+test('a recurring invoice rule starts with the client\'s archive-time setting unless told otherwise', async () => {
+  const { api } = setup();
+  const rule = (extra) => ({ name: 'Retainer', client_id: 1, day_of_month: 5, start_date: '2026-01-01', line_items: [], ...extra });
+  // Clients archive time on invoices unless they opted out.
+  assert.equal((await api('post', '/v1/recurring-invoices').send(rule({}))).body.archive_time, true);
+  const optedOut = await api('post', '/v1/clients').send({ name: 'Retainer Co', archive_time_on_invoice: false });
+  const followsClient = await api('post', '/v1/recurring-invoices').send(rule({ client_id: optedOut.body.id }));
+  assert.equal(followsClient.body.archive_time, false);
+  // An explicit value wins either way.
+  assert.equal((await api('post', '/v1/recurring-invoices').send(rule({ client_id: optedOut.body.id, archive_time: true }))).body.archive_time, true);
+  assert.equal((await api('post', '/v1/recurring-invoices').send(rule({ archive_time: false }))).body.archive_time, false);
+  assert.equal((await api('post', '/v1/recurring-invoices').send(rule({ archive_time: 'yes' }))).status, 400);
+
+  // It can be changed later, and changing the client alone does not reset it.
+  const patched = await api('patch', `/v1/recurring-invoices/${followsClient.body.id}`).send({ archive_time: true });
+  assert.equal(patched.body.archive_time, true);
+  assert.equal((await api('patch', `/v1/recurring-invoices/${followsClient.body.id}`).send({ client_id: 1 })).body.archive_time, true);
+  assert.equal((await api('patch', `/v1/recurring-invoices/${followsClient.body.id}`).send({ archive_time: null })).status, 400);
+  const history = await api('get', `/v1/history?entity_type=recurring_invoice&entity_id=${followsClient.body.id}`);
+  assert.deepEqual(history.body.items.find((item) => item.changes.archive_time && item.action === 'updated').changes.archive_time, { from: false, to: true });
+});
+
+test('a recurring invoice archives the client\'s open time up to its date when the rule says so', async () => {
+  const { store } = setup();
+  const log = (client_id, date, minutes, billable = true) => store.createTimeEntry({ client_id, date, minutes, billable });
+  const earlier = await log(1, '2026-03-01', 90);
+  const onTheDay = await log(1, '2026-03-05', 30, false);
+  const afterwards = await log(1, '2026-03-06', 60);
+  const otherClient = await log(2, '2026-03-01', 45);
+  const base = {
+    client_id: 1, last_day: false, run_time: '09:00', currency: 'USD', start_date: '2026-01-01', end_date: null, description: null,
+    active: true, line_items: [{ description: 'Retainer', hours: null, rate: null, total: 100 }], day_of_month: 5, delivery: 'draft', next_date: '2026-03-05'
+  };
+  const keepsOpen = await store.createRecurringInvoiceRule({ ...base, name: 'Leaves time open', client_id: 2, archive_time: false });
+  const archives = await store.createRecurringInvoiceRule({ ...base, name: 'Archives time', archive_time: true });
+  const original = process.env.TZ;
+  process.env.TZ = 'America/Chicago';
+  try {
+    assert.equal(await processDueRecurringInvoices(store, { now: new Date('2026-03-05T16:00:00Z') }), 2);
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+  const invoiceId = (await store.getRecurringInvoiceRule(archives.id)).last_invoice_id;
+  const entry = async (created) => store.getTimeEntry(created.id);
+  // Billable and unbillable time up to the invoice date is archived on it; later time and other clients' time are not.
+  assert.equal((await entry(earlier)).invoice_id, invoiceId);
+  assert.equal((await entry(onTheDay)).invoice_id, invoiceId);
+  assert.equal((await entry(afterwards)).invoice_id, null);
+  assert.equal((await entry(otherClient)).invoice_id, null);
+  assert.equal((await store.getRecurringInvoiceRule(keepsOpen.id)).last_error, null);
+});
+
+test('time that cannot be archived is reported without losing the invoice', async () => {
+  const { store } = setup();
+  await store.createTimeEntry({ client_id: 1, date: '2026-03-01', minutes: 30, billable: true });
+  const rule = await store.createRecurringInvoiceRule({
+    client_id: 1, name: 'Archives time', last_day: false, run_time: '09:00', currency: 'USD', start_date: '2026-01-01', end_date: null,
+    description: null, active: true, line_items: [{ description: 'Retainer', hours: null, rate: null, total: 100 }], day_of_month: 5,
+    delivery: 'send', archive_time: true, next_date: '2026-03-05'
+  });
+  store.archiveTimeEntries = async () => { throw new Error('database is busy'); };
+  const original = process.env.TZ;
+  process.env.TZ = 'America/Chicago';
+  try {
+    const sendInvoiceEmail = async () => { throw new Error('mail is down'); };
+    assert.equal(await processDueRecurringInvoices(store, { sendInvoiceEmail, now: new Date('2026-03-05T16:00:00Z') }), 1);
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+  const saved = await store.getRecurringInvoiceRule(rule.id);
+  assert.ok(saved.last_invoice_id);
+  assert.match(saved.last_error, /its time could not be archived: database is busy/);
+  assert.match(saved.last_error, /not sent: mail is down/);
+});

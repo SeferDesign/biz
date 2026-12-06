@@ -54,6 +54,8 @@ test('history labels identify clients, vendors, expenses, and invoice clients by
   assert.equal(historyRecordLabel({ entity_type: 'vendor', entity_id: 2, entity_name: 'Adobe' }), 'Adobe');
   assert.equal(historyRecordLabel({ entity_type: 'expense', entity_id: 3, entity_name: 'Creative Cloud', vendor_name: 'Adobe' }), 'Creative Cloud / Adobe');
   assert.equal(historyRecordLabel({ entity_type: 'invoice', entity_id: 4, client_name: 'Acme' }), 'Acme / Invoice #4');
+  assert.equal(historyRecordLabel({ entity_type: 'time_entry', entity_id: 5, client_name: 'Acme' }), 'Acme / Time entry #5');
+  assert.equal(historyRecordLabel({ entity_type: 'time_entry', entity_id: 5 }), 'Time entry #5');
 });
 
 test('history labels use saved names for deleted records and tolerate missing relationships', () => {

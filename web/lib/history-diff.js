@@ -24,6 +24,9 @@ export function historyRecordLabel(record) {
   if (record.entity_type === 'invoice') {
     return [record.client_name, `Invoice #${record.entity_id}`].filter(Boolean).join(' / ');
   }
+  if (record.entity_type === 'time_entry') {
+    return [record.client_name, `Time entry #${record.entity_id}`].filter(Boolean).join(' / ');
+  }
   if (record.entity_type === 'expense' && name) {
     return [name, record.vendor_name].filter(Boolean).join(' / ');
   }

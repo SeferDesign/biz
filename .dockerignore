@@ -17,3 +17,6 @@ api/coverage
 **/.DS_Store
 *.log
 log
+
+# The Rust CLI is built on its own, not in the images
+cli

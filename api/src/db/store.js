@@ -7,6 +7,7 @@ import { historyMethods } from './store/history.js';
 import { clientsMethods } from './store/clients.js';
 import { invoiceTemplatesMethods } from './store/invoice-templates.js';
 import { vendorsMethods } from './store/vendors.js';
+import { timeEntriesMethods } from './store/time-entries.js';
 import { yearsMethods } from './store/years.js';
 import { expensesMethods } from './store/expenses.js';
 import { recurringExpensesMethods } from './store/recurring-expenses.js';
@@ -30,6 +31,7 @@ for (const methods of [
   clientsMethods,
   invoiceTemplatesMethods,
   vendorsMethods,
+  timeEntriesMethods,
   yearsMethods,
   expensesMethods,
   recurringExpensesMethods,

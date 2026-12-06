@@ -10,6 +10,7 @@ import { iconColors } from '../lib/icon-colors.js';
 import {
   Building2,
   CalendarDays,
+  Clock,
   CreditCard,
   HardDrive,
   FileText,
@@ -73,6 +74,7 @@ const overviewNavigation = [
     iconColor: iconColors.invoices,
     children: [{ href: '/invoices/recurring', label: 'Recurring' }, { href: '/settings/templates', label: 'Templates' }]
   },
+  { href: '/time', label: 'Time', icon: Clock, iconColor: iconColors.time },
   { href: '/vendors', label: 'Vendors', icon: Building2, iconColor: iconColors.vendors },
   {
     href: '/expenses',

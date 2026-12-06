@@ -36,6 +36,7 @@ export default async function RecurringInvoicesPage() {
         { key: 'client', label: 'Client', render: (rule) => clientsById.get(Number(rule.client_id))?.name || emptyValue },
         { key: 'schedule', label: 'Schedule', render: scheduleLabel },
         { key: 'delivery', label: 'Delivery', render: (rule) => rule.delivery === 'send' ? 'Create and send' : 'Draft' },
+        { key: 'archive_time', label: 'Logged time', render: (rule) => rule.archive_time ? 'Archived on each invoice' : 'Left open' },
         { key: 'next_date', label: 'Next run', className: 'date-cell', render: (rule) => rule.next_date ? formatTableDate(rule.next_date) : emptyValue },
         { key: 'status', label: 'Status', render: (rule) => (
           <div className="flex flex-col items-start gap-1">

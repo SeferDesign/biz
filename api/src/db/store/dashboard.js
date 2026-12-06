@@ -103,18 +103,18 @@ export const dashboardMethods = {
     const condition = (columns) => terms.map(() =>
       `LOWER(CONCAT_WS(' ', ${columns.map((column) => `COALESCE(${column}, '')`).join(', ')})) COLLATE utf8mb4_unicode_ci LIKE ?`
     ).join(' AND ');
-    const search = async (sql, primaryColumns, searchableColumns) => {
+    const search = async (sql, primaryColumns, searchableColumns, { extraWhere, order = 'title' } = {}) => {
       const primaryCondition = condition(primaryColumns);
       const searchableCondition = condition(searchableColumns);
       const [rows] = await this.database.execute(
         `${sql.replace('/* rank */', `CASE WHEN ${primaryCondition} THEN 2 ELSE 1 END AS search_rank,`)}
-         WHERE ${searchableCondition}
-         ORDER BY search_rank DESC, title LIMIT 12`,
+         WHERE ${searchableCondition}${extraWhere ? ` AND ${extraWhere}` : ''}
+         ORDER BY search_rank DESC, ${order} LIMIT 12`,
         [...patterns, ...patterns]
       );
       return rows;
     };
-    const [clients, vendors, expenses, invoices, lines, years] = await Promise.all([
+    const [clients, vendors, expenses, invoices, lines, years, timeEntries] = await Promise.all([
       search(`SELECT c.id, c.name, c.name AS title, c.contact, c.city, c.state, c.email_accounting,
           CONCAT_WS(' ', c.contact, c.city, c.state) AS detail, /* rank */
           CONCAT('/clients/', c.id) AS href FROM clients c`,
@@ -143,8 +143,13 @@ export const dashboardMethods = {
       ['l.description'], ['l.description']),
         search(`SELECT y.year AS id, y.year, CAST(y.year AS CHAR) AS title, 'Financial year' AS detail,
           CONCAT('/years/', y.year) AS href, /* rank */ CAST(y.year AS CHAR) AS year_text FROM years y`,
-      ['CAST(y.year AS CHAR)'], ['CAST(y.year AS CHAR)'])
+      ['CAST(y.year AS CHAR)'], ['CAST(y.year AS CHAR)']),
+      // Newest first; deleted entries never match.
+      search(`SELECT t.id, t.client_id, t.date, t.time, t.minutes, t.billable, t.invoice_id, t.description,
+          c.name AS client_name, t.description AS title, /* rank */ CONCAT('/time/', t.id) AS href
+        FROM time_entries t LEFT JOIN clients c ON c.id = t.client_id`,
+      ['t.description'], ['t.description', 'c.name', 't.date'], { extraWhere: 't.deleted_at IS NULL', order: 't.date DESC, t.id DESC' })
     ]);
-    return { clients, vendors, expenses, invoices, lines, years };
+    return { clients, vendors, expenses, invoices, lines, years, timeEntries };
   },
 };

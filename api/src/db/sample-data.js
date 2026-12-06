@@ -2,6 +2,7 @@
 // fictional (example domains), and amounts come from a fixed-seed generator so
 // the numbers vary from invoice to invoice but are identical on every run.
 
+import { createHash } from 'node:crypto';
 import { businessDate, businessTime } from '../date.js';
 import { recurringDate } from '../recurring/schedule.js';
 import { isRunDue, nextInvoiceRunDate } from '../recurring/invoice-schedule.js';
@@ -71,7 +72,9 @@ export const sampleClients = [
     id: 1, parent_id: null, name: 'Alpha Holdings', contact: 'Jordan Example',
     site_url: 'https://alpha-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 200',
     city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'accounting@alpha-holdings.example',
-    preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30'
+    preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30',
+    // On a monthly retainer, so time logged for them is unbillable.
+    time_billable: false
   },
   {
     id: 2, parent_id: 1, name: 'Beta Labs', contact: 'Casey Sample',
@@ -428,6 +431,59 @@ function buildYears(now) {
   }));
 }
 
+const timeDescriptions = [
+  'Design review', 'Homepage wireframes', 'Client call', 'Bug fixes', 'Content updates', 'Planning and estimates',
+  'Code review', 'Deployment and QA', 'Email and project management', 'Responsive layout fixes',
+  'Accessibility audit', 'Analytics setup', 'Newsletter template', 'Hosting and DNS changes'
+];
+
+// A stable, UUID-shaped id so reseeding yields the same entries (and the sync cursor never sees duplicates).
+function sampleUuid(index) {
+  const hex = createHash('sha1').update(`sample-time-entry-${index}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+// About three months of weekday work across the given clients, busiest clients first. Entries for clients in
+// unbillableClientIds (retainer clients) are unbillable; everyone else's are mostly billable. Entries older than a month
+// are archived on that client's first invoice dated on or after the entry, when there is one. It has its own generator,
+// so adding it did not change any other sample data.
+export function buildTimeEntries(clock, clientIds, invoices = [], unbillableClientIds = [], seed = 435) {
+  const today = businessDate(clock);
+  const stored = clock.toISOString().slice(0, 23).replace('T', ' ');
+  const rand = mulberry32(seed);
+  const weights = clientIds.map((_, index) => 1 / (index + 1));
+  const totalWeight = weights.reduce((total, weight) => total + weight, 0);
+  const pickClient = () => {
+    let target = rand() * totalWeight;
+    return clientIds[weights.findIndex((weight) => (target -= weight) < 0)] ?? clientIds[0];
+  };
+  const archivedOn = (clientId, date) => invoices
+    .filter((invoice) => invoice.client_id === clientId && String(invoice.date).slice(0, 10) >= date)
+    .toSorted((left, right) => String(left.date).localeCompare(String(right.date)) || left.id - right.id)[0]?.id ?? null;
+  const entries = [];
+  for (let daysAgo = 90; daysAgo >= 0; daysAgo -= 1) {
+    const date = addDays(today, -daysAgo);
+    const weekend = [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+    if (rand() < (weekend ? 0.92 : 0.1)) continue;
+    const count = 1 + Math.floor(rand() * 3);
+    // Working hours, in quarter hours, earliest first so each day reads in order.
+    const times = Array.from({ length: count }, () => 8 * 60 + 15 * Math.floor(rand() * 40)).sort((left, right) => left - right)
+      .map((minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`);
+    for (const time of times) {
+      const clientId = pickClient();
+      const minutes = Math.min(360, Math.max(15, roundTo(15 + rand() * 270, 15)));
+      const description = timeDescriptions[Math.floor(rand() * timeDescriptions.length)];
+      const billable = !unbillableClientIds.includes(clientId) && rand() < 0.85;
+      entries.push({
+        uuid: sampleUuid(entries.length), client_id: clientId, date, time, minutes, description, billable,
+        invoice_id: daysAgo > 30 ? archivedOn(clientId, date) : null,
+        updated_at: `${date} 17:00:00.000`, changed_at: stored
+      });
+    }
+  }
+  return entries;
+}
+
 export function buildSampleData(clock = new Date(), seed = 434) {
   // Work from the business-timezone calendar date, matching what the app treats as "today".
   const today = businessDate(clock);
@@ -459,6 +515,8 @@ export function buildSampleData(clock = new Date(), seed = 434) {
     .map((expense, index) => ({ id: index + 1, ...expense }));
   return {
     years: buildYears(now), clients: sampleClients, vendors: sampleVendors, invoices, lines, expenses,
-    recurringInvoiceRules, recurringExpenseRules: recurringExpenses.rules
+    recurringInvoiceRules, recurringExpenseRules: recurringExpenses.rules,
+    timeEntries: buildTimeEntries(clock, sampleClients.map((item) => item.id), invoices,
+      sampleClients.filter((item) => item.time_billable === false).map((item) => item.id))
   };
 }

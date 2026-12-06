@@ -41,3 +41,10 @@ test('records that are edited directly have no separate Edit crumb', () => {
 test('account pages sit under Account', () => {
   assert.equal(trail('/settings/account/api-keys'), 'Overview > Account > API Keys');
 });
+
+test('time entries get a section, record, and edit trail', () => {
+  assert.equal(trail('/time'), 'Overview > Time');
+  assert.equal(trail('/time/new'), 'Overview > Time > New');
+  assert.equal(trail('/time/5'), 'Overview > Time > Time entry #5');
+  assert.equal(trail('/time/5/edit', 'Acme · 2025-04-01'), 'Overview > Time > Acme · 2025-04-01 > Edit');
+});

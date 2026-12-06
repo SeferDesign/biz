@@ -39,6 +39,12 @@ Protected API routes accept the opaque user session or
 `API_ACCESS_TOKEN`. Health, OpenAPI, and docs routes remain public; invoice and
 client links grant access only to matching reads.
 
+Signed-in users can also create personal API keys under **Settings > API keys** and send them as
+`Authorization: Bearer <key>`. A key can use the resource routes (clients, invoices, time entries, and so on) but not the
+account routes under `/v1/auth`, which need a browser session. The `biz` command line tool creates one for itself when
+you run `biz login` (it is labeled "biz CLI on <computer name>", and the short-lived session it signed in with is
+discarded). Revoke a key from the same settings page; the next `biz` request then reports it as rejected.
+
 ## Hostnames and CORS
 
 The API hostname mirrors production: `api.biz.seferdesign.com` maps to

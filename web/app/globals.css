@@ -181,6 +181,15 @@
     @apply grid min-w-0 content-start gap-2;
   }
 
+  /* A titled group of fields in a longer form. */
+  .form-section {
+    @apply col-span-full border-b border-border pb-2 text-base font-semibold leading-none;
+  }
+
+  .form-section:not(:first-child) {
+    @apply mt-4;
+  }
+
   .form-field-wide,
   .form-error {
     @apply col-span-full;
@@ -196,6 +205,11 @@
 
   .form-actions {
     @apply col-span-full flex flex-wrap items-center gap-2;
+  }
+
+  /* A row of filter button groups: side by side with room between them, wrapping on narrow screens. */
+  .filter-row {
+    @apply flex flex-wrap items-center gap-x-4 gap-y-3;
   }
 
   .login-form {

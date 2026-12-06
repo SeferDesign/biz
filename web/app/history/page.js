@@ -8,7 +8,7 @@ import { formatHistoryValue, historyActorLabel, historyChangeSides, historyRecor
 
 export const metadata = { title: 'Change History' };
 
-const entityTypes = ['client', 'invoice', 'expense', 'recurring_expense', 'recurring_invoice', 'vendor', 'year'];
+const entityTypes = ['client', 'invoice', 'expense', 'recurring_expense', 'recurring_invoice', 'time_entry', 'vendor', 'year'];
 
 function describeChanges(changes, action) {
   const entries = Object.entries(changes || {});
@@ -38,6 +38,7 @@ function entityHref(record) {
     invoice: '/invoices',
     expense: '/expenses',
     recurring_expense: '/expenses/recurring',
+    time_entry: '/time',
     vendor: '/vendors',
     year: '/years'
   };

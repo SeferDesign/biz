@@ -26,7 +26,10 @@ npm run local -- seed
 The seed generates about three years of history relative to today: 10 clients,
 roughly 280 invoices and 350 expenses across a wide range of amounts, recurring
 invoice and expense rules (with their past runs already recorded, and one ended
-rule), and scheduled one-off invoices from days to months ahead.
+rule), and scheduled one-off invoices from days to months ahead. It also logs about
+three months of time entries across the clients, with times of day. Alpha Holdings is
+the sample retainer client, so its time is unbillable, and time older than a month is
+already archived on the client's next invoice.
 
 The seed command creates the schema if needed and can be rerun on the same day
 to refresh its sample records; to start over on a later day, reseed (below) or
@@ -39,6 +42,7 @@ Related commands:
 | --- | --- |
 | `npm run local -- reseed` | Drops every local table and loads fresh seed data. Asks first unless you pass `--yes`. |
 | `npm run local -- seed-user` | Creates or preserves only the local sign-in account on an existing database, without changing sample records. |
+| `npm run local -- seed-time` | Adds about three months of sample time entries (billable or unbillable per client, older ones archived on invoices) to a database that is already seeded. Safe to rerun; does nothing if they were already added. |
 | `npm run local -- seed-recurring` | Adds the three original sample recurring expenses without reseeding or changing existing records. Safe to rerun. |
 | `npm run local -- db:setup` | Adds the users and device-session tables to an existing API database. |
 
