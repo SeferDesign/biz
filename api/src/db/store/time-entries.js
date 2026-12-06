@@ -120,10 +120,12 @@ export const timeEntriesMethods = {
     return rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, key.endsWith('_minutes') || key.endsWith('_entries') ? Number(value) : value])));
   },
 
-  // Everything stored since the cursor, deleted entries included, oldest first.
+  // Everything stored at or after the cursor, deleted entries included, oldest first. The cursor is inclusive on purpose: it
+  // is the server's clock in milliseconds, so a write in the same millisecond as a sync would otherwise be missed for good.
+  // Sending it again is harmless, because syncing is idempotent.
   async listTimeEntryChanges(since) {
     const [rows] = await this.database.execute(
-      `${selectEntries} ${since ? 'WHERE time_entries.changed_at > ?' : ''} ORDER BY time_entries.changed_at, time_entries.id`,
+      `${selectEntries} ${since ? 'WHERE time_entries.changed_at >= ?' : ''} ORDER BY time_entries.changed_at, time_entries.id`,
       since ? [toSql(since)] : []
     );
     return rows.map(present);

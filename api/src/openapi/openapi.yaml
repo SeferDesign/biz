@@ -1360,7 +1360,7 @@ paths:
         For offline-first clients. Each pushed entry carries a client-generated uuid and the updated_at of its last
         change; the server keeps whichever version has the later updated_at, so repeating a request changes nothing.
         An entry with deleted_at set is a tombstone: it deletes the entry and the tombstone is returned to other
-        clients. The response lists every entry the server changed after `since`, including the ones just pushed.
+        clients. The response lists every entry the server changed at or after `since` (inclusive, so a change made in the same millisecond is never missed), including the ones just pushed.
         Store the returned server_time and send it as `since` on the next sync (omit it for a full pull).
         The whole request is rejected with 400, applying nothing, if any entry is invalid.
       requestBody:

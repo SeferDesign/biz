@@ -2023,3 +2023,17 @@ test('omni-search always leaves room for a few time entries, even when other mat
   assert.equal(roomy.length, 4);
   assert.ok(roomy.every((item) => item.type === 'Time entry'));
 });
+
+test('an entry stored in the same millisecond as a sync cursor is still delivered by the next pull', async (t) => {
+  // Freeze the clock so the cursor and the next write share one millisecond, as they can on a fast machine.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-01T12:00:00.000Z') });
+  const app = createTestApp();
+  const first = await request(app).post('/v1/time-entries/sync').send({});
+  assert.equal(first.body.server_time, '2026-06-01T12:00:00.000Z');
+  const web = await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 30, date: '2026-06-01' });
+  assert.equal(web.status, 201);
+  const pulled = await request(app).post('/v1/time-entries/sync').send({ since: first.body.server_time });
+  assert.ok(pulled.body.entries.some((entry) => entry.id === web.body.id), 'the entry made in the cursor\'s millisecond is not lost');
+  // Delivering it again is harmless: syncing is idempotent.
+  assert.equal((await request(app).post('/v1/time-entries/sync').send({ since: first.body.server_time, entries: pulled.body.entries.map(({ uuid, client_id, date, minutes, updated_at }) => ({ uuid, client_id, date, minutes, updated_at })) })).body.applied, 0);
+});

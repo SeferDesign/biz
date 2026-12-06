@@ -698,7 +698,8 @@ export function createMemoryStore() {
       return withClientName(entry);
     },
     async listTimeEntryChanges(since) {
-      return timeEntries.filter((entry) => !since || entry.changed_at > new Date(since).toISOString())
+      // At or after the cursor: an entry stored in the same millisecond as it must not be missed.
+      return timeEntries.filter((entry) => !since || entry.changed_at >= new Date(since).toISOString())
         .toSorted((left, right) => left.changed_at.localeCompare(right.changed_at) || left.id - right.id).map(withClientName);
     },
     async archiveTimeEntries(clientId, invoiceId, { through } = {}) {
