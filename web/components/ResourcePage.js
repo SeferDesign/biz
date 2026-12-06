@@ -9,7 +9,7 @@ import { Separator } from './ui/separator.js';
 import { getPaginationItems, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
-export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page' }) {
+export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page', scrollToTop = true }) {
   const records = Array.isArray(data) ? data : [];
   const pageCount = Math.max(1, Math.ceil((total ?? records.length) / recordsPerPage));
   const currentPage = Math.min(page, pageCount);
@@ -74,6 +74,7 @@ export function ResourcePage({ title, description, data, error, columns, renderR
             <PaginationItem>
               <PaginationPrevious
                 href={hrefForPage(Math.max(1, currentPage - 1))}
+                scroll={scrollToTop}
                 aria-disabled={currentPage === 1}
                 tabIndex={currentPage === 1 ? -1 : undefined}
               />
@@ -83,7 +84,7 @@ export function ResourcePage({ title, description, data, error, columns, renderR
                 {pageItem === 'ellipsis' ? (
                   <PaginationEllipsis />
                 ) : (
-                  <PaginationLink href={hrefForPage(pageItem)} isActive={pageItem === currentPage}>
+                  <PaginationLink href={hrefForPage(pageItem)} scroll={scrollToTop} isActive={pageItem === currentPage}>
                     {pageItem}
                   </PaginationLink>
                 )}
@@ -92,6 +93,7 @@ export function ResourcePage({ title, description, data, error, columns, renderR
             <PaginationItem>
               <PaginationNext
                 href={hrefForPage(Math.min(pageCount, currentPage + 1))}
+                scroll={scrollToTop}
                 aria-disabled={currentPage === pageCount}
                 tabIndex={currentPage === pageCount ? -1 : undefined}
               />
