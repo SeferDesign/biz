@@ -1971,3 +1971,55 @@ test('clients default to archiving time on invoices, and the time settings can b
   const history = await request(app).get(`/v1/history?entity_type=client&entity_id=${created.body.id}`);
   assert.deepEqual(history.body.items.find((item) => item.action === 'updated').changes.archive_time_on_invoice, { from: false, to: true });
 });
+
+test('omni-search finds time entries by description, client, or date, newest first, without crowding out other results', async () => {
+  const app = createTestApp();
+  const log = (body) => request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 90, ...body });
+  const wireframes = await log({ description: 'Homepage wireframes', date: '2025-04-01', time: '14:05' });
+  await log({ description: 'Unbillable planning', date: '2025-04-02', time: '09:30', billable: false });
+  const gone = await log({ description: 'Wireframes deleted', date: '2025-04-03' });
+  await request(app).delete(`/v1/time-entries/${gone.body.id}`);
+
+  const byDescription = await request(app).get('/v1/search?q=wireframes');
+  assert.deepEqual(byDescription.body.results.map((item) => item.type), ['Time entry']);
+  assert.equal(byDescription.body.results[0].href, `/time/${wireframes.body.id}`);
+  assert.equal(byDescription.body.results[0].title, 'Homepage wireframes');
+  assert.equal(byDescription.body.results[0].detail, 'Acme Inc. · 2025-04-01 2:05 PM · 1.50 h · open');
+
+  const planning = await request(app).get('/v1/search?q=planning');
+  assert.equal(planning.body.results[0].detail, 'Acme Inc. · 2025-04-02 9:30 AM · 1.50 h · unbillable · open');
+
+  // The client matches first, then its time entries, newest first.
+  const byClient = (await request(app).get('/v1/search?q=acme')).body.results;
+  assert.equal(byClient[0].type, 'Client');
+  assert.deepEqual(byClient.filter((item) => item.type === 'Time entry').map((item) => item.title), ['Unbillable planning', 'Homepage wireframes']);
+  assert.equal((await request(app).get('/v1/search?q=2025-04-01')).body.results.find((item) => item.type === 'Time entry').title, 'Homepage wireframes');
+
+  // Many entries with the same phrase are capped, so other kinds of results still fit.
+  for (let index = 0; index < 8; index += 1) await log({ description: 'Design review', date: `2025-05-0${index + 1}` });
+  const crowded = (await request(app).get('/v1/search?q=design')).body.results;
+  assert.equal(crowded.filter((item) => item.type === 'Time entry').length, 4);
+
+  // An entry with no description is titled by its client and hours.
+  await log({ date: '2025-06-01' });
+  const untitled = (await request(app).get('/v1/search?q=2025-06-01')).body.results.find((item) => item.type === 'Time entry');
+  assert.equal(untitled.title, 'Acme Inc. · 1.50 h');
+});
+
+test('omni-search always leaves room for a few time entries, even when other matches could fill every slot', async () => {
+  const app = createTestApp();
+  const ids = [];
+  for (let index = 1; index <= 14; index += 1) ids.push((await request(app).post('/v1/clients').send({ name: `Qux Client ${index}` })).body.id);
+  for (let index = 1; index <= 6; index += 1) {
+    await request(app).post('/v1/time-entries').send({ client_id: ids[0], minutes: 30, description: `Qux planning ${index}`, date: `2025-07-0${index}` });
+  }
+  const results = (await request(app).get('/v1/search?q=qux')).body.results;
+  assert.equal(results.length, 12);
+  // Nine other matches and the three newest time entries; a fourth entry would need a free slot.
+  assert.equal(results.filter((item) => item.type === 'Client').length, 9);
+  assert.deepEqual(results.filter((item) => item.type === 'Time entry').map((item) => item.title).sort(), ['Qux planning 4', 'Qux planning 5', 'Qux planning 6']);
+  // With room to spare, time entries get up to four.
+  const roomy = (await request(app).get('/v1/search?q=planning')).body.results;
+  assert.equal(roomy.length, 4);
+  assert.ok(roomy.every((item) => item.type === 'Time entry'));
+});

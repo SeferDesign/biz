@@ -11,6 +11,18 @@ function matchRank(query, primaryValues, secondaryValues = []) {
   return 0;
 }
 
+// 14:05 -> 2:05 PM
+function clockLabel(time) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)/.exec(time ?? '');
+  return match ? `${Number(match[1]) % 12 || 12}:${match[2]} ${Number(match[1]) < 12 ? 'AM' : 'PM'}` : '';
+}
+
+// Time entries are numerous, so they get a small share of the results: at most this many, and up to this many slots
+// are held back for them so a pile of other matches cannot hide them entirely.
+const maxTimeEntryResults = 4;
+const reservedTimeEntryResults = 3;
+const maxResults = 12;
+
 function result(type, title, detail, href, rank) {
   return { type, title, detail, href, rank };
 }
@@ -76,8 +88,27 @@ export default function searchRouter(store) {
       if (rank) matches.push(result('Year', title, 'Financial year', `/years/${year.year}`, rank));
     }
 
-    matches.sort((left, right) => right.rank - left.rank || left.title.localeCompare(right.title));
-    return res.json({ results: matches.slice(0, 12).map(({ rank, ...item }) => item) });
+    for (const entry of records.timeEntries ?? []) {
+      const client = clientsById.get(Number(entry.client_id)) || { name: entry.client_name };
+      const rank = matchRank(query, [entry.description], [client?.name, entry.date]);
+      if (!rank) continue;
+      const hours = `${(Number(entry.minutes) / 60).toFixed(2)} h`;
+      const detail = [
+        client?.name, [entry.date, clockLabel(entry.time)].filter(Boolean).join(' '), hours,
+        entry.billable ? null : 'unbillable', entry.invoice_id ? 'archived' : 'open'
+      ].filter(Boolean).join(' · ');
+      matches.push(result('Time entry', entry.description || [client?.name, hours].filter(Boolean).join(' · '), detail, `/time/${entry.id}`, rank));
+    }
+
+    // By rank; then everything else before time entries; then A to Z, except time entries stay newest first (the store's
+    // order, which Array.sort keeps for equal keys).
+    const isTime = (item) => item.type === 'Time entry';
+    matches.sort((left, right) => right.rank - left.rank || Number(isTime(left)) - Number(isTime(right)) ||
+      (isTime(left) ? 0 : left.title.localeCompare(right.title)));
+    const timeEntries = matches.filter(isTime).slice(0, maxTimeEntryResults);
+    const others = matches.filter((item) => !isTime(item)).slice(0, maxResults - Math.min(timeEntries.length, reservedTimeEntryResults));
+    const kept = [...others, ...timeEntries].slice(0, maxResults);
+    return res.json({ results: kept.map(({ rank, ...item }) => item) });
   });
 
   return router;

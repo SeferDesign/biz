@@ -492,7 +492,9 @@ export function createMemoryStore() {
           ...line,
           client_name: clientsById.get(Number(snapshot.invoices.find((invoice) => Number(invoice.id) === Number(line.invoice_id))?.client_id))?.name
         })),
-        years: snapshot.years
+        years: snapshot.years,
+        timeEntries: timeEntries.filter((entry) => !entry.deleted_at)
+          .toSorted((left, right) => right.date.localeCompare(left.date) || right.id - left.id).map(withClientName)
       };
     },
     async listClients({ pageSize, offset }) {
