@@ -23,3 +23,6 @@ docs/.screenshots-staging
 **/xcuserdata/
 *.xcuserstate
 /apple/SeferBiz/LocalSigning.xcconfig
+
+# Rust CLI build output
+/cli/target

@@ -28,6 +28,8 @@
     "test:workspaces": "npm test --workspaces --if-present",
     "test:e2e": "node --test e2e/",
     "test:cdk": "python3 -m unittest discover -s cdk/test",
+    "test:cli": "cargo test --manifest-path cli/Cargo.toml",
+    "cli:install": "cargo install --path cli --locked --force",
     "openapi:validate": "npm run openapi:validate --workspace @seferbiz/api"
   },
   "devDependencies": {
