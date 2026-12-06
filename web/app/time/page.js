@@ -41,16 +41,22 @@ export default async function TimePage({ searchParams }) {
   return (
     <>
       <nav className="filter-row" aria-label="Time filters">
-        <ButtonGroup aria-label="Status filter">
-          {choice('status', status, '', 'All')}
-          {choice('status', status, 'open', 'Open')}
-          {choice('status', status, 'archived', 'Archived')}
-        </ButtonGroup>
-        <ButtonGroup aria-label="Billing filter">
-          {choice('billing', billing, '', 'Any billing')}
-          {choice('billing', billing, 'billable', 'Billable')}
-          {choice('billing', billing, 'unbillable', 'Unbillable')}
-        </ButtonGroup>
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="text-sm text-muted-foreground">Status</span>
+          <ButtonGroup aria-label="Status filter">
+            {choice('status', status, '', 'All')}
+            {choice('status', status, 'open', 'Open')}
+            {choice('status', status, 'archived', 'Archived')}
+          </ButtonGroup>
+        </div>
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="text-sm text-muted-foreground">Billing</span>
+          <ButtonGroup aria-label="Billing filter">
+            {choice('billing', billing, '', 'All')}
+            {choice('billing', billing, 'billable', 'Billable')}
+            {choice('billing', billing, 'unbillable', 'Unbillable')}
+          </ButtonGroup>
+        </div>
         {clientId && <Button asChild size="sm" variant="link"><Link href={withFilter('client_id', '')}>Showing {clientName || `client ${clientId}`} only. Show everyone</Link></Button>}
       </nav>
       <ResourcePage
