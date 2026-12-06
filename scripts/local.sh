@@ -15,6 +15,7 @@ Commands:
   stop                 Stop the local stack (keeps volumes)
   build                Build local images without starting
   pull                 Pull the third-party images
+  urls                 Print the local URLs
   ps                   Show container status
   logs [service]       Tail logs (all services by default)
   test                 Run the API test suite inside the container
@@ -49,6 +50,24 @@ load_local_env() {
 	fi
 }
 
+# The values compose sees: build.env, overridden by anything exported from .env.
+print_urls() (
+	set -a
+	# shellcheck disable=SC1091
+	source "$REPO_ROOT/build.env"
+	# shellcheck disable=SC1091
+	[[ -f "$REPO_ROOT/.env" ]] && source "$REPO_ROOT/.env"
+	set +a
+	local web="https://${APP_DOMAIN}:${HTTPS_PORT}" api="https://${API_DOMAIN}:${HTTPS_PORT}"
+	printf '\nLocal URLs\n'
+	printf '  %-12s %s\n' 'Web' "$web" 'API' "$api/v1" 'API docs' "$api/v1/docs" \
+		'AdminNeo' 'http://127.0.0.1:9082' 'Mailpit' 'http://127.0.0.1:18026'
+	printf '\nDirect, without the TLS proxy\n'
+	printf '  %-12s %s\n' 'Web' 'http://127.0.0.1:9002' 'API' 'http://127.0.0.1:9001/v1' \
+		'MySQL' 'mysql://biz:biz@127.0.0.1:9432/biz_db_development' 'SMTP' '127.0.0.1:11026'
+	printf '\nSign in at %s\n\n' "$web"
+)
+
 compose_local() {
 	docker compose --env-file "$REPO_ROOT/build.env" -f "$REPO_ROOT/docker-compose.local.yml" "$@"
 }
@@ -60,11 +79,16 @@ case "$command_name" in
 	start)
 		load_local_env
 		compose_local up -d --pull missing
+		print_urls
+		;;
+	urls)
+		print_urls
 		;;
 	restart)
 		load_local_env
 		compose_local up -d --build --remove-orphans
 		compose_local restart nginx
+		print_urls
 		;;
 	stop)
 		load_local_env
@@ -142,6 +166,7 @@ case "$command_name" in
 		load_local_env
 		compose_local down -v --remove-orphans
 		compose_local up -d --build --pull missing
+		print_urls
 		;;
 	clean)
 		docker compose --env-file "$REPO_ROOT/build.env" -f "$REPO_ROOT/docker-compose.local.yml" down --rmi all -v --remove-orphans
