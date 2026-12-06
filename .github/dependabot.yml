@@ -25,6 +25,14 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+  # The biz command line tool (Rust). Its Cargo.lock is committed because the install script builds with --locked.
+  - package-ecosystem: cargo
+    directory: /cli
+    schedule:
+      interval: weekly
+    groups:
+      cli-minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:

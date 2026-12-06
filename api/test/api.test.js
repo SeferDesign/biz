@@ -72,7 +72,8 @@ test('trusted proxies separate clients by IP while untrusted forwarded headers c
   assert.equal((await supertest(trusted).get('/v1/clients').set('X-Forwarded-For', '192.0.2.1')).status, 401);
   assert.equal((await supertest(trusted).get('/v1/clients').set('X-Forwarded-For', '192.0.2.1')).status, 429);
   assert.equal((await supertest(trusted).get('/v1/clients').set('X-Forwarded-For', '192.0.2.2')).status, 401);
-  const untrusted = createTestApp({ rateLimits: { api: { limit: 1 } } });
+  // Say so explicitly: the default reads TRUST_PROXY, which the dev container sets.
+  const untrusted = createTestApp({ trustProxy: false, rateLimits: { api: { limit: 1 } } });
   assert.equal((await supertest(untrusted).get('/v1/clients')).status, 401);
   assert.equal((await supertest(untrusted).get('/v1/clients').set('X-Forwarded-For', '192.0.2.3')).status, 429);
 });

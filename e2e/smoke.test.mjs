@@ -1,5 +1,6 @@
 // End-to-end smoke tests that drive the real UI in Chrome against the running, seeded local stack.
 // Usage: npm start && npm run local -- seed   (once), then   npm run test:e2e
+// The tests rely on the demo data: Alpha Holdings (client 1) is the sample retainer client, whose time is unbillable.
 // Needs Chrome installed. Not part of `npm test` or CI, because it needs the Docker stack.
 // Environment: E2E_BASE_URL (default https://biz.loc:9443), SEED_USER_EMAIL, SEED_USER_PASSWORD.
 import assert from 'node:assert/strict';
@@ -141,6 +142,112 @@ describe('invoices', () => {
     } finally {
       // Leave the local database as it was found.
       if (invoiceUrl) await page.evaluate((url) => fetch(url, { method: 'DELETE', credentials: 'include' }), invoiceUrl);
+      await context.close();
+    }
+  });
+});
+
+describe('time tracking', () => {
+  test('time can be logged for a retainer client, starting unbillable, then opened and removed', async () => {
+    // Alpha Holdings (client 1) is the demo retainer client, so its time is unbillable unless you say otherwise.
+    const { context, page } = await openSignedIn('/time/new?client_id=1');
+    const description = `E2E time ${Date.now()}`;
+    let entryUrl;
+    try {
+      assert.equal(await page.locator('input[name="billable"]').isChecked(), false, 'a retainer client starts unbillable');
+      await page.locator('input[name="minutes"]').fill('1h30m');
+      await page.locator('textarea[name="description"]').fill(description);
+      const created = page.waitForResponse((response) => response.request().method() === 'POST' && /\/v1\/time-entries$/.test(new URL(response.url()).pathname));
+      await page.locator('form').getByRole('button', { name: 'Log time' }).click();
+      const response = await created;
+      assert.equal(response.status(), 201);
+      const entry = await response.json();
+      entryUrl = `${response.url()}/${entry.id}`;
+      assert.deepEqual([entry.minutes, entry.billable, entry.client_id], [90, false, 1]);
+      assert.match(entry.time, /^\d\d:\d\d$/, 'it is stamped with the time of day');
+
+      await page.waitForURL((url) => url.pathname === '/time', { timeout: 15000 });
+      await page.goto(`${baseUrl}/time/${entry.id}`, { waitUntil: 'networkidle', timeout: 60000 });
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      assert.ok(await page.getByText('1.50 hours (1h 30m)').first().isVisible(), 'the duration is shown as hours and as typed');
+      assert.ok(await page.getByText('Unbillable').first().isVisible());
+      assert.ok(await page.getByText(description).first().isVisible());
+    } finally {
+      // Leave the local database as it was found.
+      if (entryUrl) await page.evaluate((url) => fetch(url, { method: 'DELETE', credentials: 'include' }), entryUrl);
+      await context.close();
+    }
+  });
+
+  test('the Time page lists entries with its filters', async () => {
+    const { context, page } = await openSignedIn('/time');
+    try {
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      for (const name of ['All', 'Open', 'Archived', 'Billable', 'Unbillable']) {
+        assert.ok(await page.getByRole('link', { name, exact: true }).first().isVisible(), `the ${name} filter is shown`);
+      }
+      assert.ok(await page.getByRole('columnheader', { name: 'Time', exact: true }).isVisible(), 'entries show a time of day');
+      await page.goto(`${baseUrl}/time?status=open&billing=unbillable&client_id=1`, { waitUntil: 'networkidle', timeout: 60000 });
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      assert.ok(await page.getByText(/Showing .* only/).isVisible(), 'the client filter is explained');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the client page groups its details and shows open and archived time', async () => {
+    const { context, page } = await openSignedIn('/clients/1');
+    try {
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      for (const heading of ['Main info', 'Payment terms', 'Time options']) {
+        assert.ok(await page.getByRole('heading', { name: heading }).isVisible(), `${heading} is a section`);
+      }
+      for (const label of ['Open billable time', 'Open unbillable time', 'Archived time', 'Time is billable', 'Archive time on invoices']) {
+        assert.ok(await page.getByText(label, { exact: true }).isVisible(), `${label} is shown`);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the client form has the time defaults and one field for the accounting emails', async () => {
+    const { context, page } = await openSignedIn('/clients/1/edit');
+    try {
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      assert.equal(await page.locator('input[name="time_billable"]').isChecked(), false, 'the retainer client is not billable');
+      assert.equal(await page.locator('input[name="archive_time_on_invoice"]').isChecked(), true);
+      assert.equal(await page.locator('input[name="accounting_emails"]').count(), 1);
+      assert.equal(await page.locator('input[name="email_accounting_2"]').count(), 0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('a new invoice and a new recurring invoice offer to archive the client\'s open time', async () => {
+    const { context, page } = await openSignedIn('/invoices/new?client_id=1');
+    try {
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      assert.equal(await page.locator('input[name="archive_time"]').isChecked(), true);
+      assert.ok(await page.getByText(/Archive [\d.]+ h billable and [\d.]+ h unbillable time for Alpha Holdings/).isVisible());
+      await page.goto(`${baseUrl}/invoices/recurring/new`, { waitUntil: 'networkidle', timeout: 60000 });
+      assert.equal(await page.locator(errorAlerts).count(), 0);
+      assert.equal(await page.locator('input[name="archive_time"]').count(), 1);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the command palette offers time actions and time shortcuts for a client', async () => {
+    const { context, page } = await openSignedIn('/');
+    try {
+      await page.keyboard.press('ControlOrMeta+K');
+      for (const name of ['Log time', 'All time', 'Open billable time', 'Open unbillable time', 'Archived time']) {
+        assert.ok(await page.getByRole('option', { name: new RegExp(`^${name}`) }).first().isVisible(), `${name} is offered`);
+      }
+      await page.keyboard.type('alpha');
+      await page.getByRole('option', { name: /Log time for Alpha Holdings/ }).waitFor({ timeout: 15000 });
+      assert.ok(await page.getByRole('option', { name: /New invoice for Alpha Holdings/ }).isVisible());
+    } finally {
       await context.close();
     }
   });
