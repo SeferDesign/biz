@@ -25,6 +25,8 @@ Every entry is **billable** or **unbillable** (retainer clients, internal time),
 
 ## Syncing offline clients
 
+The `biz` command line tool is the main sync client (see [cli.md](cli.md)). This section describes the protocol it uses.
+
 A client that keeps its own local copy (a CLI, a native or mobile app) syncs with one call,
 `POST /v1/time-entries/sync`, instead of calling the CRUD endpoints:
 
