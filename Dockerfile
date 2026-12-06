@@ -54,6 +54,9 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY company ./company
 COPY mcp ./mcp
 COPY api ./api
+# Declared last so a new release number rebuilds only this tiny layer, never the dependency or build layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 USER node
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/biz-entrypoint.sh"]
@@ -98,6 +101,9 @@ COPY company ./company
 COPY web ./web
 COPY --from=web-builder /app/web/.next ./web/.next
 WORKDIR /app/web
+# Declared last so a new release number rebuilds only this tiny layer, never the dependency or build layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 USER node
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/biz-entrypoint.sh"]

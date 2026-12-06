@@ -9,16 +9,17 @@ tests that span the whole running application live here.
 | Web (form definitions, parsing, formatting, breadcrumbs) | `web/test/` | `npm test --workspace @seferbiz/web` | Nothing |
 | MCP server | `mcp/test/` | `npm test --workspace @seferbiz/mcp` | Nothing |
 | CDK deploy provider (Python) | `cdk/test/` | `npm run test:cdk` | `python3` |
+| Release numbering (`scripts/next-version.mjs`) | `scripts/*.test.mjs` | `npm run test:scripts` | Nothing |
 | OpenAPI spec is valid | `api/src/openapi/openapi.yaml` | `npm run openapi:validate` | Nothing |
 | `biz` command line tool (Rust) | `#[cfg(test)]` modules in `cli/src/` | `npm run test:cli` | `cargo` |
 | **End to end** (Chrome against the running stack) | `tests/e2e/` | `npm run test:e2e` | `npm start` and a seed, Chrome |
 
-`npm test` runs the workspace suites, the CDK tests, and the OpenAPI check. The workflows run them like this:
+`npm test` runs the workspace suites, the script tests, the CDK tests, and the OpenAPI check. The workflows run them like this:
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` | Every pull request | Lint and `npm test`, with a MySQL service so the store contract tests run |
-| `deploy.yml` | Push to `master` | The same lint and `npm test` (with MySQL), then the deploy |
+| `ci.yml` | Every pull request, and called by `deploy.yml` | Lint and the CDK type-check, and `npm test` (with a MySQL service so the store contract tests run), as parallel jobs; the `check` job summarizes both |
+| `deploy.yml` | Push to `master` | `ci.yml` and an npm audit in parallel, then the deploy, then the release (see [operations.md](../docs/operations.md#releases-and-versions)) |
 | `cli.yml` | Pull requests and pushes that touch `cli/` | `cargo test`, clippy, and shellcheck on the install script |
 | `e2e.yml` | Nightly and on demand | Starts the Docker stack, seeds it, and runs `tests/e2e/` |
 

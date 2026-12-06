@@ -14,56 +14,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    # Native arm64 so the t4g images build without QEMU emulation.
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 45
-    services:
-      # Keep in step with MYSQL_VERSION in build.env. Lets the store contract tests run against a real MySQL.
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: ci-root-only
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-root-only --silent"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+  # The same lint (with the CDK type-check) and tests that run on pull requests, including the MySQL store tests.
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  # Runs beside verify instead of after it. Dependabot opens the fixes.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - id: versions
-        run: echo "node=$(sed -n 's/^NODE_VERSION_MAJOR=//p' build.env)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v7
+      # Only the lockfiles are read, so nothing is installed.
+      - uses: ./.github/actions/setup
         with:
-          node-version: ${{ steps.versions.outputs.node }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            cdk/package-lock.json
+          root: 'false'
 
-      - name: Install
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix cdk --no-audit --no-fund
-
-      # Fails on known high or critical vulnerabilities in what ships to production. Dependabot opens the fixes.
+      # Fails on known high or critical vulnerabilities in what ships to production.
       - name: Audit dependencies
         run: |
           npm audit --omit=dev --audit-level=high
           npm audit --omit=dev --audit-level=high --prefix cdk
 
-      - name: Lint
-        run: npm run lint
+  deploy:
+    needs: [verify, audit]
+    # Native arm64 so the t4g images build without QEMU emulation.
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
 
-      # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
-      - name: Test
-        run: npm test
-        env:
-          TEST_DATABASE_URL: mysql://root:ci-root-only@127.0.0.1:3306
+      # Only the CDK app runs here; the images are built from the Dockerfile.
+      - uses: ./.github/actions/setup
+        with:
+          root: 'false'
+          cdk: 'true'
+
+      # A deploy from the default branch is a release: YYYY.MM.NNN, where NNN counts this month's releases. The runs
+      # of this workflow queue one at a time, so the number cannot be handed out twice. Anything else (a manual run on
+      # a branch) is deployed as dev-<commit> and is not tagged.
+      - id: version
+        run: |
+          if [[ "$GITHUB_REF_NAME" == "${{ github.event.repository.default_branch }}" ]]; then
+            version="$(node scripts/next-version.mjs)"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            version="dev-${GITHUB_SHA::7}"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Deploying $version" >> "$GITHUB_STEP_SUMMARY"
 
       # default-load keeps CDK's plain `docker build` + `docker push` flow working with the container builder.
       - uses: docker/setup-buildx-action@v4
@@ -94,5 +97,26 @@ jobs:
           role-to-assume: arn:aws:iam::319412199095:role/biz-prod-github-deploy
           aws-region: us-east-1
 
+      # APP_VERSION reaches the image build through the CDK app (see cdk/lib/biz-stack.ts and the Dockerfile).
       - name: Deploy
         run: npm --prefix cdk run deploy
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+
+  # Tags the commit that was just deployed and publishes the release with generated notes. It runs only after the
+  # deploy succeeded, so every tag is a version that really went out.
+  release:
+    needs: deploy
+    if: needs.deploy.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          echo "Released $VERSION" >> "$GITHUB_STEP_SUMMARY"

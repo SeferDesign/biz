@@ -1,20 +1,49 @@
 name: CI
 
 # Lint and test every pull request, so a broken change is caught before it is merged and deployed. The deploy workflow
-# runs the same checks again on master. The CLI and the end-to-end suite have their own workflows.
+# calls this same workflow on master. The CLI and the end-to-end suite have their own workflows.
 on:
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run. Runs for anything else (master, or the deploy workflow calling
+# this one) get a group of their own, so they are never cancelled.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          cdk: 'true'
+
+      # ESLint's own cache (see the lint script) holds the result for each file that has not changed. A new key every run
+      # saves the updated cache; restore-keys loads the newest one.
+      - uses: actions/cache@v6
+        with:
+          path: .cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js') }}-
+
+      - name: Lint
+        run: npm run lint
+
+      # Type-checks the CDK app, so a mistake in it fails the pull request instead of the deploy.
+      - name: Type-check the CDK app
+        run: npm --prefix cdk run build
+
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -34,27 +63,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - id: versions
-        run: echo "node=$(sed -n 's/^NODE_VERSION_MAJOR=//p' build.env)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ steps.versions.outputs.node }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            cdk/package-lock.json
-
-      - name: Install
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix cdk --no-audit --no-fund
-
-      - name: Lint
-        run: npm run lint
-
-      # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
+      # Runs the api, web and mcp suites, the release-numbering tests, the CDK deploy-provider tests, and the OpenAPI check.
       - name: Test
         run: npm test
         env:
           TEST_DATABASE_URL: mysql://root:ci-root-only@127.0.0.1:3306
+
+  # The one status to require in branch protection. Lint and test run side by side; this passes only if both did.
+  check:
+    needs: [lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both jobs passed
+        run: |
+          echo "lint: ${{ needs.lint.result }}, test: ${{ needs.test.result }}"
+          [[ "${{ needs.lint.result }}" == "success" && "${{ needs.test.result }}" == "success" ]]

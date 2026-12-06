@@ -26,6 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Caches the downloaded crates and the compiled dependencies, so only biz itself is rebuilt. The cache is keyed on
+      # Cargo.lock and the Rust version, and the test and clippy builds share it.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+
       # --locked: the install script builds with the committed Cargo.lock, so CI must too.
       - name: Test
         run: cargo test --locked

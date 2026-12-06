@@ -27,8 +27,11 @@ use model::{Client, Entry, Timer};
 use out::Out;
 use store::{Config, Paths};
 
+/// The release this build belongs to (YYYY.MM.NNN), or the Cargo.toml version with `-dev` for a build made by hand.
+const VERSION: &str = env!("BIZ_VERSION");
+
 #[derive(Parser)]
-#[command(name = "biz", version, about = "Offline-first time tracking for Biz", arg_required_else_help = true)]
+#[command(name = "biz", version = VERSION, about = "Offline-first time tracking for Biz", arg_required_else_help = true)]
 struct Cli {
     /// Print one JSON object instead of text, for other programs (it never asks questions)
     #[arg(long, global = true)]
@@ -187,7 +190,7 @@ struct UpdateArgs {
     /// Print the install script and stop, so you can read it first
     #[arg(long, conflicts_with = "yes")]
     show: bool,
-    /// Install from this branch or tag instead of master (BIZ_REF also works)
+    /// Install this branch or tag instead of the latest release (BIZ_REF also works)
     #[arg(long)]
     branch: Option<String>,
     /// Download the script from here instead of GitHub (for testing)
@@ -1246,4 +1249,18 @@ fn autosync(paths: &Paths, out: &Out, mut config: Config, args: AutosyncArgs) ->
     };
     out.done(text, json!({ "auto_sync": config.auto_sync }));
     Ok(())
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn biz_reports_the_release_or_a_marked_development_build() {
+        let version = Cli::command().get_version().expect("a version is set").to_string();
+        assert_eq!(version, VERSION);
+        let release = version.len() == 11 && version.matches('.').count() == 2 && version.chars().all(|c| c.is_ascii_digit() || c == '.');
+        assert!(release || version.ends_with("-dev"), "{version} is neither a YYYY.MM.NNN release nor a -dev build");
+    }
 }
