@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { companyInfo } from '@seferbiz/company';
-import { buildSampleData } from './sample-data.js';
+import { buildSampleData, buildTimeEntries, sampleClients } from './sample-data.js';
 
 function dateDaysAgo(days, now = new Date()) {
   const date = new Date(now);
@@ -44,6 +44,41 @@ export async function seedUser(database, password = process.env.SEED_USER_PASSWO
     [companyInfo.personMain.email, encryptedPassword, companyInfo.personMain.first_name, companyInfo.personMain.last_name]
   );
   return true;
+}
+
+const timeEntryColumns = ['uuid', 'client_id', 'date', 'hours', 'description', 'billable', 'updated_at', 'changed_at'];
+
+// Adds the sample time entries to a database that already has the sample clients. The seed_runs marker makes it a no-op
+// the second time, and the entries' fixed uuids keep it from ever duplicating them.
+async function insertTimeEntrySamples(connection, now) {
+  const seedName = 'time-entries-v1';
+  const sampleIds = sampleClients.map((client) => client.id);
+  const [existing] = await connection.query('SELECT id FROM clients WHERE id IN (?) ORDER BY id', [sampleIds]);
+  if (!existing.length) return 0;
+  const [marker] = await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);
+  if (!marker.affectedRows) return 0;
+  const entries = buildTimeEntries(now, existing.map((client) => Number(client.id)));
+  await insertRows(connection, 'time_entries', timeEntryColumns, entries);
+  return entries.length;
+}
+
+export async function seedTimeEntries(database = getPool(), now = new Date()) {
+  await initializeSchema(database);
+  const connection = await database.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const inserted = await insertTimeEntrySamples(connection, now);
+    await connection.commit();
+    transactionStarted = false;
+    return inserted;
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 async function insertRecurringExpenseSamples(connection, now) {
@@ -172,6 +207,8 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
   await insertRows(connection, 'expenses', [
     'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'
   ], sample.expenses);
+  await insertRows(connection, 'time_entries', timeEntryColumns, sample.timeEntries);
+  await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['time-entries-v1']);
   // The recurring rules above supersede the forward-only recurring expense samples.
   await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['recurring-expenses-v2']);
     await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);
@@ -194,6 +231,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       await initializeSchema(database);
       if (!await seedUser(database)) throw new Error('SEED_USER_PASSWORD must be configured to seed a production user.');
       console.log('Seed user is ready.');
+    } else if (process.argv.includes('--time-only')) {
+      const inserted = await seedTimeEntries();
+      console.log(inserted ? `Added ${inserted} sample time entries.` : 'Time entry samples already exist, or there are no sample clients to attach them to.');
     } else if (process.argv.includes('--recurring-only')) {
       const inserted = await seedRecurringExpenses();
       console.log(inserted ? `Processed ${inserted} recurring expense samples.` : 'Recurring expense samples already exist.');

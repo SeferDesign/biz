@@ -11,6 +11,7 @@
     "db:seed": "node src/db/seed.js",
     "db:seed-user": "node src/db/seed.js --user-only",
     "db:seed-recurring": "node src/db/seed.js --recurring-only",
+    "db:seed-time": "node src/db/seed.js --time-only",
     "db:import-live": "node src/db/import-live.js",
     "summary:weekly": "node src/jobs/activity-summary.js weekly",
     "summary:monthly": "node src/jobs/activity-summary.js monthly",

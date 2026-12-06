@@ -23,6 +23,7 @@ Commands:
 	seed                 Load the legacy sample records into MySQL
 	reseed [--yes]       Wipe every local table and load fresh seed data (asks first unless --yes)
 	seed-recurring       Add sample recurring expenses without reseeding other records
+	seed-time            Add sample time entries without reseeding other records
 	seed-user            Create or preserve the local sign-in account
 	import-live <path>   Import a PostgreSQL Rails dump and reconcile into local MySQL
   sh <service> [cmd]   Open a shell (or run a command) in a service container
@@ -139,6 +140,10 @@ case "$command_name" in
 	seed-user)
 		load_local_env
 		compose_local exec api npm run db:seed-user --workspace @seferbiz/api
+		;;
+	seed-time)
+		load_local_env
+		compose_local exec api npm run db:seed-time --workspace @seferbiz/api
 		;;
 	seed-recurring)
 		load_local_env
