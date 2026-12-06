@@ -120,7 +120,9 @@ describe('pages', () => {
 
 describe('invoices', () => {
   test('a draft invoice can be created with a line item, then opened', async () => {
-    const { context, page } = await openSignedIn('/invoices/new');
+    // Alpha Holdings has no open billable time, so its first line is empty. A client with open billable time starts with an
+    // Hourly Work line whose amount is computed (hours times rate) and read-only.
+    const { context, page } = await openSignedIn('/invoices/new?client_id=1');
     const description = `E2E smoke test ${Date.now()}`;
     let invoiceUrl;
     try {
