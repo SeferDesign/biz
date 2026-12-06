@@ -1,7 +1,8 @@
 [package]
 name = "biz-cli"
-# Not the number biz reports: releases are YYYY.MM.NNN and come from build.rs (BIZ_VERSION). This only has to be valid semver.
-version = "0.1.0"
+# A placeholder, never edited. The release number is not a valid Cargo version (semver forbids the leading zeros), so
+# cli/install.sh passes it in BIZ_VERSION (see build.rs) and stamps it on its throwaway copy as 0.0.0+<number>.
+version = "0.0.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Offline-first time tracking for Biz"

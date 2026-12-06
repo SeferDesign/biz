@@ -42,6 +42,9 @@ impl Paths {
     pub fn timer(&self) -> PathBuf {
         self.dir.join("timer.json")
     }
+    pub fn release_check(&self) -> PathBuf {
+        self.dir.join("release-check.json")
+    }
     fn lock_file(&self, name: &str) -> PathBuf {
         self.dir.join(name)
     }
@@ -122,6 +125,13 @@ fn save_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     Ok(())
 }
 
+/// The newest release seen the last time biz asked GitHub, and when it asked (Unix seconds), so it asks only now and then.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ReleaseCheck {
+    pub checked_at: i64,
+    pub latest: Option<String>,
+}
+
 /// What the last sync agreed on, plus changes made since that the CSV alone cannot show (when you edited or removed an
 /// entry), so a sync can tell what to push.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -154,6 +164,13 @@ pub fn load_state(paths: &Paths) -> Result<State> {
 pub fn save_state(paths: &Paths, state: &State) -> Result<()> {
     paths.ensure_dir()?;
     save_json(&paths.state(), state)
+}
+pub fn load_release_check(paths: &Paths) -> Result<ReleaseCheck> {
+    load_json(&paths.release_check())
+}
+pub fn save_release_check(paths: &Paths, check: &ReleaseCheck) -> Result<()> {
+    paths.ensure_dir()?;
+    save_json(&paths.release_check(), check)
 }
 pub fn load_clients(paths: &Paths) -> Result<Vec<Client>> {
     load_json(&paths.clients())

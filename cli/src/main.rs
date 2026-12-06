@@ -7,6 +7,7 @@ mod api;
 mod duration;
 mod model;
 mod out;
+mod release;
 mod store;
 mod sync;
 mod update;
@@ -27,7 +28,7 @@ use model::{Client, Entry, Timer};
 use out::Out;
 use store::{Config, Paths};
 
-/// The release this build belongs to (YYYY.MM.NNN), or the Cargo.toml version with `-dev` for a build made by hand.
+/// The release this build belongs to (YYYY.MM.NNN), `dev-<commit>` for a build of a branch, or `dev` for one made by hand.
 const VERSION: &str = env!("BIZ_VERSION");
 
 #[derive(Parser)]
@@ -253,6 +254,8 @@ fn main() {
         Err(error) => error.exit(),
     };
     let out = Out { json: cli.json };
+    // Updating and the background sync have no use for a reminder.
+    let remind = release::wanted(cli.json) && !matches!(cli.command, Cmd::Update(_) | Cmd::Autosync(_));
     if let Err(error) = run(cli, &out) {
         if out.json {
             println!("{}", out::failure(&error));
@@ -260,6 +263,9 @@ fn main() {
             eprintln!("biz: {error:#}");
         }
         std::process::exit(1);
+    }
+    if remind && let Ok(paths) = Paths::discover() {
+        release::remind(&paths, VERSION);
     }
 }
 
@@ -1260,7 +1266,6 @@ mod version_tests {
     fn biz_reports_the_release_or_a_marked_development_build() {
         let version = Cli::command().get_version().expect("a version is set").to_string();
         assert_eq!(version, VERSION);
-        let release = version.len() == 11 && version.matches('.').count() == 2 && version.chars().all(|c| c.is_ascii_digit() || c == '.');
-        assert!(release || version.ends_with("-dev"), "{version} is neither a YYYY.MM.NNN release nor a -dev build");
+        assert!(release::is_release(&version) || version.starts_with("dev"), "{version} is neither a YYYY.MM.NNN release nor a dev build");
     }
 }
