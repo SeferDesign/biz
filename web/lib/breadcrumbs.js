@@ -5,6 +5,7 @@ const pageLabels = {
   '/invoices': 'Invoices',
   '/invoices/recurring': 'Recurring',
   '/time': 'Time',
+  '/time/charts': 'Charts',
   '/vendors': 'Vendors',
   '/expenses': 'Expenses',
   '/expenses/recurring': 'Recurring',

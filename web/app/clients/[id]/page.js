@@ -121,6 +121,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
           <ResourcePage
             hideHeading
             data={invoices}
+            scrollToTop={false}
             pageHref={`/clients/${client.id}${accessTokenQuery}`}
             page={parsePage(query?.page)}
             columns={[

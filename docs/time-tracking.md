@@ -22,6 +22,11 @@ and fails if a time field is ever added to what a link exposes.
   pages), the client page (open billable, open unbillable, and archived time, plus the client's time settings), the
   invoice form (the **Logged time** checkbox, and a first "Hourly Work" line for the client's open billable time), the
   recurring invoice form, and the command palette (**Log time**, quick views, and time entries in search).
+- **Charts:** **Time > Charts** (`/time/charts`) shows what you logged as a GitHub-style **calendar**, a stacked
+  **timeline** (by day, week, or month), a per-**client** breakdown, and a **weekday** profile. Pick a period (30 days to all
+  time, or any from/to dates), any number of clients (none means all), and billable or unbillable time. Filters live in the
+  URL, so a filtered chart can be bookmarked; clicking a client in the breakdown opens its calendar. It reads the same
+  `/v1/time-entries` list as the Time section, so it is internal like the rest of time tracking.
 - **Terminal:** the `biz` command, which keeps a local CSV and syncs in the background. See [cli.md](cli.md).
 - **API:** `/v1/time-entries` (see `openapi.yaml`), described below.
 
@@ -60,7 +65,10 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
 - Every entry has a **uuid** the client makes up when it creates the entry offline. Entries made on the server (web,
   API) get one too.
 - **updated_at** is when that device last changed the entry. The server keeps the version with the later one, so
-  repeating a request, or two devices editing the same entry, never duplicates or loses the newer edit.
+  repeating a request, or two devices editing the same entry, never duplicates or loses the newer edit. A tie keeps what
+  the server already has, and the order of entries inside one request never changes the result. Edits made on the
+  server (web, API, archiving time on an invoice) are stamped with the server's clock, so a device edit has to be
+  newer than that to win; a device clock up to 10 minutes ahead is tolerated, and anything further ahead is rejected.
 - **Deleting** sends `{ "uuid", "updated_at", "deleted_at" }`. The server keeps a tombstone so the delete reaches every
   other device. A later `updated_at` without `deleted_at` brings the entry back.
 - The response is `{ server_time, applied, entries }`: everything the server changed at or after `since` (inclusive, so a change in the same millisecond is never missed; entries you just pushed come back too), tombstones
