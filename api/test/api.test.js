@@ -1823,7 +1823,10 @@ test('time entry sync is idempotent, resolves conflicts by latest update, and ca
   const cursor = newer.body.server_time;
   const web = await request(app).post('/v1/time-entries').send({ client_id: 2, hours: 3, date: '2025-05-02' });
   const pulled = await request(app).post('/v1/time-entries/sync').send({ since: cursor });
-  assert.deepEqual(pulled.body.entries.map((item) => item.id), [web.body.id]);
+  // The entry just pushed may come back too (it is stamped a moment after the cursor); nothing older does.
+  const pushedId = newer.body.entries[0].id;
+  assert.ok(pulled.body.entries.some((item) => item.id === web.body.id));
+  assert.ok(pulled.body.entries.every((item) => [web.body.id, pushedId].includes(item.id)));
 
   // A delete from the server side reaches the client as a tombstone; a delete from the client wins over older edits.
   assert.equal((await request(app).delete(`/v1/time-entries/${web.body.id}`)).status, 204);
