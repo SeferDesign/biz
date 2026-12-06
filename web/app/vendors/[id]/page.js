@@ -46,6 +46,7 @@ export default async function VendorDetailPage({ params, searchParams }) {
           <ResourcePage
             hideHeading
             data={expenses}
+            scrollToTop={false}
             pageHref={`/vendors/${vendor.id}`}
             page={parsePage(query?.page)}
             columns={[

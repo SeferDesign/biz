@@ -76,6 +76,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
     <ResourcePage
       hideHeading
       data={lines}
+      scrollToTop={false}
       pageHref={`/invoices/${invoice.id}${accessTokenQuery}`}
       page={parsePage(query?.page)}
       columns={[
