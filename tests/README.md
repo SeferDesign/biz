@@ -1,0 +1,32 @@
+# Tests
+
+Where every test suite lives, how to run it, and what it needs. Unit tests sit next to the code they test; only the
+tests that span the whole running application live here.
+
+| Suite | Where | Run it | Needs |
+| --- | --- | --- | --- |
+| API (Express routes, store, jobs, sync) | `api/test/`, with an in-memory store in `api/test-support/` | `npm test --workspace @seferbiz/api` | Nothing |
+| Web (form definitions, parsing, formatting, breadcrumbs) | `web/test/` | `npm test --workspace @seferbiz/web` | Nothing |
+| MCP server | `mcp/test/` | `npm test --workspace @seferbiz/mcp` | Nothing |
+| CDK deploy provider (Python) | `cdk/test/` | `npm run test:cdk` | `python3` |
+| OpenAPI spec is valid | `api/src/openapi/openapi.yaml` | `npm run openapi:validate` | Nothing |
+| `biz` command line tool (Rust) | `#[cfg(test)]` modules in `cli/src/` | `npm run test:cli` | `cargo` |
+| **End to end** (Chrome against the running stack) | `tests/e2e/` | `npm run test:e2e` | `npm start` and a seed, Chrome |
+
+`npm test` runs the workspace suites, the CDK tests, and the OpenAPI check; that is what the deploy workflow runs. The CLI
+has its own workflow (`.github/workflows/cli.yml`: tests, clippy, shellcheck on the install script). The end-to-end tests
+are not in either, because they need the Docker stack.
+
+To run the API tests exactly as the stack does, inside its container: `npm run local -- test`.
+
+## Why the unit tests are not in this folder
+
+They import the code beside them with relative paths, each package runs its own suite (`npm test --workspace ...`), the API
+suite is run inside the API container (which only has `api/`), and Rust and Python tests follow their languages'
+conventions. Gathering them here would break all of that for no gain; this file is the map instead.
+
+## End to end
+
+`tests/e2e/smoke.test.mjs` signs in as the demo user and checks the pages that matter. It depends on the demo seed (for
+example, Alpha Holdings is the sample retainer client, so its time is unbillable), and the tests that create records delete
+them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
