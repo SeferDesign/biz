@@ -669,7 +669,7 @@ export function createMemoryStore() {
       const now = new Date().toISOString();
       const entry = {
         id: Math.max(0, ...timeEntries.map((item) => item.id)) + 1, uuid: randomUUID(),
-        description: null, billable: true, ...pick(input, timeEntryColumns),
+        time: null, description: null, billable: true, invoice_id: null, ...pick(input, timeEntryColumns),
         deleted_at: null, updated_at: now, changed_at: now
       };
       timeEntries.push(entry);
@@ -689,7 +689,7 @@ export function createMemoryStore() {
     async saveSyncedTimeEntry(input) {
       let entry = timeEntries.find((item) => item.uuid === input.uuid);
       if (!entry) {
-        entry = { id: Math.max(0, ...timeEntries.map((item) => item.id)) + 1, uuid: input.uuid, description: null, billable: true };
+        entry = { id: Math.max(0, ...timeEntries.map((item) => item.id)) + 1, uuid: input.uuid, time: null, description: null, billable: true, invoice_id: null };
         timeEntries.push(entry);
       }
       Object.assign(entry, pick(input, [...timeEntryColumns, 'deleted_at', 'updated_at']), { changed_at: new Date().toISOString() });
@@ -699,16 +699,42 @@ export function createMemoryStore() {
       return timeEntries.filter((entry) => !since || entry.changed_at > new Date(since).toISOString())
         .toSorted((left, right) => left.changed_at.localeCompare(right.changed_at) || left.id - right.id).map(withClientName);
     },
-    async listTimeEntries({ pageSize, offset = 0, clientId, from, to, billable } = {}) {
+    async archiveTimeEntries(clientId, invoiceId) {
+      const entries = timeEntries.filter((entry) => entry.client_id === Number(clientId) && !entry.invoice_id && !entry.deleted_at);
+      for (const entry of entries) Object.assign(entry, { invoice_id: Number(invoiceId), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return entries.length;
+    },
+    async releaseTimeEntries(invoiceId) {
+      const entries = timeEntries.filter((entry) => entry.invoice_id === Number(invoiceId));
+      for (const entry of entries) Object.assign(entry, { invoice_id: null, updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
+      return entries.length;
+    },
+    async getTimeSummary({ clientId } = {}) {
+      const live = timeEntries.filter((entry) => !entry.deleted_at && (!clientId || entry.client_id === clientId));
+      const total = (entries) => entries.reduce((sum, entry) => sum + entry.minutes, 0);
+      return [...new Set(live.map((entry) => entry.client_id))].map((id) => {
+        const own = live.filter((entry) => entry.client_id === id);
+        const open = (billable) => own.filter((entry) => entry.billable === billable && !entry.invoice_id);
+        const archived = (billable) => own.filter((entry) => entry.billable === billable && entry.invoice_id);
+        return {
+          client_id: id, client_name: snapshot.clients.find((client) => client.id === id)?.name ?? null,
+          open_billable_minutes: total(open(true)), open_billable_entries: open(true).length,
+          open_unbillable_minutes: total(open(false)), open_unbillable_entries: open(false).length,
+          archived_billable_minutes: total(archived(true)), archived_unbillable_minutes: total(archived(false))
+        };
+      }).toSorted((left, right) => String(left.client_name).localeCompare(String(right.client_name)));
+    },
+    async listTimeEntries({ pageSize, offset = 0, clientId, from, to, billable, archived } = {}) {
       const matches = timeEntries
         .filter((entry) => !entry.deleted_at && (!clientId || entry.client_id === clientId) && (!from || entry.date >= from) &&
-          (!to || entry.date <= to) && (billable === undefined || entry.billable === billable))
-        .toSorted((left, right) => right.date.localeCompare(left.date) || right.id - left.id);
+          (!to || entry.date <= to) && (billable === undefined || entry.billable === billable) &&
+          (archived === undefined || Boolean(entry.invoice_id) === archived))
+        .toSorted((left, right) => right.date.localeCompare(left.date) || String(right.time ?? '').localeCompare(String(left.time ?? '')) || right.id - left.id);
       const page = pageSize === undefined ? matches : matches.slice(offset, offset + pageSize);
       return {
         items: page.map(withClientName),
         total: matches.length,
-        total_hours: matches.reduce((sum, entry) => sum + entry.hours, 0)
+        total_minutes: matches.reduce((sum, entry) => sum + entry.minutes, 0)
       };
     },
     async listRecurringInvoiceRules() {
@@ -1065,7 +1091,7 @@ export function createMemoryStore() {
   };
 }
 
-const timeEntryColumns = ['client_id', 'date', 'hours', 'description', 'billable'];
+const timeEntryColumns = ['client_id', 'date', 'time', 'minutes', 'description', 'billable'];
 
 function pick(input, fields) {
   return Object.fromEntries(fields.filter((field) => Object.hasOwn(input, field)).map((field) => [field, input[field]]));

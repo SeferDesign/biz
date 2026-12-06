@@ -1,12 +1,19 @@
 import { Router } from 'express';
-import { isDate, isFiniteNumber, parseId, parsePagination } from '../shared/validation.js';
+import { isDate, parseId, parsePagination } from '../shared/validation.js';
 import { historyFields, writeHistory } from '../shared/history.js';
 import { sendCsv } from '../shared/csv.js';
-import { businessDate } from '../../date.js';
+import { businessDate, businessTime } from '../../date.js';
 
-const maxHoursPerEntry = 24;
+// A client's "time is billable" setting (on unless they opted out) is what a new entry starts as when it doesn't say.
+async function defaultBillable(store, clientId) {
+  const setting = (await store.getClient(Number(clientId)))?.time_billable;
+  return !(setting === false || setting === 0);
+}
+
+const maxMinutesPerEntry = 24 * 60;
 const maxSyncEntries = 500;
 const clockSkewMilliseconds = 10 * 60 * 1000;
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -34,13 +41,14 @@ async function validateTimeEntry(store, input, { partial, knownClients = new Set
       knownClients.add(Number(input.client_id));
     }
   }
-  if (!partial || input.hours !== undefined) {
-    const hours = Number(input.hours);
-    if (!isFiniteNumber(input.hours) || hours <= 0 || hours > maxHoursPerEntry) {
-      return `Hours must be greater than 0 and at most ${maxHoursPerEntry}`;
+  if (!partial || input.minutes !== undefined) {
+    const wholeNumber = ['number', 'string'].includes(typeof input.minutes) && input.minutes !== '' && Number.isInteger(Number(input.minutes));
+    if (!wholeNumber || Number(input.minutes) < 1 || Number(input.minutes) > maxMinutesPerEntry) {
+      return `Minutes must be a whole number from 1 to ${maxMinutesPerEntry}`;
     }
   }
   if (input.date !== undefined && !isDate(input.date)) return 'Date must use YYYY-MM-DD';
+  if (input.time != null && input.time !== '' && !timePattern.test(input.time)) return 'Time must use 24-hour HH:MM';
   if (input.description !== undefined && input.description !== null && typeof input.description !== 'string') {
     return 'Description must be text';
   }
@@ -51,7 +59,8 @@ async function validateTimeEntry(store, input, { partial, knownClients = new Set
 function normalize(input) {
   const entry = { ...input };
   if (entry.client_id !== undefined) entry.client_id = Number(entry.client_id);
-  if (entry.hours !== undefined) entry.hours = Number(entry.hours);
+  if (entry.minutes !== undefined) entry.minutes = Number(entry.minutes);
+  if (entry.time === '') entry.time = null;
   return entry;
 }
 
@@ -61,12 +70,13 @@ function parseFilters(query) {
   for (const key of ['from', 'to']) {
     if (query[key] !== undefined && !isDate(query[key])) return { error: `${key} must use YYYY-MM-DD` };
   }
-  if (query.billable !== undefined && !['true', 'false'].includes(query.billable)) {
-    return { error: 'billable must be true or false' };
+  for (const key of ['billable', 'archived']) {
+    if (query[key] !== undefined && !['true', 'false'].includes(query[key])) return { error: `${key} must be true or false` };
   }
   return {
     clientId, from: query.from, to: query.to,
-    billable: query.billable === undefined ? undefined : query.billable === 'true'
+    billable: query.billable === undefined ? undefined : query.billable === 'true',
+    archived: query.archived === undefined ? undefined : query.archived === 'true'
   };
 }
 
@@ -91,9 +101,17 @@ export default function timeEntriesRouter(store) {
     if (error) return res.status(400).json({ error });
     const { items } = await store.listTimeEntries(filters);
     const rows = items.toReversed().map((entry) => [
-      entry.date, entry.client_id, entry.client_name, entry.hours, entry.billable ? 'yes' : 'no', entry.description, entry.uuid
+      entry.date, entry.time, entry.client_id, entry.client_name, entry.minutes, entry.billable ? 'yes' : 'no', entry.invoice_id,
+      entry.description, entry.uuid
     ]);
-    return sendCsv(res, 'time-entries.csv', ['date', 'client id', 'client', 'hours', 'billable', 'description', 'id'], rows);
+    return sendCsv(res, 'time-entries.csv', ['date', 'time', 'client id', 'client', 'minutes', 'billable', 'invoice', 'description', 'id'], rows);
+  });
+
+  // Per client: open and archived minutes, each split into billable and unbillable. Filter with ?client_id=.
+  router.get('/time-entries/summary', async (req, res) => {
+    const clientId = req.query.client_id === undefined ? undefined : parseId(req.query.client_id);
+    if (req.query.client_id !== undefined && !clientId) return res.status(400).json({ error: 'Client id must be a positive integer' });
+    return res.json(await store.getTimeSummary({ clientId }));
   });
 
   // Offline clients push what they changed and pull what everyone else changed, in one idempotent round trip: the
@@ -118,6 +136,7 @@ export default function timeEntriesRouter(store) {
         ? { ...normalize(entry), uuid, deleted_at: null }
         : { uuid, updated_at: entry.updated_at, deleted_at: entry.deleted_at };
       const existing = await store.getTimeEntryByUuid(uuid);
+      if (!existing && incoming.deleted_at == null && incoming.billable === undefined) incoming.billable = await defaultBillable(store, incoming.client_id);
       if (existing ? Date.parse(incoming.updated_at) <= Date.parse(existing.updated_at) : incoming.deleted_at) continue;
       const before = existing && !existing.deleted_at ? structuredClone(existing) : null;
       const saved = await store.saveSyncedTimeEntry(incoming);
@@ -140,9 +159,11 @@ export default function timeEntriesRouter(store) {
   });
 
   router.post('/time-entries', async (req, res) => {
-    const input = { date: businessDate(), ...req.body };
+    // Logged without a date or time means "now", in the business time zone.
+    const input = { date: businessDate(), time: businessTime(), ...req.body };
     const error = await validateTimeEntry(store, input, { partial: false });
     if (error) return res.status(400).json({ error });
+    if (input.billable === undefined) input.billable = await defaultBillable(store, input.client_id);
     const entry = await store.createTimeEntry(normalize(input));
     await writeHistory(store, req, { entityType: 'time_entry', entityId: entry.id, action: 'created', after: entry, fields: historyFields.timeEntry });
     return res.status(201).json(entry);

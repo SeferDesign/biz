@@ -379,9 +379,69 @@ async function createTimeEntries(database) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
+// Time is stored as whole minutes (hours as decimals cannot hold 20 minutes exactly) and converted to hours only for
+// display. invoice_id marks time that has been billed; deleting the invoice makes it unbilled again.
+async function timeEntriesInMinutes(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'time_entries'`
+  );
+  const names = new Set(columns.map((column) => column.COLUMN_NAME));
+  if (!names.has('minutes')) {
+    await database.query('ALTER TABLE time_entries ADD COLUMN minutes SMALLINT UNSIGNED NULL AFTER date');
+  }
+  if (names.has('hours')) {
+    await database.query('UPDATE time_entries SET minutes = ROUND(hours * 60) WHERE minutes IS NULL');
+    await database.query('ALTER TABLE time_entries MODIFY COLUMN minutes SMALLINT UNSIGNED NOT NULL, DROP COLUMN hours');
+  }
+  if (!names.has('invoice_id')) {
+    await database.query(`ALTER TABLE time_entries
+      ADD COLUMN invoice_id BIGINT UNSIGNED NULL AFTER billable,
+      ADD INDEX time_entries_unbilled_idx (client_id, invoice_id),
+      ADD CONSTRAINT time_entries_invoice_fk FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL`);
+  }
+}
+
+// When in the day the time was logged or worked (HH:MM, business time zone). Optional: entries made before this existed
+// have none.
+async function timeEntryTimeOfDay(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'time_entries' AND COLUMN_NAME = 'time'`
+  );
+  if (!columns.length) await database.query('ALTER TABLE time_entries ADD COLUMN `time` CHAR(5) NULL AFTER date');
+}
+
+// Per-client default for marking logged time as billed when an invoice is created. On unless a client opts out.
+async function clientTimeBillingDefault(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients' AND COLUMN_NAME = 'bill_time_on_invoice'`
+  );
+  if (!columns.length) await database.query('ALTER TABLE clients ADD COLUMN bill_time_on_invoice BOOLEAN NOT NULL DEFAULT TRUE');
+}
+
+// Time-related client defaults. archive_time_on_invoice replaces bill_time_on_invoice (same meaning, new name: creating an
+// invoice now archives all of a client's open time). time_billable is whether new time is billable; retainer clients opt out.
+async function clientTimeDefaults(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients'`
+  );
+  const names = new Set(columns.map((column) => column.COLUMN_NAME));
+  if (names.has('bill_time_on_invoice') && !names.has('archive_time_on_invoice')) {
+    await database.query('ALTER TABLE clients RENAME COLUMN bill_time_on_invoice TO archive_time_on_invoice');
+  } else if (!names.has('archive_time_on_invoice')) {
+    await database.query('ALTER TABLE clients ADD COLUMN archive_time_on_invoice BOOLEAN NOT NULL DEFAULT TRUE');
+  }
+  if (!names.has('time_billable')) {
+    await database.query('ALTER TABLE clients ADD COLUMN time_billable BOOLEAN NOT NULL DEFAULT TRUE');
+  }
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
-  { id: '0002_time_entries', up: createTimeEntries }
+  { id: '0002_time_entries', up: createTimeEntries },
+  { id: '0003_time_entries_minutes_and_billing', up: timeEntriesInMinutes },
+  { id: '0004_time_entries_time_of_day', up: timeEntryTimeOfDay },
+  { id: '0005_client_bill_time_default', up: clientTimeBillingDefault },
+  { id: '0006_client_time_defaults', up: clientTimeDefaults }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

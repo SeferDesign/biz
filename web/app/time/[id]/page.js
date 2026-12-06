@@ -4,7 +4,8 @@ import { DetailGrid } from '../../../components/ResourcePage.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import Notice from '../../../components/Notice.js';
 import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
-import { browserApiBaseUrl, formatDate, formatHours } from '../../../lib/api.js';
+import { browserApiBaseUrl, formatDate, formatHours, formatTime } from '../../../lib/api.js';
+import { formatDuration } from '../../../lib/duration.js';
 import { getApiData } from '../../../lib/api-server.js';
 
 export const metadata = { title: 'Time Entry Details' };
@@ -21,14 +22,18 @@ export default async function TimeEntryDetailPage({ params }) {
     <>
       <BreadcrumbLabel label={label} />
       <div className="page-heading">
-        <div><h1>{label}</h1><p className="page-description">{formatHours(entry.hours)} hours · {formatDate(entry.date)}</p></div>
+        <div><h1>{label}</h1><p className="page-description">{formatHours(entry.minutes)} hours · {formatDate(entry.date)}{entry.time ? ` at ${formatTime(entry.time)}` : ''}</p></div>
         <ResourceActions editHref={`/time/${entry.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/time-entries/${entry.id}`} returnTo="/time" label="time entry" />
       </div>
       <DetailGrid items={[
         ['Client', entry.client_name ? <Link className="table-link" href={`/clients/${entry.client_id}`}>{entry.client_name}</Link> : null],
         ['Date', formatDate(entry.date)],
-        ['Hours', formatHours(entry.hours)],
-        ['Billable', entry.billable ? 'Yes' : 'No'],
+        ['Time', formatTime(entry.time)],
+        ['Time spent', `${formatHours(entry.minutes)} hours (${formatDuration(entry.minutes)})`],
+        ['Billing', entry.billable ? 'Billable' : 'Unbillable'],
+        ['Status', entry.invoice_id
+          ? <Link className="table-link" href={`/invoices/${entry.invoice_id}`}>Archived on invoice #{entry.invoice_id}</Link>
+          : 'Open'],
         ['Description', entry.description]
       ]} />
     </>

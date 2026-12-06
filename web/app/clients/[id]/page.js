@@ -6,8 +6,9 @@ import NewButton from '../../../components/NewButton.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import ClientPortalLinkPanel from '../../../components/ClientPortalLinkPanel.js';
 import Notice from '../../../components/Notice.js';
-import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
+import { settingOn } from '../../../lib/time-settings.js';
 import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Client Details' };
@@ -17,10 +18,12 @@ export default async function ClientDetailPage({ params, searchParams }) {
   const query = await searchParams;
   const accessToken = typeof query?.access_token === 'string' ? query.access_token : '';
   const accessTokenQuery = accessToken ? `?access_token=${encodeURIComponent(accessToken)}` : '';
-  const [clientResult, invoiceResult, clientsResult] = await Promise.all([
+  const [clientResult, invoiceResult, clientsResult, timeResult] = await Promise.all([
     getApiData(`/clients/${encodeURIComponent(id)}${accessTokenQuery}`),
     getApiData(accessToken ? `/clients/${encodeURIComponent(id)}/invoices${accessTokenQuery}` : '/invoices'),
-    accessToken ? Promise.resolve({ data: [] }) : getApiData('/clients')
+    accessToken ? Promise.resolve({ data: [] }) : getApiData('/clients'),
+    // Logged time is internal: it is never part of the shareable client link.
+    accessToken ? Promise.resolve({ data: [] }) : getApiData(`/time-entries/summary?client_id=${encodeURIComponent(id)}`)
   ]);
   if (clientResult.status === 404) notFound();
   if (clientResult.error) {
@@ -44,6 +47,23 @@ export default async function ClientDetailPage({ params, searchParams }) {
   const outstandingBalance = [...outstandingByCurrency]
     .map(([currency, amount]) => formatMoney(amount, currency))
     .join(' · ') || formatMoney(0);
+  const time = Array.isArray(timeResult.data) ? timeResult.data[0] : null;
+  const openBillable = time?.open_billable_minutes ?? 0;
+  const openUnbillable = time?.open_unbillable_minutes ?? 0;
+  const rate = Number(client.currentrate) || 0;
+  // Convert to hours once, after adding up the minutes, so the value matches what the invoice will say.
+  const openBillableHours = Number(formatHours(openBillable));
+  const timeLink = (filters) => `/time?client_id=${client.id}&${filters}`;
+  const timeItems = accessToken || timeResult.error ? [] : [
+    ['Open billable time', <div key="open-billable">
+      <Link className="table-link" href={timeLink('status=open&billing=billable')}>{formatHours(openBillable)} h</Link>
+      {rate > 0 && openBillable > 0 && <div className="italic">{formatMoney(openBillableHours * rate)} at {formatMoney(rate)}/h</div>}
+    </div>],
+    ['Open unbillable time', <Link className="table-link" href={timeLink('status=open&billing=unbillable')} key="open-unbillable">{formatHours(openUnbillable)} h</Link>],
+    ['Archived time', <Link className="table-link" href={timeLink('status=archived')} key="archived">
+      {formatHours(time?.archived_billable_minutes ?? 0)} h billable · {formatHours(time?.archived_unbillable_minutes ?? 0)} h unbillable
+    </Link>]
+  ];
   const address = formatMailingAddress(client);
 	const billingEmails = [client.email_accounting, client.email_accounting_2, client.email_accounting_3, client.email]
 	.filter((value, index, all) => value && all.indexOf(value) === index);
@@ -72,10 +92,13 @@ export default async function ClientDetailPage({ params, searchParams }) {
         ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : emptyValue],
         ['Address', address ? <address className="whitespace-pre-line not-italic">{address}</address> : null],
         ['Outstanding balance', outstandingBalance],
+        ...timeItems,
         ...(accessToken ? [] : [
           ['Preferred payment', client.preferred_paymenttype],
           ['Payment terms', client.payment_terms || 'Net 15'],
-          ['Current rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue]
+          ['Current rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue],
+          ['Time is billable', settingOn(client.time_billable) ? 'Yes' : 'No'],
+          ['Archive time on invoices', settingOn(client.archive_time_on_invoice) ? 'Yes' : 'No']
         ])
       ]} />
       {!accessToken && <ClientPortalLinkPanel clientId={client.id} initialAccessToken={client.access_token} />}

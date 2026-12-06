@@ -1,3 +1,5 @@
+import { settingOn } from './time-settings.js';
+
 export function clientFields(clients = [], currentClientId = null) {
   return [
   { name: 'parent_id', label: 'Parent client', type: 'relation', options: clients
@@ -10,6 +12,8 @@ export function clientFields(clients = [], currentClientId = null) {
   { name: 'email_accounting_3', label: 'Additional accounting email 2', type: 'email' },
   { name: 'site_url', label: 'Website', type: 'url' },
   { name: 'currentrate', label: 'Hourly rate', type: 'number', min: 0, step: '0.01' },
+  { name: 'time_billable', label: 'Time is billable', type: 'checkbox', defaultValue: true, helpText: 'Time logged for this client is billable. Turn off for retainer clients.' },
+  { name: 'archive_time_on_invoice', label: 'Archive time on invoices', type: 'checkbox', defaultValue: true, helpText: 'Archive this client\u2019s open time when an invoice is created' },
   { name: 'payment_terms', label: 'Payment Terms', type: 'select', defaultValue: 'Net 15', options: ['Net 15', 'Net 30', 'Net 60', 'Net 90'].map((terms) => ({ value: terms, label: terms })) },
   { name: 'preferred_paymenttype', label: 'Preferred payment method', type: 'select', options: ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'].map((method) => ({ value: method, label: method })) },
   { name: 'address1', label: 'Address line 1' },
@@ -51,13 +55,25 @@ export function invoiceFields(clients, { scheduling = false } = {}) {
   ];
 }
 
-export function timeEntryFields(clients) {
+// followClientDefault (new entries): Billable starts as the chosen client's "Time is billable" setting and follows it
+// when the client changes.
+export function timeEntryFields(clients, { followClientDefault = false } = {}) {
   return [
     { name: 'client_id', label: 'Client', type: 'relation', required: true, wide: true, options: clients.map((client) => ({ value: client.id, label: client.name })) },
     { name: 'date', label: 'Date', type: 'date', required: true },
-    { name: 'hours', label: 'Hours', type: 'number', min: 0.01, max: 24, step: '0.01', required: true, helpText: 'For example 1.5 for an hour and a half.' },
+    { name: 'time', label: 'Time of day', type: 'time', helpText: 'Optional. When the work happened.' },
+    { name: 'minutes', label: 'Time spent', type: 'duration', required: true, placeholder: '1h30m', helpText: 'Minutes (90), hours (1.5h), or both (1h30m). Up to 24 hours.' },
     { name: 'description', label: 'Description', type: 'textarea', wide: true },
-    { name: 'billable', label: 'Billable', type: 'checkbox', defaultValue: true, helpText: 'Billable to the client' }
+    {
+      name: 'billable', label: 'Billable', type: 'checkbox', defaultValue: true, helpText: 'Billable to the client',
+      ...(followClientDefault ? {
+        dependsOn: 'client_id',
+        defaultsByValue: Object.fromEntries(clients.map((client) => [String(client.id), settingOn(client.time_billable)])),
+        helpTextByValue: Object.fromEntries(clients.map((client) => [String(client.id), settingOn(client.time_billable)
+          ? 'Billable to the client'
+          : `Billable to the client (${client.name} is usually unbillable)`]))
+      } : {})
+    }
   ];
 }
 

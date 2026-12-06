@@ -17,6 +17,11 @@ function invalidPreferredPaymentMethod(body) {
   return method !== undefined && method !== null && method !== '' && !preferredPaymentMethods.has(method);
 }
 
+// Per-client time defaults: whether new time is billable, and whether creating an invoice archives the client's open time.
+function invalidTimeDefaults(body) {
+  return ['time_billable', 'archive_time_on_invoice'].some((field) => body?.[field] !== undefined && typeof body[field] !== 'boolean');
+}
+
 function normalizeClientInput(body) {
   let input = body.preferred_paymenttype === '' ? { ...body, preferred_paymenttype: null } : body;
   if (Object.hasOwn(input, 'parent_id')) {
@@ -94,6 +99,7 @@ export default function clientsRouter(store) {
     if (!hasText(req.body?.name)) return res.status(400).json({ error: 'Client name is required' });
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
+    if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
     const parentError = await invalidParent(store, null, normalizeClientInput(req.body).parent_id);
     if (parentError) return res.status(400).json({ error: parentError });
     const client = await store.createClient(normalizeClientInput(req.body));
@@ -109,6 +115,7 @@ export default function clientsRouter(store) {
     }
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
+    if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
     if (Object.hasOwn(req.body || {}, 'parent_id')) {
       const parentError = await invalidParent(store, id, normalizeClientInput(req.body).parent_id);
       if (parentError) return res.status(400).json({ error: parentError });
@@ -130,6 +137,7 @@ export default function clientsRouter(store) {
     if (!hasText(req.body?.name)) return res.status(400).json({ error: 'Client name is required' });
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
+    if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
     if (Object.hasOwn(req.body || {}, 'parent_id')) {
       const parentError = await invalidParent(store, id, normalizeClientInput(req.body).parent_id);
       if (parentError) return res.status(400).json({ error: parentError });

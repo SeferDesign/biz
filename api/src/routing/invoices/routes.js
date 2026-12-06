@@ -81,6 +81,8 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     if (invoiceInput.status) invoiceInput.paid = invoiceInput.status === 'paid';
     const invoice = await store.createInvoice(invoiceInput);
     await writeHistory(store, req, { entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice });
+    // Opt in with archive_time: true to archive all of the client's open time (billable or not) on this invoice.
+    if (req.body?.archive_time === true) await store.archiveTimeEntries(invoice.client_id, invoice.id);
     return res.status(201).json(withInvoiceDisplayIds(invoice, client?.name));
   });
 
@@ -152,7 +154,9 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invoice id must be a positive integer' });
     const before = await store.getInvoice(id);
-    if (!before || !await store.deleteInvoice(id)) return res.status(404).json({ error: 'Invoice not found' });
+    if (!before) return res.status(404).json({ error: 'Invoice not found' });
+    await store.releaseTimeEntries(id);
+    if (!await store.deleteInvoice(id)) return res.status(404).json({ error: 'Invoice not found' });
     await writeHistory(store, req, { entityType: 'invoice', entityId: id, action: 'deleted', before, fields: historyFields.invoice });
     return res.sendStatus(204);
   });

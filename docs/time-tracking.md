@@ -1,7 +1,27 @@
 # Time tracking
 
-Time entries log hours against a client: a date, hours (more than 0, at most 24 per entry), an optional description,
-and a billable flag. The web app has a **Time** section, and `/v1/time-entries` is the API (see `openapi.yaml`).
+Time entries log time against a client: a date, an optional **time of day** (24-hour `HH:MM` in the business time
+zone; it defaults to now when you log an entry and can be left blank), **whole minutes** (1 to 1440 per entry), an optional description, and a
+billable flag. Minutes are what is stored and synced, so totals are exact; the web app converts to hours (2 decimals)
+only for display and accepts `90`, `1.5h`, or `1h30m` when you enter a duration. The web app has a **Time** section,
+and `/v1/time-entries` is the API (see `openapi.yaml`).
+
+## Billable, unbillable, open, archived
+
+Every entry is **billable** or **unbillable** (retainer clients, internal time), and **open** or **archived**:
+
+- A client's **Time is billable** setting (on by default) decides what new time starts as. For a retainer client, turn
+  it off and everything tracked for them is unbillable unless an entry says otherwise. It applies to time logged
+  afterwards, and to synced entries that don't say.
+- Creating an invoice with `archive_time: true` (the web form's **Archive time** checkbox) **archives all of that
+  client's open time, billable and unbillable**, so the client's open totals go back to zero. Nothing is deleted: the
+  entries keep their history, deleting the invoice reopens them, and `invoice_id` shows which invoice archived each one.
+- A client's **Archive time when an invoice is created** setting (on by default) sets that checkbox's starting value.
+  Invoices created through the API only archive time when they send `archive_time: true`, and recurring invoices never
+  touch logged time.
+- A new invoice for a client with open, billable time starts with a first line item, "Hourly Work", for that time
+  rounded up to the next half hour (at least 1 hour).
+- `GET /v1/time-entries/summary` returns each client's open and archived minutes, billable and unbillable.
 
 ## Syncing offline clients
 
@@ -10,7 +30,7 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
 
 ```json
 { "since": "2026-12-05T20:00:00.000Z", "entries": [ { "uuid": "…", "client_id": 82, "date": "2026-12-05",
-  "hours": 1.5, "description": "Wireframes", "billable": true, "updated_at": "2026-12-05T21:14:00.000Z" } ] }
+  "minutes": 90, "description": "Wireframes", "billable": true, "updated_at": "2026-12-05T21:14:00.000Z" } ] }
 ```
 
 - Every entry has a **uuid** the client makes up when it creates the entry offline. Entries made on the server (web,
@@ -21,9 +41,11 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
   other device. A later `updated_at` without `deleted_at` brings the entry back.
 - The response is `{ server_time, applied, entries }`: everything the server changed after `since`, tombstones
   included. Save `server_time` and send it as `since` next time; leave `since` out to pull everything.
+- `invoice_id` is owned by the server. It comes back on pull, and is ignored if a client sends it.
 - The request is all or nothing: one invalid entry gives a `400` naming `entries[index]` and applies none of them.
 
 ## CSV
 
 `GET /v1/time-entries/csv` (same `client_id`, `from`, `to`, and `billable` filters as the list) downloads one row per
-entry, oldest first: `date, client id, client, hours, billable, description, id`. The last column is the sync uuid.
+entry, oldest first: `date, time, client id, client, minutes, billable, invoice, description, id`. `invoice` is the invoice
+id once billed, and the last column is the sync uuid.

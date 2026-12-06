@@ -1734,18 +1734,22 @@ test('remote MCP endpoint requires authentication and lists tools in production 
 
 test('time entries support CRUD, validation, filtering, totals, and history', async () => {
   const app = createTestApp();
-  const created = await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1.5, description: 'Wireframes', date: '2025-04-01' });
+  const created = await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 90, description: 'Wireframes', date: '2025-04-01', time: '09:30' });
   assert.equal(created.status, 201);
+  assert.equal(created.body.time, '09:30');
   assert.equal(created.body.client_name, 'Acme Inc.');
   assert.equal(created.body.billable, true);
-  const defaultDate = await request(app).post('/v1/time-entries').send({ client_id: 2, hours: '2', billable: false });
+  assert.equal(created.body.invoice_id, null);
+  const defaultDate = await request(app).post('/v1/time-entries').send({ client_id: 2, minutes: '120', billable: false });
   assert.equal(defaultDate.status, 201);
   assert.equal(defaultDate.body.date, businessDate());
-  assert.equal(defaultDate.body.hours, 2);
+  assert.match(defaultDate.body.time, /^([01]\d|2[0-3]):[0-5]\d$/);
+  assert.equal(defaultDate.body.minutes, 120);
 
   for (const invalid of [
-    {}, { client_id: 1 }, { client_id: 99, hours: 1 }, { client_id: 1, hours: 0 }, { client_id: 1, hours: 25 },
-    { client_id: 1, hours: 'abc' }, { client_id: 1, hours: 1, date: '2025-02-31' }, { client_id: 1, hours: 1, billable: 'yes' }
+    {}, { client_id: 1 }, { client_id: 99, minutes: 30 }, { client_id: 1, minutes: 0 }, { client_id: 1, minutes: 1441 },
+    { client_id: 1, minutes: 1.5 }, { client_id: 1, minutes: 'abc' }, { client_id: 1, minutes: '' }, { client_id: 1, minutes: true },
+    { client_id: 1, hours: 2 }, { client_id: 1, minutes: 30, date: '2025-02-31' }, { client_id: 1, minutes: 30, time: '25:00' }, { client_id: 1, minutes: 30, time: '9:30' }, { client_id: 1, minutes: 30, billable: 'yes' }
   ]) {
     assert.equal((await request(app).post('/v1/time-entries').send(invalid)).status, 400, JSON.stringify(invalid));
   }
@@ -1754,19 +1758,24 @@ test('time entries support CRUD, validation, filtering, totals, and history', as
   assert.deepEqual(all.body.map((entry) => entry.id), [defaultDate.body.id, created.body.id]);
   const acme = await request(app).get('/v1/time-entries?client_id=1&from=2025-04-01&to=2025-04-30&page=1&page_size=10');
   assert.equal(acme.body.total, 1);
-  assert.equal(acme.body.total_hours, 1.5);
+  assert.equal(acme.body.total_minutes, 90);
   assert.equal((await request(app).get('/v1/time-entries?billable=false')).body.length, 1);
+  assert.equal((await request(app).get('/v1/time-entries?archived=true')).body.length, 0);
+  assert.equal((await request(app).get('/v1/time-entries?archived=false')).body.length, 2);
   assert.equal((await request(app).get('/v1/time-entries?client_id=abc')).status, 400);
+  assert.equal((await request(app).get('/v1/time-entries?archived=maybe')).status, 400);
   assert.equal((await request(app).get('/v1/time-entries?from=yesterday')).status, 400);
   assert.equal((await request(app).get('/v1/time-entries?page=0')).status, 400);
 
-  const patched = await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ hours: 2.25 });
-  assert.equal(patched.body.hours, 2.25);
-  assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ hours: null })).status, 400);
+  const patched = await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ minutes: 135, time: '' });
+  assert.equal(patched.body.minutes, 135);
+  assert.equal(patched.body.time, null);
+  assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ time: '7pm' })).status, 400);
+  assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ minutes: null })).status, 400);
   assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({})).status, 400);
-  assert.equal((await request(app).patch('/v1/time-entries/999').send({ hours: 1 })).status, 404);
-  assert.equal((await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, hours: 3 })).status, 400);
-  const replaced = await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, hours: 3, date: '2025-04-02', description: 'Moved' });
+  assert.equal((await request(app).patch('/v1/time-entries/999').send({ minutes: 30 })).status, 404);
+  assert.equal((await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, minutes: 180 })).status, 400);
+  const replaced = await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, minutes: 180, date: '2025-04-02', description: 'Moved' });
   assert.equal(replaced.body.client_name, 'Northwind');
 
   const history = await request(app).get('/v1/history?entity_type=time_entry');
@@ -1778,29 +1787,37 @@ test('time entries support CRUD, validation, filtering, totals, and history', as
   assert.equal((await request(app).delete(`/v1/time-entries/${created.body.id}`)).status, 404);
 });
 
+test('time entries on the same day list latest first, with untimed entries last', async () => {
+  const app = createTestApp();
+  const log = async (time) => (await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 30, date: '2025-07-01', time })).body.id;
+  const [morning, evening, untimed, noon] = [await log('08:15'), await log('18:00'), await log(''), await log('12:00')];
+  assert.deepEqual((await request(app).get('/v1/time-entries')).body.map((entry) => entry.id), [evening, noon, morning, untimed]);
+  assert.equal((await request(app).get(`/v1/time-entries/${untimed}`)).body.time, null);
+});
+
 test('time entry deletes are soft and the CSV export is one readable row per entry', async () => {
   const app = createTestApp();
-  await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1.5, description: 'Later, "quoted"', date: '2025-04-02' });
-  await request(app).post('/v1/time-entries').send({ client_id: 2, hours: 2, billable: false, date: '2025-04-01' });
-  const gone = await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1, date: '2025-04-03' });
+  await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 90, description: 'Later, "quoted"', date: '2025-04-02', time: '10:15' });
+  await request(app).post('/v1/time-entries').send({ client_id: 2, minutes: 120, billable: false, date: '2025-04-01', time: '' });
+  const gone = await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 60, date: '2025-04-03', time: '11:00' });
   assert.equal((await request(app).delete(`/v1/time-entries/${gone.body.id}`)).status, 204);
-  assert.equal((await request(app).patch(`/v1/time-entries/${gone.body.id}`).send({ hours: 2 })).status, 404);
+  assert.equal((await request(app).patch(`/v1/time-entries/${gone.body.id}`).send({ minutes: 120 })).status, 404);
 
   const csv = await request(app).get('/v1/time-entries/csv');
   assert.equal(csv.status, 200);
   assert.match(csv.headers['content-type'], /text\/csv/);
   const lines = csv.text.trim().split('\r\n');
-  assert.equal(lines[0], 'date,client id,client,hours,billable,description,id');
+  assert.equal(lines[0], 'date,time,client id,client,minutes,billable,invoice,description,id');
   assert.equal(lines.length, 3);
-  assert.match(lines[1], /^2025-04-01,2,Northwind,2,no,,[0-9a-f-]{36}$/);
-  assert.match(lines[2], /^2025-04-02,1,Acme Inc\.,1\.5,yes,"Later, ""quoted""",[0-9a-f-]{36}$/);
+  assert.match(lines[1], /^2025-04-01,,2,Northwind,120,no,,,[0-9a-f-]{36}$/);
+  assert.match(lines[2], /^2025-04-02,10:15,1,Acme Inc\.,90,yes,,"Later, ""quoted""",[0-9a-f-]{36}$/);
   assert.equal((await request(app).get('/v1/time-entries/csv?from=nope')).status, 400);
 });
 
 test('time entry sync is idempotent, resolves conflicts by latest update, and carries deletes', async () => {
   const app = createTestApp();
   const uuid = '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11';
-  const entry = { uuid, client_id: 1, date: '2025-05-01', hours: 1.25, description: 'Offline', billable: true, updated_at: '2025-05-01T10:00:00.000Z' };
+  const entry = { uuid, client_id: 1, date: '2025-05-01', time: '14:05', minutes: 75, description: 'Offline', billable: true, updated_at: '2025-05-01T10:00:00.000Z' };
 
   const first = await request(app).post('/v1/time-entries/sync').send({ entries: [entry] });
   assert.equal(first.status, 200);
@@ -1808,20 +1825,21 @@ test('time entry sync is idempotent, resolves conflicts by latest update, and ca
   assert.equal(first.body.entries.length, 1);
   assert.equal(first.body.entries[0].uuid, uuid);
   assert.equal(first.body.entries[0].client_name, 'Acme Inc.');
+  assert.equal(first.body.entries[0].time, '14:05');
   assert.equal((await request(app).post('/v1/time-entries/sync').send({ entries: [entry] })).body.applied, 0);
   assert.equal((await request(app).get('/v1/time-entries')).body.length, 1);
 
   // An older edit loses; a newer one wins.
-  const stale = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, hours: 9, updated_at: '2025-05-01T09:00:00Z' }] });
+  const stale = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, minutes: 540, updated_at: '2025-05-01T09:00:00Z' }] });
   assert.equal(stale.body.applied, 0);
-  assert.equal(stale.body.entries[0].hours, 1.25);
-  const newer = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, hours: 2, updated_at: '2025-05-01T11:00:00Z' }] });
+  assert.equal(stale.body.entries[0].minutes, 75);
+  const newer = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, minutes: 120, updated_at: '2025-05-01T11:00:00Z' }] });
   assert.equal(newer.body.applied, 1);
-  assert.equal((await request(app).get(`/v1/time-entries/${newer.body.entries[0].id}`)).body.hours, 2);
+  assert.equal((await request(app).get(`/v1/time-entries/${newer.body.entries[0].id}`)).body.minutes, 120);
 
   // Pulling only returns what changed since the cursor, including entries made elsewhere.
   const cursor = newer.body.server_time;
-  const web = await request(app).post('/v1/time-entries').send({ client_id: 2, hours: 3, date: '2025-05-02' });
+  const web = await request(app).post('/v1/time-entries').send({ client_id: 2, minutes: 180, date: '2025-05-02' });
   const pulled = await request(app).post('/v1/time-entries/sync').send({ since: cursor });
   // The entry just pushed may come back too (it is stamped a moment after the cursor); nothing older does.
   const pushedId = newer.body.entries[0].id;
@@ -1847,16 +1865,109 @@ test('time entry sync is idempotent, resolves conflicts by latest update, and ca
 
 test('time entry sync rejects bad requests without applying anything', async () => {
   const app = createTestApp();
-  const good = { uuid: '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11', client_id: 1, date: '2025-05-01', hours: 1, updated_at: '2025-05-01T10:00:00Z' };
+  const good = { uuid: '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11', client_id: 1, date: '2025-05-01', minutes: 60, updated_at: '2025-05-01T10:00:00Z' };
   const future = new Date(Date.now() + 3600_000).toISOString();
   for (const body of [
     { entries: 'nope' }, { since: 'yesterday' }, { entries: [null] }, { entries: Array(501).fill(good) },
     { entries: [good, { ...good, uuid: 'abc' }] }, { entries: [{ ...good, updated_at: '2025-05-01' }] },
     { entries: [{ ...good, updated_at: future }] }, { entries: [{ ...good, client_id: 99 }] },
-    { entries: [{ ...good, hours: 0 }] }, { entries: [{ ...good, date: '2025-13-01' }] },
+    { entries: [{ ...good, minutes: 0 }] }, { entries: [{ ...good, date: '2025-13-01' }] }, { entries: [{ ...good, time: '24:00' }] },
     { entries: [{ ...good, deleted_at: 'whenever' }] }
   ]) {
     assert.equal((await request(app).post('/v1/time-entries/sync').send(body)).status, 400, JSON.stringify(body).slice(0, 80));
   }
   assert.equal((await request(app).get('/v1/time-entries')).body.length, 0);
+});
+
+test('creating an invoice can archive a client\'s open time, billable or not, and deleting the invoice reopens it', async () => {
+  const app = createTestApp();
+  const log = (body) => request(app).post('/v1/time-entries').send({ date: '2025-06-01', ...body });
+  await log({ client_id: 1, minutes: 20 });
+  await log({ client_id: 1, minutes: 20 });
+  await log({ client_id: 1, minutes: 20 });
+  await log({ client_id: 1, minutes: 45, billable: false });
+  await log({ client_id: 2, minutes: 600 });
+  const summary = async (clientId) => (await request(app).get(`/v1/time-entries/summary?client_id=${clientId}`)).body[0];
+  assert.deepEqual(await summary(1), {
+    client_id: 1, client_name: 'Acme Inc.', open_billable_minutes: 60, open_billable_entries: 3, open_unbillable_minutes: 45,
+    open_unbillable_entries: 1, archived_billable_minutes: 0, archived_unbillable_minutes: 0
+  });
+  assert.equal((await request(app).get('/v1/time-entries/summary')).body.length, 2);
+  assert.equal((await request(app).get('/v1/time-entries/summary?client_id=x')).status, 400);
+
+  // Without archive_time, creating an invoice leaves time alone.
+  const plain = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2025-06-02', cost: 100, status: 'draft' });
+  assert.equal(plain.status, 201);
+  assert.equal((await summary(1)).open_billable_minutes, 60);
+
+  const invoice = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2025-06-02', cost: 100, status: 'draft', archive_time: true });
+  assert.equal(invoice.status, 201);
+  const archived = await summary(1);
+  assert.deepEqual(
+    [archived.open_billable_minutes, archived.open_unbillable_minutes, archived.archived_billable_minutes, archived.archived_unbillable_minutes],
+    [0, 0, 60, 45]
+  );
+  assert.equal((await summary(2)).open_billable_minutes, 600);
+  const onInvoice = (await request(app).get('/v1/time-entries?archived=true')).body;
+  assert.equal(onInvoice.length, 4);
+  assert.ok(onInvoice.every((entry) => entry.invoice_id === invoice.body.id));
+  // New time starts a fresh open balance.
+  await log({ client_id: 1, minutes: 30 });
+  await log({ client_id: 1, minutes: 10, billable: false });
+  const fresh = await summary(1);
+  assert.deepEqual([fresh.open_billable_minutes, fresh.open_unbillable_minutes], [30, 10]);
+
+  // Deleting the invoice reopens its time, and sync clients are told.
+  const cursor = new Date().toISOString();
+  assert.equal((await request(app).delete(`/v1/invoices/${invoice.body.id}`)).status, 204);
+  const reopened = await summary(1);
+  assert.deepEqual([reopened.open_billable_minutes, reopened.open_unbillable_minutes], [90, 55]);
+  const released = await request(app).post('/v1/time-entries/sync').send({ since: new Date(Date.parse(cursor) - 1000).toISOString() });
+  assert.equal(released.body.entries.filter((entry) => entry.invoice_id === null && entry.minutes === 20).length, 3);
+
+  // Clients cannot set invoice_id through sync.
+  const uuid = '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11';
+  const synced = await request(app).post('/v1/time-entries/sync').send({ entries: [{ uuid, client_id: 1, date: '2025-06-03', minutes: 15, invoice_id: 1, updated_at: new Date().toISOString() }] });
+  assert.equal(synced.body.entries.find((entry) => entry.uuid === uuid).invoice_id, null);
+});
+
+test('a client whose time is not billable makes new time unbillable unless an entry says otherwise', async () => {
+  const app = createTestApp();
+  const retainer = await request(app).post('/v1/clients').send({ name: 'Retainer Co', time_billable: false });
+  assert.equal(retainer.body.time_billable, false);
+  const log = (body) => request(app).post('/v1/time-entries').send({ client_id: retainer.body.id, minutes: 30, ...body });
+  assert.equal((await log({})).body.billable, false);
+  assert.equal((await log({ billable: true })).body.billable, true);
+  assert.equal((await request(app).post('/v1/time-entries').send({ client_id: 1, minutes: 30 })).body.billable, true);
+
+  // A synced new entry that does not say takes the client's default too; one that does keeps its own.
+  const entry = (uuid, extra = {}) => ({ uuid, client_id: retainer.body.id, date: '2025-06-01', minutes: 15, updated_at: new Date().toISOString(), ...extra });
+  const synced = await request(app).post('/v1/time-entries/sync').send({ entries: [
+    entry('0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11'), entry('0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a12', { billable: true })
+  ] });
+  const byUuid = (uuid) => synced.body.entries.find((item) => item.uuid === uuid);
+  assert.equal(byUuid('0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11').billable, false);
+  assert.equal(byUuid('0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a12').billable, true);
+
+  // Changing the setting only affects time logged afterwards.
+  await request(app).patch(`/v1/clients/${retainer.body.id}`).send({ time_billable: true });
+  assert.equal((await log({})).body.billable, true);
+  assert.equal((await request(app).get(`/v1/time-entries?client_id=${retainer.body.id}&billable=false`)).body.length, 2);
+});
+
+test('clients default to archiving time on invoices, and the time settings can be changed', async () => {
+  const app = createTestApp();
+  const created = await request(app).post('/v1/clients').send({ name: 'Timey', archive_time_on_invoice: false, time_billable: false });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.archive_time_on_invoice, false);
+  assert.equal((await request(app).patch(`/v1/clients/${created.body.id}`).send({ archive_time_on_invoice: true })).body.archive_time_on_invoice, true);
+  for (const field of ['time_billable', 'archive_time_on_invoice']) {
+    for (const bad of ['yes', 1, null]) {
+      assert.equal((await request(app).post('/v1/clients').send({ name: 'Bad', [field]: bad })).status, 400, `${field} ${bad}`);
+      assert.equal((await request(app).patch(`/v1/clients/${created.body.id}`).send({ [field]: bad })).status, 400, `${field} ${bad}`);
+      assert.equal((await request(app).put(`/v1/clients/${created.body.id}`).send({ name: 'Timey', [field]: bad })).status, 400, `${field} ${bad}`);
+    }
+  }
+  const history = await request(app).get(`/v1/history?entity_type=client&entity_id=${created.body.id}`);
+  assert.deepEqual(history.body.items.find((item) => item.action === 'updated').changes.archive_time_on_invoice, { from: false, to: true });
 });

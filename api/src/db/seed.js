@@ -46,18 +46,21 @@ export async function seedUser(database, password = process.env.SEED_USER_PASSWO
   return true;
 }
 
-const timeEntryColumns = ['uuid', 'client_id', 'date', 'hours', 'description', 'billable', 'updated_at', 'changed_at'];
+const timeEntryColumns = ['uuid', 'client_id', 'date', 'time', 'minutes', 'description', 'billable', 'invoice_id', 'updated_at', 'changed_at'];
 
 // Adds the sample time entries to a database that already has the sample clients. The seed_runs marker makes it a no-op
-// the second time, and the entries' fixed uuids keep it from ever duplicating them.
+// the second time, and the entries' fixed uuids keep it from ever duplicating them (a new marker version refreshes them).
 async function insertTimeEntrySamples(connection, now) {
-  const seedName = 'time-entries-v1';
+  const seedName = 'time-entries-v4';
   const sampleIds = sampleClients.map((client) => client.id);
-  const [existing] = await connection.query('SELECT id FROM clients WHERE id IN (?) ORDER BY id', [sampleIds]);
+  const [existing] = await connection.query('SELECT id, time_billable FROM clients WHERE id IN (?) ORDER BY id', [sampleIds]);
   if (!existing.length) return 0;
   const [marker] = await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);
   if (!marker.affectedRows) return 0;
-  const entries = buildTimeEntries(now, existing.map((client) => Number(client.id)));
+  const clientIds = existing.map((client) => Number(client.id));
+  const [invoices] = await connection.query('SELECT id, client_id, date FROM invoices WHERE client_id IN (?)', [clientIds]);
+  const unbillableIds = existing.filter((client) => !client.time_billable).map((client) => Number(client.id));
+  const entries = buildTimeEntries(now, clientIds, invoices.map((invoice) => ({ ...invoice, client_id: Number(invoice.client_id) })), unbillableIds);
   await insertRows(connection, 'time_entries', timeEntryColumns, entries);
   return entries.length;
 }
@@ -186,8 +189,8 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
   await insertRows(connection, 'years', ['id', 'year', 'taxrate', 'goal_year', 'goals_months'], sample.years);
   await insertRows(connection, 'clients', [
     'id', 'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
-    'email_accounting', 'preferred_paymenttype', 'currentrate', 'payment_terms'
-  ], sample.clients);
+    'email_accounting', 'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable'
+  ], sample.clients.map((client) => ({ time_billable: true, ...client })));
   await insertRows(connection, 'vendors', ['id', 'name', 'category', 'notes'], sample.vendors);
   await insertRows(connection, 'invoices', [
     'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status',
@@ -208,7 +211,7 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
     'id', 'name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'
   ], sample.expenses);
   await insertRows(connection, 'time_entries', timeEntryColumns, sample.timeEntries);
-  await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['time-entries-v1']);
+  await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['time-entries-v4']);
   // The recurring rules above supersede the forward-only recurring expense samples.
   await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', ['recurring-expenses-v2']);
     await connection.execute('INSERT IGNORE INTO seed_runs (seed_name) VALUES (?)', [seedName]);

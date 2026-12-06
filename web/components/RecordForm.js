@@ -11,6 +11,7 @@ import { Combobox } from './ui/combobox.js';
 import { DatePicker } from './ui/date-picker.js';
 import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
+import { formatDuration, parseDuration } from '../lib/duration.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Skeleton } from './ui/skeleton.js';
@@ -22,6 +23,7 @@ const recordPlaceholderPattern = /:(id|year)\b/g;
 
 function initialValue(field, initialValues) {
   const value = initialValues[field.name] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '');
+  if (field.type === 'duration') return formatDuration(value);
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
@@ -68,7 +70,16 @@ export default function RecordForm({ title, description, fields, initialValues =
   }, [lineItemsEnabled, values.client_id]);
 
   function setField(name, value) {
-    setValues((current) => ({ ...current, [name]: value }));
+    setValues((current) => {
+      const next = { ...current, [name]: value };
+      // A field can take its starting value from another one (field.dependsOn, field.defaultsByValue), e.g. a
+      // client's own setting; changing the other field starts it over from the new choice.
+      for (const field of fields) {
+        const defaults = field.dependsOn === name ? field.defaultsByValue : null;
+        if (defaults && Object.hasOwn(defaults, String(value))) next[field.name] = defaults[String(value)];
+      }
+      return next;
+    });
   }
 
   function insertInvoiceTemplate() {
@@ -130,6 +141,7 @@ export default function RecordForm({ title, description, fields, initialValues =
       }
       if (field.type === 'checkbox') return [field.name, Boolean(value)];
       if (field.type === 'months') return [field.name, value.map(Number)];
+      if (field.type === 'duration') return [field.name, parseDuration(value)];
       if (field.type === 'number') return [field.name, value === '' ? null : Number(value) / (field.multiplier || 1)];
       if (field.type === 'relation') return [field.name, value === '' ? null : Number(value)];
       if (field.type === 'date') return [field.name, value || null];
@@ -147,6 +159,11 @@ export default function RecordForm({ title, description, fields, initialValues =
     ));
     if (missingOption) {
       setError(`${missingOption.label} is required.`);
+      return;
+    }
+    const badDuration = fields.find((field) => field.type === 'duration' && parseDuration(values[field.name]) === null);
+    if (badDuration) {
+      setError(`${badDuration.label} must look like 90, 1.5h, or 1h30m, and be at most 24 hours.`);
       return;
     }
     const optionIndex = Number(event.nativeEvent?.submitter?.value);
@@ -256,6 +273,8 @@ export default function RecordForm({ title, description, fields, initialValues =
   const globalTemplateSelected = globalInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
   const clientTemplateSelected = clientInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
 
+  // A field can word its help text by what another field is set to (field.dependsOn, field.helpTextByValue).
+  const helpTextFor = (field) => field.helpTextByValue?.[String(values[field.dependsOn] ?? '')] ?? field.helpText;
   const hasDescriptionField = fields.some((field) => field.name === 'description');
   function formatTotal(amount, currency) {
     try {
@@ -410,11 +429,12 @@ export default function RecordForm({ title, description, fields, initialValues =
                 ))}
               </div>
             ) : field.type === 'checkbox' ? (
-              <span className="checkbox-control"><input name={field.name} type="checkbox" checked={Boolean(values[field.name])} onChange={(event) => setField(field.name, event.target.checked)} /><span>{field.helpText || 'Enabled'}</span></span>
+              <span className="checkbox-control"><input name={field.name} type="checkbox" checked={Boolean(values[field.name])} onChange={(event) => setField(field.name, event.target.checked)} /><span>{helpTextFor(field) || 'Enabled'}</span></span>
             ) : (
               <Input
                 name={field.name}
-                type={field.type || 'text'}
+                type={field.type === 'duration' ? 'text' : field.type || 'text'}
+                placeholder={field.placeholder}
                 min={field.min}
                 max={field.max}
                 step={field.step}

@@ -25,10 +25,10 @@ export function snapshotColumns(table, fields) {
 export const clientFields = [
   'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
   'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
-  'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms'
+  'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms', 'time_billable', 'archive_time_on_invoice'
 ];
 export const vendorFields = ['name', 'category', 'notes'];
-export const timeEntryFields = ['client_id', 'date', 'hours', 'description', 'billable'];
+export const timeEntryFields = ['client_id', 'date', 'time', 'minutes', 'description', 'billable'];
 export const yearFields = ['year', 'taxrate', 'goal_year', 'goals_months'];
 export const expenseFields = ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'];
 export const recurringExpenseFields = [

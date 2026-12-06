@@ -9,6 +9,7 @@ const apiBaseUrl = (process.env.API_INTERNAL_URL || publicApiBaseUrl).replace(/\
 const defaultApiVersion = 'v1';
 const surroundingSlashesPattern = /^\/+|\/+$/g;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const timePattern = /^([01]\d|2[0-3]):([0-5]\d)/;
 
 export const browserApiBaseUrl = `${publicApiBaseUrl}/${defaultApiVersion}`;
 export const recordsPerPage = 12;
@@ -42,9 +43,9 @@ export function formatMoney(value, currency = 'USD') {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(value || 0));
 }
 
-// Hours are logged to the hundredth: 1.5 shows as 1.50.
-export function formatHours(value) {
-  return Number(value || 0).toFixed(2);
+// Time is stored in whole minutes and shown as hours to the hundredth: 90 shows as 1.50. Convert after adding up, not before.
+export function formatHours(minutes) {
+  return (Number(minutes || 0) / 60).toFixed(2);
 }
 
 export function formatDate(value) {
@@ -52,6 +53,14 @@ export function formatDate(value) {
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return emptyValue;
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+// A stored 24-hour HH:MM as US 12-hour time: "14:05" shows as "2:05 PM".
+export function formatTime(value) {
+  const match = String(value ?? '').match(timePattern);
+  if (!match) return emptyValue;
+  const hours = Number(match[1]);
+  return `${hours % 12 || 12}:${match[2]} ${hours < 12 ? 'AM' : 'PM'}`;
 }
 
 export function formatTableDate(value) {
