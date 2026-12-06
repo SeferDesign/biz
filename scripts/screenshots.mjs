@@ -22,6 +22,7 @@ const pages = [
   { slug: 'recurring-invoices', title: 'Recurring invoices', path: '/invoices/recurring' },
   { slug: 'client', title: 'Client', path: '/clients/1' },
   { slug: 'time', title: 'Time', path: '/time' },
+  { slug: 'time-charts', title: 'Time charts', path: '/time/charts?view=timeline' },
   { slug: 'expenses', title: 'Expenses', path: '/expenses' },
   { slug: 'year', title: 'Year', path: `/years/${year}` }
 ];
