@@ -99,8 +99,8 @@ biz sync
   `biz clients` shows it.
 - **Entry ids:** `biz list` shows the first 8 characters; the first 4 are enough for `edit` and `rm`.
 - **Times** are shown in 12-hour form and stored as 24-hour `HH:MM` in your computer's time zone.
-- **Open and archived:** creating an invoice in the web app with its archive option archives the client's open time, and
-  `biz sync` brings that back as `archived #<invoice>`.
+- **Open and archived:** creating an invoice in the web app with its archive option (or a recurring invoice run whose rule has
+  it on) archives the client's open time, and `biz sync` brings that back as `archived #<invoice>`.
 
 ## For other programs: `--json`
 

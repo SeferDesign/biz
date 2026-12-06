@@ -1,6 +1,6 @@
 # Biz
 
-An internal tool that allows tracking of clients, invoices, vendors, expenses, and goals, on a monthly and yearly basis.
+An internal tool that allows tracking of clients, invoices, vendors, expenses, time, and goals, on a monthly and yearly basis.
 
 <!-- screenshots:start -->
 ## Screenshots
@@ -84,8 +84,26 @@ npm run local -- logs web
 npm run local -- reset    # recreate and wipe volumes
 ```
 
+## Tracking time
+
+Log time in the web app (the **Time** section, the **Log Time** button on a client, or the command palette) or from the
+terminal with the `biz` command, which keeps a readable CSV on your computer, works offline, and syncs in the background:
+
+```bash
+npm run cli:install                        # builds biz from source; needs Rust
+biz login --url https://api.biz.loc:9443   # asks for your email and password, then saves an API key
+biz log acme 1h30m "Homepage wireframes"
+biz start acme && biz stop                 # or use a timer
+```
+
+Time is stored in whole minutes and is billable or unbillable (a client's **Time is billable** setting is the default,
+which suits retainer clients) and open or archived (creating an invoice, or a recurring invoice run, can archive a client's
+open time). See [Time tracking](docs/time-tracking.md) and [The biz command line tool](docs/cli.md).
+
 ## Documentation
 
+- [Time tracking](docs/time-tracking.md): billable and unbillable time, archiving, the sync protocol, and the CSV export
+- [The `biz` command line tool](docs/cli.md): install, update, everyday use, `--json` for other programs, and syncing
 - [Database and seed data](docs/database.md): seeding, reseeding, importing a legacy dump, refreshing the screenshots
 - [Authentication and API access](docs/authentication.md): sign-in, sessions, password reset, API tokens, CORS
 - [MCP server](docs/mcp-server.md): the stdio and remote MCP servers for the REST API

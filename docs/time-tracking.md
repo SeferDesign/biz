@@ -6,6 +6,15 @@ billable flag. Minutes are what is stored and synced, so totals are exact; the w
 only for display and accepts `90`, `1.5h`, or `1h30m` when you enter a duration. The web app has a **Time** section,
 and `/v1/time-entries` is the API (see `openapi.yaml`).
 
+## Where to find it
+
+- **Web app:** the **Time** section (list with Open/Archived and Billable/Unbillable filters, and the log, detail, and edit
+  pages), the client page (open billable, open unbillable, and archived time, plus the client's time settings), the
+  invoice form (the **Logged time** checkbox, and a first "Hourly Work" line for the client's open billable time), the
+  recurring invoice form, and the command palette (**Log time**, quick views, and time entries in search).
+- **Terminal:** the `biz` command, which keeps a local CSV and syncs in the background. See [cli.md](cli.md).
+- **API:** `/v1/time-entries` (see `openapi.yaml`), described below.
+
 ## Billable, unbillable, open, archived
 
 Every entry is **billable** or **unbillable** (retainer clients, internal time), and **open** or **archived**:
@@ -44,7 +53,7 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
   repeating a request, or two devices editing the same entry, never duplicates or loses the newer edit.
 - **Deleting** sends `{ "uuid", "updated_at", "deleted_at" }`. The server keeps a tombstone so the delete reaches every
   other device. A later `updated_at` without `deleted_at` brings the entry back.
-- The response is `{ server_time, applied, entries }`: everything the server changed after `since`, tombstones
+- The response is `{ server_time, applied, entries }`: everything the server changed at or after `since` (inclusive, so a change in the same millisecond is never missed; entries you just pushed come back too), tombstones
   included. Save `server_time` and send it as `since` next time; leave `since` out to pull everything.
 - `invoice_id` is owned by the server. It comes back on pull, and is ignored if a client sends it.
 - The request is all or nothing: one invalid entry gives a `400` naming `entries[index]` and applies none of them.
