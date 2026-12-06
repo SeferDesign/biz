@@ -1,0 +1,62 @@
+name: End to end
+
+# Starts the same Docker stack as `npm start`, seeds it, and runs the Chrome smoke tests in tests/e2e. It is slow, so it
+# runs nightly and on demand rather than on every pull request.
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: versions
+        run: echo "node=$(sed -n 's/^NODE_VERSION_MAJOR=//p' build.env)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      # setup generates the biz.loc certificate and adds biz.loc and api.biz.loc to /etc/hosts (it uses sudo for that).
+      - name: Set up local HTTPS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mkcert libnss3-tools
+          npm run local -- setup
+
+      - name: Start the stack
+        run: npm start
+
+      - name: Wait for the API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -ksf https://api.biz.loc:9443/v1/health >/dev/null; then exit 0; fi
+            sleep 5
+          done
+          docker compose --env-file build.env -f docker-compose.local.yml logs --tail 100
+          exit 1
+
+      - name: Seed the demo data
+        run: npm run local -- seed
+
+      - name: Run the end-to-end tests
+        run: npm run test:e2e
+
+      - name: Show the stack logs after a failure
+        if: failure()
+        run: docker compose --env-file build.env -f docker-compose.local.yml logs --tail 200
