@@ -22,6 +22,11 @@ and fails if a time field is ever added to what a link exposes.
   pages), the client page (open billable, open unbillable, and archived time, plus the client's time settings), the
   invoice form (the **Logged time** checkbox, and a first "Hourly Work" line for the client's open billable time), the
   recurring invoice form, and the command palette (**Log time**, quick views, and time entries in search).
+- **Charts:** **Time > Charts** (`/time/charts`) shows what you logged as a GitHub-style **calendar**, a stacked
+  **timeline** (by day, week, or month), a per-**client** breakdown, and a **weekday** profile. Pick a period (30 days to all
+  time, or any from/to dates), any number of clients (none means all), and billable or unbillable time. Filters live in the
+  URL, so a filtered chart can be bookmarked; clicking a client in the breakdown opens its calendar. It reads the same
+  `/v1/time-entries` list as the Time section, so it is internal like the rest of time tracking.
 - **Terminal:** the `biz` command, which keeps a local CSV and syncs in the background. See [cli.md](cli.md).
 - **API:** `/v1/time-entries` (see `openapi.yaml`), described below.
 
