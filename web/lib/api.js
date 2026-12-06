@@ -42,6 +42,11 @@ export function formatMoney(value, currency = 'USD') {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(value || 0));
 }
 
+// Hours are logged to the hundredth: 1.5 shows as 1.50.
+export function formatHours(value) {
+  return Number(value || 0).toFixed(2);
+}
+
 export function formatDate(value) {
   if (!value) return emptyValue;
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);

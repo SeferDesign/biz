@@ -345,7 +345,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [client, invoice, expense, vendor, year]
+            enum: [client, invoice, expense, recurring_expense, recurring_invoice, time_entry, vendor, year]
         - name: entity_id
           in: query
           schema:
@@ -1253,6 +1253,150 @@ paths:
       responses:
         '204':
           description: Vendor deleted
+  /time-entries:
+    get:
+      summary: List time entries, newest first; page and page_size opt in to a paged response with items, total, and total_hours
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: client_id
+          in: query
+          schema:
+            type: integer
+          description: Only entries for this client.
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only entries on or after this date.
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Only entries on or before this date.
+        - name: billable
+          in: query
+          schema:
+            type: boolean
+          description: Only billable (true) or non-billable (false) entries.
+      responses:
+        '200':
+          description: Time entry list
+        '400':
+          description: Invalid filter or pagination parameter
+    post:
+      summary: Log time against a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '201':
+          description: Time entry created
+        '400':
+          description: Invalid time entry
+  /time-entries/csv:
+    get:
+      summary: Download time entries as CSV, oldest first
+      description: 'Columns: date, client id, client, hours, billable (yes/no), description, id. Accepts the same client_id, from, to, and billable filters as the list.'
+      parameters:
+        - name: client_id
+          in: query
+          schema:
+            type: integer
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: billable
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Time entries CSV
+        '400':
+          description: Invalid filter
+  /time-entries/sync:
+    post:
+      summary: Push local time entry changes and pull everyone else's in one idempotent request
+      description: |
+        For offline-first clients. Each pushed entry carries a client-generated uuid and the updated_at of its last
+        change; the server keeps whichever version has the later updated_at, so repeating a request changes nothing.
+        An entry with deleted_at set is a tombstone: it deletes the entry and the tombstone is returned to other
+        clients. The response lists every entry the server changed after `since`, including the ones just pushed.
+        Store the returned server_time and send it as `since` on the next sync (omit it for a full pull).
+        The whole request is rejected with 400, applying nothing, if any entry is invalid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntrySyncRequest'
+      responses:
+        '200':
+          description: Server time, the number of pushed entries applied, and the entries changed since `since`
+        '400':
+          description: Invalid request; the message names the offending entries[index]
+  /time-entries/{id}:
+    get:
+      summary: Get time entry by id
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Time entry record
+        '404':
+          description: Time entry not found
+    put:
+      summary: Replace time entry fields
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '200':
+          description: Time entry updated
+        '404':
+          description: Time entry not found
+    patch:
+      summary: Update time entry fields
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryInput'
+      responses:
+        '200':
+          description: Time entry updated
+        '404':
+          description: Time entry not found
+    delete:
+      summary: Delete time entry
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Time entry deleted
+        '404':
+          description: Time entry not found
 components:
   securitySchemes:
     ApiToken:
@@ -1413,6 +1557,72 @@ components:
           maxItems: 12
           items:
             type: number
+    TimeEntrySyncRequest:
+      type: object
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: The server_time from the previous sync. Omit for a full pull.
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/TimeEntrySyncItem'
+    TimeEntrySyncItem:
+      type: object
+      description: A tombstone (deleted_at set) needs only uuid, updated_at, and deleted_at. Otherwise client_id, date, and hours are required too.
+      required:
+        - uuid
+        - updated_at
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        client_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        hours:
+          type: number
+        description:
+          type: string
+          nullable: true
+        billable:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+          description: When the entry last changed on the client. Rejected if more than ten minutes in the future.
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    TimeEntryInput:
+      type: object
+      description: On create, client_id and hours are required and date defaults to today in the business time zone. PUT also requires date.
+      required:
+        - client_id
+        - hours
+      properties:
+        client_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        hours:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 24
+          description: Hours worked, at most 24 per entry.
+        description:
+          type: string
+          nullable: true
+        billable:
+          type: boolean
+          default: true
     ExpenseInput:
       type: object
       required:

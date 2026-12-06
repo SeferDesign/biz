@@ -51,6 +51,16 @@ export function invoiceFields(clients, { scheduling = false } = {}) {
   ];
 }
 
+export function timeEntryFields(clients) {
+  return [
+    { name: 'client_id', label: 'Client', type: 'relation', required: true, wide: true, options: clients.map((client) => ({ value: client.id, label: client.name })) },
+    { name: 'date', label: 'Date', type: 'date', required: true },
+    { name: 'hours', label: 'Hours', type: 'number', min: 0.01, max: 24, step: '0.01', required: true, helpText: 'For example 1.5 for an hour and a half.' },
+    { name: 'description', label: 'Description', type: 'textarea', wide: true },
+    { name: 'billable', label: 'Billable', type: 'checkbox', defaultValue: true, helpText: 'Billable to the client' }
+  ];
+}
+
 export const yearFields = [
   { name: 'year', label: 'Calendar Year', type: 'number', min: 1900, max: 9999, step: 1, required: true },
   { name: 'taxrate', label: 'Tax Rate', type: 'number', min: 0, max: 100, step: '0.1', multiplier: 100, helpText: 'Enter a percentage.' },

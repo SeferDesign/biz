@@ -355,8 +355,33 @@ async function applyBaseline(database) {
 // or reorder an entry that has shipped. Each `up` runs exactly once per database, under a lock, and is recorded in
 // schema_migrations only after it succeeds. MySQL commits DDL implicitly, so write each `up` to be safe to retry
 // if the process dies halfway (for example `ADD COLUMN IF NOT EXISTS` style checks against INFORMATION_SCHEMA).
+async function createTimeEntries(database) {
+  // updated_at is when the entry last changed, as stamped by whoever changed it (UTC); the latest one wins a sync
+  // conflict. changed_at is when this server stored the change (UTC); it is the cursor sync clients pull from.
+  // Deleted entries stay as tombstones (deleted_at) so a delete reaches every device.
+  await database.query(`CREATE TABLE IF NOT EXISTS time_entries (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    uuid CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    client_id BIGINT UNSIGNED NOT NULL,
+    date DATE NOT NULL,
+    hours DECIMAL(5, 2) NOT NULL,
+    description TEXT,
+    billable BOOLEAN NOT NULL DEFAULT TRUE,
+    deleted_at DATETIME(3) NULL,
+    updated_at DATETIME(3) NOT NULL,
+    changed_at DATETIME(3) NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT time_entries_client_fk FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
+    UNIQUE INDEX time_entries_uuid_unique (uuid),
+    INDEX time_entries_date_idx (date, id),
+    INDEX time_entries_client_idx (client_id, date),
+    INDEX time_entries_changed_idx (changed_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+}
+
 export const migrations = [
-  { id: '0001_baseline', up: applyBaseline }
+  { id: '0001_baseline', up: applyBaseline },
+  { id: '0002_time_entries', up: createTimeEntries }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

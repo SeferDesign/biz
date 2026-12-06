@@ -4,6 +4,7 @@ const pageLabels = {
   '/clients': 'Clients',
   '/invoices': 'Invoices',
   '/invoices/recurring': 'Recurring',
+  '/time': 'Time',
   '/vendors': 'Vendors',
   '/expenses': 'Expenses',
   '/expenses/recurring': 'Recurring',
@@ -30,7 +31,7 @@ const parents = {
 // Records without a detail page: their edit page is the record's page, so no extra "Edit" crumb.
 const editOnlyParents = new Set(['/invoices/recurring', '/expenses/recurring', '/settings/templates']);
 
-const singulars = { clients: 'Client', invoices: 'Invoice', vendors: 'Vendor', expenses: 'Expense' };
+const singulars = { clients: 'Client', invoices: 'Invoice', vendors: 'Vendor', expenses: 'Expense', time: 'Time entry' };
 
 export function getBreadcrumbItems(pathname, recordLabel) {
   const home = { label: 'Overview', href: '/' };

@@ -28,6 +28,7 @@ export const clientFields = [
   'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms'
 ];
 export const vendorFields = ['name', 'category', 'notes'];
+export const timeEntryFields = ['client_id', 'date', 'hours', 'description', 'billable'];
 export const yearFields = ['year', 'taxrate', 'goal_year', 'goals_months'];
 export const expenseFields = ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'];
 export const recurringExpenseFields = [

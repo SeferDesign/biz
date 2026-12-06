@@ -19,6 +19,7 @@ import searchRouter from './search/routes.js';
 import dashboardRouter from './dashboard/routes.js';
 import historyRouter from './history/routes.js';
 import vendorsRouter from './vendors/routes.js';
+import timeEntriesRouter from './time-entries/routes.js';
 import yearsRouter from './years/routes.js';
 import stripeRouter, { createStripeWebhookHandler } from './stripe/routes.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -228,6 +229,7 @@ export function createApp({
   app.use('/v1', recurringExpensesRouter(store));
   app.use('/v1', recurringInvoicesRouter(store));
   app.use('/v1', vendorsRouter(store));
+  app.use('/v1', timeEntriesRouter(store));
   app.use('/v1', searchRouter(store));
   app.use('/v1', dashboardRouter(store));
   app.use('/v1', historyRouter(store));

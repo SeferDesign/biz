@@ -56,6 +56,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
         <div><h1>{client.name || 'Unnamed client'}</h1></div>
         {!accessToken && (
           <div className="heading-actions">
+            <NewButton href={`/time/new?client_id=${encodeURIComponent(client.id)}`} label="Log Time" />
             <NewButton href={`/invoices/new?client_id=${encodeURIComponent(client.id)}`} label="New Invoice" />
             <ResourceActions editHref={`/clients/${client.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/clients/${client.id}`} returnTo="/clients" label="client" />
           </div>

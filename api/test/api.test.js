@@ -1731,3 +1731,129 @@ test('remote MCP endpoint requires authentication and lists tools in production 
   assert.equal(listed.status, 200);
   assert.deepEqual(listed.body.result.tools.map((tool) => tool.name).sort(), ['biz_api_openapi', 'biz_api_request']);
 });
+
+test('time entries support CRUD, validation, filtering, totals, and history', async () => {
+  const app = createTestApp();
+  const created = await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1.5, description: 'Wireframes', date: '2025-04-01' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.client_name, 'Acme Inc.');
+  assert.equal(created.body.billable, true);
+  const defaultDate = await request(app).post('/v1/time-entries').send({ client_id: 2, hours: '2', billable: false });
+  assert.equal(defaultDate.status, 201);
+  assert.equal(defaultDate.body.date, businessDate());
+  assert.equal(defaultDate.body.hours, 2);
+
+  for (const invalid of [
+    {}, { client_id: 1 }, { client_id: 99, hours: 1 }, { client_id: 1, hours: 0 }, { client_id: 1, hours: 25 },
+    { client_id: 1, hours: 'abc' }, { client_id: 1, hours: 1, date: '2025-02-31' }, { client_id: 1, hours: 1, billable: 'yes' }
+  ]) {
+    assert.equal((await request(app).post('/v1/time-entries').send(invalid)).status, 400, JSON.stringify(invalid));
+  }
+
+  const all = await request(app).get('/v1/time-entries');
+  assert.deepEqual(all.body.map((entry) => entry.id), [defaultDate.body.id, created.body.id]);
+  const acme = await request(app).get('/v1/time-entries?client_id=1&from=2025-04-01&to=2025-04-30&page=1&page_size=10');
+  assert.equal(acme.body.total, 1);
+  assert.equal(acme.body.total_hours, 1.5);
+  assert.equal((await request(app).get('/v1/time-entries?billable=false')).body.length, 1);
+  assert.equal((await request(app).get('/v1/time-entries?client_id=abc')).status, 400);
+  assert.equal((await request(app).get('/v1/time-entries?from=yesterday')).status, 400);
+  assert.equal((await request(app).get('/v1/time-entries?page=0')).status, 400);
+
+  const patched = await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ hours: 2.25 });
+  assert.equal(patched.body.hours, 2.25);
+  assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({ hours: null })).status, 400);
+  assert.equal((await request(app).patch(`/v1/time-entries/${created.body.id}`).send({})).status, 400);
+  assert.equal((await request(app).patch('/v1/time-entries/999').send({ hours: 1 })).status, 404);
+  assert.equal((await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, hours: 3 })).status, 400);
+  const replaced = await request(app).put(`/v1/time-entries/${created.body.id}`).send({ client_id: 2, hours: 3, date: '2025-04-02', description: 'Moved' });
+  assert.equal(replaced.body.client_name, 'Northwind');
+
+  const history = await request(app).get('/v1/history?entity_type=time_entry');
+  assert.deepEqual(history.body.items.map((item) => item.action), ['updated', 'updated', 'created', 'created']);
+  assert.equal(history.body.items[0].client_name, 'Northwind');
+
+  assert.equal((await request(app).delete(`/v1/time-entries/${created.body.id}`)).status, 204);
+  assert.equal((await request(app).get(`/v1/time-entries/${created.body.id}`)).status, 404);
+  assert.equal((await request(app).delete(`/v1/time-entries/${created.body.id}`)).status, 404);
+});
+
+test('time entry deletes are soft and the CSV export is one readable row per entry', async () => {
+  const app = createTestApp();
+  await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1.5, description: 'Later, "quoted"', date: '2025-04-02' });
+  await request(app).post('/v1/time-entries').send({ client_id: 2, hours: 2, billable: false, date: '2025-04-01' });
+  const gone = await request(app).post('/v1/time-entries').send({ client_id: 1, hours: 1, date: '2025-04-03' });
+  assert.equal((await request(app).delete(`/v1/time-entries/${gone.body.id}`)).status, 204);
+  assert.equal((await request(app).patch(`/v1/time-entries/${gone.body.id}`).send({ hours: 2 })).status, 404);
+
+  const csv = await request(app).get('/v1/time-entries/csv');
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers['content-type'], /text\/csv/);
+  const lines = csv.text.trim().split('\r\n');
+  assert.equal(lines[0], 'date,client id,client,hours,billable,description,id');
+  assert.equal(lines.length, 3);
+  assert.match(lines[1], /^2025-04-01,2,Northwind,2,no,,[0-9a-f-]{36}$/);
+  assert.match(lines[2], /^2025-04-02,1,Acme Inc\.,1\.5,yes,"Later, ""quoted""",[0-9a-f-]{36}$/);
+  assert.equal((await request(app).get('/v1/time-entries/csv?from=nope')).status, 400);
+});
+
+test('time entry sync is idempotent, resolves conflicts by latest update, and carries deletes', async () => {
+  const app = createTestApp();
+  const uuid = '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11';
+  const entry = { uuid, client_id: 1, date: '2025-05-01', hours: 1.25, description: 'Offline', billable: true, updated_at: '2025-05-01T10:00:00.000Z' };
+
+  const first = await request(app).post('/v1/time-entries/sync').send({ entries: [entry] });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.applied, 1);
+  assert.equal(first.body.entries.length, 1);
+  assert.equal(first.body.entries[0].uuid, uuid);
+  assert.equal(first.body.entries[0].client_name, 'Acme Inc.');
+  assert.equal((await request(app).post('/v1/time-entries/sync').send({ entries: [entry] })).body.applied, 0);
+  assert.equal((await request(app).get('/v1/time-entries')).body.length, 1);
+
+  // An older edit loses; a newer one wins.
+  const stale = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, hours: 9, updated_at: '2025-05-01T09:00:00Z' }] });
+  assert.equal(stale.body.applied, 0);
+  assert.equal(stale.body.entries[0].hours, 1.25);
+  const newer = await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, hours: 2, updated_at: '2025-05-01T11:00:00Z' }] });
+  assert.equal(newer.body.applied, 1);
+  assert.equal((await request(app).get(`/v1/time-entries/${newer.body.entries[0].id}`)).body.hours, 2);
+
+  // Pulling only returns what changed since the cursor, including entries made elsewhere.
+  const cursor = newer.body.server_time;
+  const web = await request(app).post('/v1/time-entries').send({ client_id: 2, hours: 3, date: '2025-05-02' });
+  const pulled = await request(app).post('/v1/time-entries/sync').send({ since: cursor });
+  assert.deepEqual(pulled.body.entries.map((item) => item.id), [web.body.id]);
+
+  // A delete from the server side reaches the client as a tombstone; a delete from the client wins over older edits.
+  assert.equal((await request(app).delete(`/v1/time-entries/${web.body.id}`)).status, 204);
+  const tombstones = await request(app).post('/v1/time-entries/sync').send({ since: cursor });
+  assert.equal(tombstones.body.entries.find((item) => item.id === web.body.id).deleted_at !== null, true);
+  const deleted = await request(app).post('/v1/time-entries/sync').send({ entries: [{ uuid, updated_at: '2025-05-01T12:00:00Z', deleted_at: '2025-05-01T12:00:00Z' }] });
+  assert.equal(deleted.body.applied, 1);
+  assert.equal((await request(app).get('/v1/time-entries')).body.length, 0);
+  assert.equal((await request(app).post('/v1/time-entries/sync').send({ entries: [{ ...entry, updated_at: '2025-05-01T10:30:00Z' }] })).body.applied, 0);
+  // A tombstone for an entry this server never saw is ignored.
+  const unknown = await request(app).post('/v1/time-entries/sync').send({ entries: [{ uuid: '11111111-2222-4333-8444-555555555555', updated_at: '2025-05-01T12:00:00Z', deleted_at: '2025-05-01T12:00:00Z' }] });
+  assert.equal(unknown.body.applied, 0);
+
+  const history = await request(app).get('/v1/history?entity_type=time_entry');
+  assert.ok(history.body.items.some((item) => item.action === 'created'));
+  assert.ok(history.body.items.some((item) => item.action === 'deleted'));
+});
+
+test('time entry sync rejects bad requests without applying anything', async () => {
+  const app = createTestApp();
+  const good = { uuid: '0b7f6c52-3f4e-4f1b-9a52-1f0e5d3c7a11', client_id: 1, date: '2025-05-01', hours: 1, updated_at: '2025-05-01T10:00:00Z' };
+  const future = new Date(Date.now() + 3600_000).toISOString();
+  for (const body of [
+    { entries: 'nope' }, { since: 'yesterday' }, { entries: [null] }, { entries: Array(501).fill(good) },
+    { entries: [good, { ...good, uuid: 'abc' }] }, { entries: [{ ...good, updated_at: '2025-05-01' }] },
+    { entries: [{ ...good, updated_at: future }] }, { entries: [{ ...good, client_id: 99 }] },
+    { entries: [{ ...good, hours: 0 }] }, { entries: [{ ...good, date: '2025-13-01' }] },
+    { entries: [{ ...good, deleted_at: 'whenever' }] }
+  ]) {
+    assert.equal((await request(app).post('/v1/time-entries/sync').send(body)).status, 400, JSON.stringify(body).slice(0, 80));
+  }
+  assert.equal((await request(app).get('/v1/time-entries')).body.length, 0);
+});
