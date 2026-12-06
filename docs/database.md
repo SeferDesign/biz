@@ -70,7 +70,7 @@ you can sign in locally and re-enroll two-factor authentication with your local
 
 ## Refreshing the screenshots
 
-The screenshots in the README come from the demo seed data. To regenerate them:
+The screenshots in `docs/screenshots/` come from the demo seed data. To regenerate them:
 
 ```bash
 npm run docs:screenshots            # asks before wiping the local database
@@ -79,6 +79,5 @@ npm run docs:screenshots -- --yes   # skip the confirmation
 
 This starts the stack if needed, reseeds the local database, restarts the web
 container, captures desktop (full page) and iPhone-sized mobile screenshots of
-key pages into `docs/screenshots/` using Chrome through Playwright, and updates
-the table in the README. It stops without replacing anything if a page fails to
+key pages into `docs/screenshots/` using Chrome through Playwright. It stops without replacing anything if a page fails to
 load. The capture script is `scripts/screenshots.mjs`.

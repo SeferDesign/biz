@@ -18,6 +18,19 @@ jobs:
     # Native arm64 so the t4g images build without QEMU emulation.
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 45
+    services:
+      # Keep in step with MYSQL_VERSION in build.env. Lets the store contract tests run against a real MySQL.
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-root-only --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +62,8 @@ jobs:
       # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
       - name: Test
         run: npm test
+        env:
+          TEST_DATABASE_URL: mysql://root:ci-root-only@127.0.0.1:3306
 
       # default-load keeps CDK's plain `docker build` + `docker push` flow working with the container builder.
       - uses: docker/setup-buildx-action@v4

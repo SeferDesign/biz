@@ -39,6 +39,10 @@ const formats = {
     axis: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
     value: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
   },
+  hours: {
+    axis: new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }),
+    value: new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  },
   number: {
     axis: new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }),
     value: new Intl.NumberFormat('en-US')
@@ -47,5 +51,6 @@ const formats = {
 
 export function chartFormat(name = 'number') {
   const format = formats[name] || formats.number;
-  return { axis: (value) => format.axis.format(value), value: (value) => format.value.format(value) };
+  const suffix = name === 'hours' ? 'h' : '';
+  return { axis: (value) => `${format.axis.format(value)}${suffix}`, value: (value) => `${format.value.format(value)}${suffix}` };
 }

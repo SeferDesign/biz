@@ -74,7 +74,13 @@ const overviewNavigation = [
     iconColor: iconColors.invoices,
     children: [{ href: '/invoices/recurring', label: 'Recurring' }, { href: '/settings/templates', label: 'Templates' }]
   },
-  { href: '/time', label: 'Time', icon: Clock, iconColor: iconColors.time },
+  {
+    href: '/time',
+    label: 'Time',
+    icon: Clock,
+    iconColor: iconColors.time,
+    children: [{ href: '/time/charts', label: 'Charts' }]
+  },
   { href: '/vendors', label: 'Vendors', icon: Building2, iconColor: iconColors.vendors },
   {
     href: '/expenses',

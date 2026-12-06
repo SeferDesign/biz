@@ -33,6 +33,7 @@ const createActions = [
 // Quick views of logged time. Open time is not yet archived on an invoice.
 const timeViews = [
   { label: 'All time', detail: 'Every logged entry', href: '/time' },
+  { label: 'Time charts', detail: 'Calendar, timeline, and client breakdowns', href: '/time/charts' },
   { label: 'Open billable time', detail: 'Ready to invoice', href: '/time?status=open&billing=billable' },
   { label: 'Open unbillable time', detail: 'Not yet archived', href: '/time?status=open&billing=unbillable' },
   { label: 'Archived time', detail: 'Already on an invoice', href: '/time?status=archived' }

@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/routing/app.js';
+import { createMemoryStore } from '../test-support/memory-store.js';
+import { TEST_API_ACCESS_TOKEN, request, createTestApp } from '../test-support/helpers.js';
+
+test('GET /v1/clients starts with the 10 most recent clients by activity', async () => {
+  const store = createMemoryStore();
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN });
+
+  const created = [];
+  for (let offset = 0; offset < 11; offset += 1) {
+    created.push(await store.createClient({ name: `Recent Client ${offset + 1}` }));
+  }
+
+  for (let offset = 0; offset < created.length; offset += 1) {
+    created[offset].created_at = `2026-01-${String(offset + 1).padStart(2, '0')}T00:00:00Z`;
+  }
+
+  const activityInvoice = await store.createInvoice({ client_id: created[0].id, total: 250, date: '2026-02-01' });
+  activityInvoice.created_at = '2026-02-01T00:00:00Z';
+
+  const response = await request(app).get('/v1/clients');
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.slice(0, 10).map((client) => client.id), [
+    created[0].id,
+    created[10].id,
+    created[9].id,
+    created[8].id,
+    created[7].id,
+    created[6].id,
+    created[5].id,
+    created[4].id,
+    created[3].id,
+    created[2].id
+  ]);
+});
+
+test('omni-search finds clients, vendors, expenses, invoices, and line items', async () => {
+  const app = createTestApp();
+
+  const client = await request(app).get('/v1/search?q=acme');
+  const vendorAndExpense = await request(app).get('/v1/search?q=office');
+  const line = await request(app).get('/v1/search?q=development');
+  const invoiceNumber = await request(app).get('/v1/search?q=acmeinc-100001');
+  const year = await request(app).get('/v1/search?q=2025');
+  const empty = await request(app).get('/v1/search?q=nomatch');
+  const tooShort = await request(app).get('/v1/search?q=a');
+
+  assert.equal(client.status, 200);
+  assert.equal(client.body.results[0].type, 'Client');
+  assert.equal(client.body.results[0].href, '/clients/1');
+  assert.deepEqual(vendorAndExpense.body.results.map((item) => item.type), ['Vendor', 'Expense']);
+  assert.equal(line.body.results[0].type, 'Line item');
+  assert.equal(line.body.results[0].href, '/invoices/1');
+  assert.equal(invoiceNumber.body.results[0].type, 'Invoice');
+  assert.equal(invoiceNumber.body.results[0].title, 'acmeinc-100001');
+  assert.equal(year.body.results.find((item) => item.type === 'Year').href, '/years/2025');
+  assert.deepEqual(empty.body.results, []);
+  assert.equal(tooShort.status, 400);
+});
+
+test('clients support one optional parent and reject invalid or cyclic relationships', async () => {
+  const app = createTestApp();
+
+  const parent = await request(app).post('/v1/clients').send({ name: 'Parent Co' });
+  const child = await request(app).post('/v1/clients').send({ name: 'Child Co', parent_id: parent.body.id });
+  assert.equal(parent.status, 201);
+  assert.equal(child.status, 201);
+  assert.equal(child.body.parent_id, parent.body.id);
+
+  const self = await request(app).patch(`/v1/clients/${parent.body.id}`).send({ parent_id: parent.body.id });
+  assert.equal(self.status, 400);
+  assert.equal(self.body.error, 'A client cannot be its own parent');
+
+  const cycle = await request(app).patch(`/v1/clients/${parent.body.id}`).send({ parent_id: child.body.id });
+  assert.equal(cycle.status, 400);
+  assert.equal(cycle.body.error, 'Parent client relationship would create a cycle');
+
+  const cleared = await request(app).patch(`/v1/clients/${child.body.id}`).send({ parent_id: null });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.parent_id, null);
+
+  const missing = await request(app).post('/v1/clients').send({ name: 'Orphan Co', parent_id: 999 });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.body.error, 'Parent client not found');
+});
+
+test('resource lists support pagination without changing unpaged responses', async () => {
+  const app = createTestApp();
+  const clients = await request(app).get('/v1/clients?page=1&page_size=1');
+  const invoices = await request(app).get('/v1/invoices?page=1&page_size=2');
+  const expenses = await request(app).get('/v1/expenses?inactive=true&page=1&page_size=1');
+  const vendors = await request(app).get('/v1/vendors?page=1&page_size=1');
+
+  assert.deepEqual([clients.body.total, clients.body.page, clients.body.pageSize, clients.body.items.length], [2, 1, 1, 1]);
+  assert.deepEqual(invoices.body.items.map((invoice) => invoice.status), ['draft', 'sent']);
+  assert.equal(invoices.body.total, 3);
+  assert.equal(expenses.body.total, 2);
+  assert.equal(expenses.body.items[0].vendor_name, 'Office Depot');
+  assert.equal(vendors.body.total, 2);
+  assert.equal(vendors.body.items[0].expense_count, 1);
+  assert.equal(Array.isArray((await request(app).get('/v1/clients')).body), true);
+  assert.equal((await request(app).get('/v1/invoices?page=0')).status, 400);
+});
