@@ -2038,3 +2038,58 @@ test('an entry stored in the same millisecond as a sync cursor is still delivere
   // Delivering it again is harmless: syncing is idempotent.
   assert.equal((await request(app).post('/v1/time-entries/sync').send({ since: first.body.server_time, entries: pulled.body.entries.map(({ uuid, client_id, date, minutes, updated_at }) => ({ uuid, client_id, date, minutes, updated_at })) })).body.applied, 0);
 });
+
+test('a client or invoice link can neither reach nor see anything about logged time', async () => {
+  const store = createMemoryStore();
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN });
+  // Client 1 has every kind of time and both time settings, marked so a leak is easy to spot.
+  const client = await store.getClient(1);
+  Object.assign(client, { access_token: 'client-link-token', time_billable: false, archive_time_on_invoice: false });
+  (await store.getInvoice(1)).access_token = 'invoice-link-token';
+  const log = (extra) => store.createTimeEntry({ client_id: 1, date: '2025-06-01', time: '09:00', minutes: 90, description: 'SECRET internal note', ...extra });
+  await log({});
+  await log({ billable: false });
+  await log({});
+  await store.archiveTimeEntries(1, 1);
+  await log({});
+
+  // 1. Every time-related route, and the places time could surface, refuse a link token however it is presented.
+  const routes = [
+    ['get', '/v1/time-entries'], ['get', '/v1/time-entries/1'], ['get', '/v1/time-entries/summary'], ['get', '/v1/time-entries/summary?client_id=1'],
+    ['get', '/v1/time-entries/csv'], ['post', '/v1/time-entries/sync'], ['post', '/v1/time-entries'], ['put', '/v1/time-entries/1'],
+    ['patch', '/v1/time-entries/1'], ['delete', '/v1/time-entries/1'], ['get', '/v1/search?q=secret'], ['get', '/v1/history?entity_type=time_entry'],
+    ['get', '/v1/recurring-invoices'], ['post', '/v1/recurring-invoices'], ['get', '/v1/dashboard'], ['patch', '/v1/clients/1'], ['post', '/v1/invoices']
+  ];
+  for (const query of ['access_token=client-link-token', 'access_token=invoice-link-token', 'access_token=wrong']) {
+    for (const [method, path] of routes) {
+      const url = `${path}${path.includes('?') ? '&' : '?'}${query}`;
+      const response = await supertest(app)[method](url).send({ client_id: 1, minutes: 30, entries: [], name: 'x' });
+      assert.equal(response.status, 401, `${method.toUpperCase()} ${url}`);
+      assert.doesNotMatch(JSON.stringify(response.body), /SECRET|billable|archive/i, `${method.toUpperCase()} ${url}`);
+    }
+  }
+
+  // 2. What a link does show carries no time field and no time text, including the client's time settings.
+  const timeWords = /time_?billable|archive|billable|minutes|time_entr|SECRET/i;
+  const views = {
+    'client page': await supertest(app).get('/v1/clients/1?access_token=client-link-token'),
+    'client invoices': await supertest(app).get('/v1/clients/1/invoices?access_token=client-link-token'),
+    'invoice (client link)': await supertest(app).get('/v1/invoices/1?access_token=client-link-token'),
+    'invoice (invoice link)': await supertest(app).get('/v1/invoices/1?access_token=invoice-link-token'),
+    'invoice lines': await supertest(app).get('/v1/invoices/1/lines?access_token=invoice-link-token')
+  };
+  const keysOf = (value) => (Array.isArray(value) ? value.flatMap(keysOf) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]) : []);
+  for (const [name, response] of Object.entries(views)) {
+    assert.equal(response.status, 200, name);
+    assert.doesNotMatch(JSON.stringify(response.body), timeWords, `${name} mentions time`);
+    assert.deepEqual(keysOf(response.body).filter((key) => /time|billable|archive|minute/i.test(key)), [], `${name} has a time field`);
+  }
+  // The client view is exactly the whitelisted fields, so a new column added to clients can never reach a client by accident.
+  assert.deepEqual(Object.keys(views['client page'].body).filter((key) => !['id', 'name', 'contact', 'site_url', 'address1', 'address2', 'city', 'state', 'zipcode', 'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'payment_terms', 'email'].includes(key)), []);
+
+  // 3. The same requests as the signed-in owner do see the time data, so the checks above are not passing for lack of any.
+  const owner = await request(app).get('/v1/time-entries');
+  assert.equal(owner.status, 200);
+  assert.ok(owner.body.length >= 4 && owner.body.some((entry) => entry.description === 'SECRET internal note'));
+  assert.equal((await request(app).get('/v1/clients/1')).body.time_billable, false);
+});

@@ -6,6 +6,16 @@ billable flag. Minutes are what is stored and synced, so totals are exact; the w
 only for display and accepts `90`, `1.5h`, or `1h30m` when you enter a duration. The web app has a **Time** section,
 and `/v1/time-entries` is the API (see `openapi.yaml`).
 
+## Time is internal
+
+Logged time is for you only. Someone who opens a client link or an invoice link can reach only the client, its
+invoices, and one invoice with its lines and payment options. They cannot reach any time route (every `/v1/time-entries`
+route, search, history, recurring invoices, and the dashboard answer `401`), and what they can see is a fixed whitelist of
+fields that includes no time field and none of the client's time settings. The invoice itself still shows what you chose
+to bill, such as an "Hourly Work" line with its hours and rate; nothing says whether time was billable, unbillable, or
+archived. A test (`a client or invoice link can neither reach nor see anything about logged time`) checks all of this
+and fails if a time field is ever added to what a link exposes.
+
 ## Where to find it
 
 - **Web app:** the **Time** section (list with Open/Archived and Billable/Unbillable filters, and the log, detail, and edit
