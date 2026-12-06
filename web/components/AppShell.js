@@ -212,7 +212,7 @@ function Breadcrumbs({ pathname }) {
   );
 }
 
-export default function AppShell({ children, user, avatarUrl }) {
+export default function AppShell({ children, user, avatarUrl, version }) {
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -311,6 +311,12 @@ export default function AppShell({ children, user, avatarUrl }) {
                     <LogOut className="size-4" />
                     {signingOut ? 'Signing out...' : 'Sign out'}
                   </DropdownMenuItem>
+                  {version && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground">Version {version}</div>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </SidebarMenuItem>

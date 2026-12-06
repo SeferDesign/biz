@@ -86,6 +86,7 @@ export class BizStack extends Stack {
           NODE_VERSION_MAJOR: process.env.NODE_VERSION_MAJOR ?? buildEnv.NODE_VERSION_MAJOR,
           TZ: buildEnv.TZ,
           BUILD_ENV: 'prod',
+          APP_VERSION: process.env.APP_VERSION || 'dev',
           ...(target === 'web-production' && { NEXT_PUBLIC_API_URL: `https://${props.apiDomainName}` }),
         },
         ...(ciCache && {

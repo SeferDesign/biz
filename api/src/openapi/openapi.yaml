@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: SeferBiz API
-  version: 1.0.0
+  version: dev # replaced with the release version when the API starts (see src/version.js)
   description: Protected routes accept a user session or the configured API bearer token; login, passkey sign-in, health, and record-tokenized invoice/client reads are public exceptions.
 servers:
   - url: https://api.biz.loc:9443/v1

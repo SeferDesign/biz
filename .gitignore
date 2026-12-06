@@ -13,6 +13,7 @@ __pycache__/
 /docker/certs
 
 # Generated and scratch files
+/.cache
 docs/.screenshots-staging
 *.log
 

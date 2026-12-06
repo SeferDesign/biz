@@ -21,16 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - id: versions
-        run: echo "node=$(sed -n 's/^NODE_VERSION_MAJOR=//p' build.env)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ steps.versions.outputs.node }}
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci --no-audit --no-fund
+      - uses: ./.github/actions/setup
 
       # setup generates the biz.loc certificate and adds biz.loc and api.biz.loc to /etc/hosts (it uses sudo for that).
       - name: Set up local HTTPS

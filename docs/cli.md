@@ -49,16 +49,22 @@ curl -fsSL https://raw.githubusercontent.com/SeferDesign/biz/my-branch/cli/insta
 biz update
 ```
 
-This downloads `cli/install.sh` from the repository (the code on `master`, or `--branch NAME` for another branch or tag),
-shows where it came from, asks before running it, and then the script clones just the `cli/` folder, rebuilds, and replaces
-the installed `biz`. Add `--yes` to skip the question, or `--show` to read the script without running it. It needs no
-saved login, so it still works if something else is broken. The first build takes a minute; later ones reuse a build cache
-in `~/.cache/biz-cli` and take a few seconds. If the script fails, the installed copy is left as it was.
+This downloads `cli/install.sh` from the repository (the copy on `master`), shows where it came from, asks before
+running it, and then the script finds the **latest release**, clones just the `cli/` folder at that tag, rebuilds, and
+replaces the installed `biz`. Add `--yes` to skip the question, or `--show` to read the script without running it. It
+needs no saved login, so it still works if something else is broken. The first build takes a minute; later ones reuse a
+build cache in `~/.cache/biz-cli` and take a few seconds. If the script fails, the installed copy is left as it was.
 
-Things to know: it rebuilds from the latest commit on the branch whether or not the version number changed (the version is
-only for display; if you do change it in `cli/Cargo.toml`, commit the updated `cli/Cargo.lock` too, because the script
-builds with `--locked`). `BIZ_REF`, `BIZ_GIT_URL`, and `CARGO_INSTALL_ROOT` change which branch, repository, and
-install folder the script uses.
+Things to know:
+
+- `biz --version` prints the release it was built from, for example `biz 2026.12.001`. Releases are numbered
+  `YYYY.MM.NNN` (see [Releases](operations.md#releases-and-versions)); the number is passed to the build by the install
+  script, so `Cargo.toml` keeps an ordinary placeholder version and never needs bumping.
+- Until the first release exists, and for `--branch NAME` (a branch or a tag), it builds that branch instead. A build from
+  a branch reports `dev-<commit>`, and a plain `cargo build` or `npm run cli:install` reports `0.1.0-dev`.
+- `BIZ_REF`, `BIZ_GIT_URL`, and `CARGO_INSTALL_ROOT` change which branch or tag, repository, and install folder the script
+  uses. If you change a dependency in `cli/Cargo.toml`, commit the updated `cli/Cargo.lock` too, because the script
+  builds with `--locked`.
 
 ## Sign in
 

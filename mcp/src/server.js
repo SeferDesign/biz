@@ -80,7 +80,7 @@ export function createMcpServer({
 } = {}) {
   const server = new McpServer({
     name: 'seferbiz-api',
-    version: '1.0.0'
+    version: process.env.APP_VERSION || 'dev'
   });
 
   server.registerTool('biz_api_request', {

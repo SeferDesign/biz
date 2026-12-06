@@ -27,6 +27,7 @@ import { hashSessionToken } from '../auth/session.js';
 import { createMcpHttpHandler } from '@seferbiz/mcp/src/http.js';
 import { createStripeClient } from '../payments/stripe.js';
 import { sendPaymentNotification as deliverPaymentNotification } from '../email/payment-notification-mailer.js';
+import { appVersion } from '../version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -187,6 +188,7 @@ export function createApp({
   const openApiDocument = yaml.parse(
     fs.readFileSync(path.join(__dirname, '../openapi/openapi.yaml'), 'utf8')
   );
+  openApiDocument.info.version = appVersion;
 
   if (buildEnv === 'local') {
     app.get('/v1/openapi.json', (req, res) => {
@@ -195,7 +197,7 @@ export function createApp({
 
     app.use('/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
   }
-  app.get('/v1/health', (req, res) => res.json({ status: 'ok', service: 'api' }));
+  app.get('/v1/health', (req, res) => res.json({ status: 'ok', service: 'api', version: appVersion }));
   const authenticationMiddleware = createAuthenticationMiddleware(store, apiAccessToken);
   app.use('/v1', (req, res, next) => {
     if (req.method === 'POST' && [

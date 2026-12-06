@@ -57,3 +57,34 @@ MySQL if the data volume is not mounted, rather than starting it on the stale ol
 unmount `/opt/biz/data`, swap the attached volume (CloudFormation owns the attachment, so update the stack to point at
 the new volume or restore into the existing one by detaching it first), mount it, and start `biz-mysql`. For most
 incidents, `cdk/host/restore.sh` with the latest S3 dump is simpler.
+
+## Releases and versions
+
+Every deploy of the default branch is a release, numbered **`YYYY.MM.NNN`**: the year and month (UTC) and the count of
+releases made that month, zero-padded to three digits (`2026.12.001`, `2026.12.002`, and `2027.01.001` for the next
+month). `scripts/next-version.mjs` picks the number: one more than the highest tag already made for the month.
+
+The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in four steps:
+
+1. `verify` (the CI workflow: lint, the CDK type-check, and every test, including the MySQL store tests) and `audit` run
+   side by side.
+2. `deploy` works out the version, passes it to the image build as `APP_VERSION`, and deploys.
+3. `release` runs only if the deploy succeeded. It creates the tag and a GitHub Release with generated notes, pointing at
+   the commit that was deployed.
+4. A manual run of the workflow from another branch deploys as `dev-<commit>` and does not tag anything.
+
+Where the version shows up:
+
+| Where | How |
+| --- | --- |
+| API | `GET /v1/health` (`version`) and the OpenAPI document (`info.version`) |
+| Web app | `GET /healthz` (`version`) and the account menu in the sidebar (**Version ...**) |
+| MCP server | the server version it reports when a client connects |
+| `biz` command line tool | `biz --version`; `biz update` installs the latest release (see [cli.md](cli.md)) |
+
+Locally and in tests the version is `dev`. The `package.json` and `Cargo.toml` versions are placeholders, not the release
+number: npm and Cargo only accept semver, which forbids the leading zeros in `2026.03.001`.
+
+A new release number changes only the last layer of each image (`ARG APP_VERSION` sits after the dependency install and
+the Next.js build in the Dockerfile), so it does not slow the build, but it does mean every deploy replaces the running
+containers.

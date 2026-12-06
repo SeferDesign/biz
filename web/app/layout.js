@@ -27,7 +27,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <AppShell user={session.data?.user} avatarUrl={avatarUrl}>{children}</AppShell>
+        <AppShell user={session.data?.user} avatarUrl={avatarUrl} version={process.env.APP_VERSION || 'dev'}>{children}</AppShell>
         <Toaster />
       </body>
     </html>

@@ -42,7 +42,9 @@ pub fn check_script(text: &str) -> Result<()> {
 }
 
 pub fn run(out: &Out, options: Options) -> Result<()> {
-    let reference = options.branch.or_else(|| std::env::var("BIZ_REF").ok()).filter(|branch| !branch.is_empty()).unwrap_or_else(|| DEFAULT_REF.to_string());
+    // Without a branch or tag the install script installs the latest release; the script itself is read from master.
+    let requested = options.branch.or_else(|| std::env::var("BIZ_REF").ok()).filter(|branch| !branch.is_empty());
+    let reference = requested.clone().unwrap_or_else(|| DEFAULT_REF.to_string());
     let repo = std::env::var("BIZ_REPO").ok().filter(|repo| !repo.is_empty()).unwrap_or_else(|| REPO.to_string());
     let url = options.url.or_else(|| std::env::var("BIZ_UPDATE_URL").ok()).filter(|url| !url.is_empty()).unwrap_or_else(|| script_url(&repo, &reference));
 
@@ -63,7 +65,8 @@ pub fn run(out: &Out, options: Options) -> Result<()> {
         return Ok(());
     }
     out.say(format!("This will download and run the install script from {url} ({} lines).", script.lines().count()));
-    out.say(format!("It builds biz from the {reference} branch with cargo and replaces the installed copy. Read it first with `biz update --show`."));
+    let what = requested.as_ref().map_or_else(|| "the latest release".to_string(), |name| format!("{name} (a branch or tag)"));
+    out.say(format!("It builds biz from {what} with cargo and replaces the installed copy. Read it first with `biz update --show`."));
     if !options.yes {
         if out.json {
             return Err(coded("invalid_input", "pass --yes to run the install script: --json never asks questions"));
@@ -77,18 +80,23 @@ pub fn run(out: &Out, options: Options) -> Result<()> {
             return Ok(());
         }
     }
-    let output = run_script(&script, &reference, out.json)?;
-    out.done("", json!({ "updated": true, "url": url, "reference": reference, "output": output }));
+    let output = run_script(&script, requested.as_deref(), out.json)?;
+    out.done("", json!({ "updated": true, "url": url, "reference": requested, "output": output }));
     Ok(())
 }
 
 /// Runs the script with bash, from a private temporary file. People share this terminal and see its progress; for
 /// programs the output is captured instead, so stdout stays a single JSON object.
-fn run_script(script: &str, reference: &str, capture: bool) -> Result<String> {
+fn run_script(script: &str, reference: Option<&str>, capture: bool) -> Result<String> {
     let path = std::env::temp_dir().join(format!("biz-install-{}.sh", std::process::id()));
     write_private(&path, script)?;
     let mut command = Command::new("bash");
-    command.arg(&path).env("BIZ_REF", reference);
+    command.arg(&path);
+    match reference {
+        Some(name) => command.env("BIZ_REF", name),
+        // A BIZ_REF in the environment that was empty would otherwise pin the script to nothing.
+        None => command.env_remove("BIZ_REF"),
+    };
     let result = if capture {
         command.output().map(|output| {
             let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
@@ -143,11 +151,16 @@ mod tests {
 
     #[test]
     fn a_script_runs_and_a_failure_is_reported() {
-        run_script("#!/usr/bin/env bash\nexit 0\n", "master", false).unwrap();
+        run_script("#!/usr/bin/env bash\nexit 0\n", None, false).unwrap();
         // Captured for programs: both streams come back, and a failure names the tail of the output.
-        assert_eq!(run_script("#!/usr/bin/env bash\necho hello; echo oops >&2\n", "master", true).unwrap(), "hello\noops\n");
-        let message = run_script("#!/usr/bin/env bash\necho trouble >&2; exit 3\n", "master", true).unwrap_err().to_string();
+        assert_eq!(run_script("#!/usr/bin/env bash\necho hello; echo oops >&2\n", None, true).unwrap(), "hello\noops\n");
+        let message = run_script("#!/usr/bin/env bash\necho trouble >&2; exit 3\n", None, true).unwrap_err().to_string();
         assert!(message.contains("install script failed") && message.contains('3') && message.contains("trouble"), "{message}");
+        // The install script is told which branch or tag to build only when one was asked for; otherwise it picks the latest release.
+        // (Kept in this test: the temporary file is named after the process, so scripts cannot run in parallel tests.)
+        let show = "#!/usr/bin/env bash\necho \"ref=${BIZ_REF-unset}\"\n";
+        assert_eq!(run_script(show, None, true).unwrap(), "ref=unset\n");
+        assert_eq!(run_script(show, Some("2026.12.001"), true).unwrap(), "ref=2026.12.001\n");
         // The temporary file is cleaned up either way.
         assert!(!std::env::temp_dir().join(format!("biz-install-{}.sh", std::process::id())).exists());
     }
