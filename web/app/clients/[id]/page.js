@@ -62,12 +62,43 @@ export default async function ClientDetailPage({ params, searchParams }) {
     ['Open unbillable time', <Link className="table-link" href={timeLink('status=open&billing=unbillable')} key="open-unbillable">{formatHours(openUnbillable)} h</Link>],
     ['Archived time', <Link className="table-link" href={timeLink('status=archived')} key="archived">
       {formatHours(time?.archived_billable_minutes ?? 0)} h billable · {formatHours(time?.archived_unbillable_minutes ?? 0)} h unbillable
-    </Link>]
+    </Link>],
+    ['Time is billable', settingOn(client.time_billable) ? 'Yes' : 'No'],
+    ['Archive time on invoices', settingOn(client.archive_time_on_invoice) ? 'Yes' : 'No']
   ];
   const address = formatMailingAddress(client);
-	const billingEmails = [client.email_accounting, client.email_accounting_2, client.email_accounting_3, client.email]
-	.filter((value, index, all) => value && all.indexOf(value) === index);
-  const billingEmailsDisplay = billingEmails.join(', ');
+  // The accounting emails read as one list, like the one field on the form: the first is the billing email.
+  const accountingEmails = [client.email_accounting, client.email_accounting_2, client.email_accounting_3, client.email]
+    .filter((value, index, all) => value && all.indexOf(value) === index);
+  const accountingEmailsDisplay = accountingEmails.length ? accountingEmails.map((email, index) => (
+    <div key={email}>{email}{index === 0 && accountingEmails.length > 1 && <span className="font-normal text-muted-foreground"> · billing</span>}</div>
+  )) : null;
+  const internal = (items) => (accessToken ? [] : items);
+  // The same groups as the edit form.
+  const sections = [
+    { title: 'Main info', items: [
+      ...(parent ? [['Parent', <Link className="table-link" href={`/clients/${parent.id}`}>{parent.name}</Link>]] : []),
+      ...(childClients.length ? [['Child Organizations', childClients.map((child, index) => (
+        <span key={child.id}>{index > 0 ? ', ' : null}<Link className="table-link" href={`/clients/${child.id}`}>{child.name}</Link></span>
+      ))]] : []),
+      ['Contact', client.contact],
+      ['Accounting emails', accountingEmailsDisplay],
+      ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : emptyValue],
+      ...internal([['Federal EIN', client.federalein]]),
+      ['Address', address ? <address className="whitespace-pre-line not-italic">{address}</address> : null],
+      ...internal(client.international ? [['International client', 'Yes']] : []),
+      ...internal(client.intinfo ? [['International billing information', client.intinfo]] : [])
+    ] },
+    { title: accessToken ? 'Balance' : 'Payment terms', items: [
+      ...internal([
+        ['Hourly rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue],
+        ['Payment terms', client.payment_terms || 'Net 15'],
+        ['Preferred payment method', client.preferred_paymenttype]
+      ]),
+      ['Outstanding balance', outstandingBalance]
+    ] },
+    { title: 'Time options', items: timeItems }
+  ];
 
   return (
     <>
@@ -76,31 +107,13 @@ export default async function ClientDetailPage({ params, searchParams }) {
         <div><h1>{client.name || 'Unnamed client'}</h1></div>
         {!accessToken && (
           <div className="heading-actions">
-            <NewButton href={`/time/new?client_id=${encodeURIComponent(client.id)}`} label="Log Time" />
+            <NewButton href={`/time/new?client_id=${encodeURIComponent(client.id)}`} label="Log Time" className="bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-600 dark:hover:bg-cyan-700" />
             <NewButton href={`/invoices/new?client_id=${encodeURIComponent(client.id)}`} label="New Invoice" />
             <ResourceActions editHref={`/clients/${client.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/clients/${client.id}`} returnTo="/clients" label="client" />
           </div>
         )}
       </div>
-      <DetailGrid hideHeading={Boolean(accessToken)} items={[
-        ...(parent ? [['Parent', <Link className="table-link" href={`/clients/${parent.id}`}>{parent.name}</Link>]] : []),
-        ...(childClients.length ? [['Child Organizations', childClients.map((child, index) => (
-          <span key={child.id}>{index > 0 ? ', ' : null}<Link className="table-link" href={`/clients/${child.id}`}>{child.name}</Link></span>
-        ))]] : []),
-        ['Contact', client.contact],
-        [`Billing email${billingEmails.length > 1 ? 's' : ''}`, billingEmailsDisplay],
-        ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : emptyValue],
-        ['Address', address ? <address className="whitespace-pre-line not-italic">{address}</address> : null],
-        ['Outstanding balance', outstandingBalance],
-        ...timeItems,
-        ...(accessToken ? [] : [
-          ['Preferred payment', client.preferred_paymenttype],
-          ['Payment terms', client.payment_terms || 'Net 15'],
-          ['Current rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue],
-          ['Time is billable', settingOn(client.time_billable) ? 'Yes' : 'No'],
-          ['Archive time on invoices', settingOn(client.archive_time_on_invoice) ? 'Yes' : 'No']
-        ])
-      ]} />
+      <DetailGrid hideHeading={Boolean(accessToken)} sections={sections} />
       {!accessToken && <ClientPortalLinkPanel clientId={client.id} initialAccessToken={client.access_token} />}
       <section className="detail-section">
         <div className="section-heading"><h2>Invoices</h2></div>
