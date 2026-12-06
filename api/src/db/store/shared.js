@@ -37,14 +37,14 @@ export const recurringExpenseFields = [
 ];
 
 export const recurringInvoiceFields = [
-  'name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'currency', 'description',
+  'name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'archive_time', 'currency', 'description',
   'line_items', 'start_date', 'end_date', 'next_date', 'active'
 ];
 
 export function presentRecurringInvoiceRule(row) {
   if (!row) return row;
   const lineItems = typeof row.line_items === 'string' ? JSON.parse(row.line_items) : row.line_items;
-  return { ...row, last_day: Boolean(row.last_day), active: Boolean(row.active), line_items: lineItems ?? [] };
+  return { ...row, last_day: Boolean(row.last_day), archive_time: Boolean(row.archive_time), active: Boolean(row.active), line_items: lineItems ?? [] };
 }
 
 export const dateOnly = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);

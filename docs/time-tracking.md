@@ -17,8 +17,11 @@ Every entry is **billable** or **unbillable** (retainer clients, internal time),
   client's open time, billable and unbillable**, so the client's open totals go back to zero. Nothing is deleted: the
   entries keep their history, deleting the invoice reopens them, and `invoice_id` shows which invoice archived each one.
 - A client's **Archive time when an invoice is created** setting (on by default) sets that checkbox's starting value.
-  Invoices created through the API only archive time when they send `archive_time: true`, and recurring invoices never
-  touch logged time.
+  Invoices created through the API only archive time when they send `archive_time: true`.
+- A **recurring invoice rule** has the same option, `archive_time`. A new rule starts with the client's setting (the form
+  shows it checked or not accordingly; through the API it is the default when you leave it out), and each invoice the rule
+  creates archives the client's open time dated up to the invoice date. Rules that existed before this option keep leaving
+  time open.
 - A new invoice for a client with open, billable time starts with a first line item, "Hourly Work", for that time
   rounded up to the next half hour (at least 1 hour).
 - `GET /v1/time-entries/summary` returns each client's open and archived minutes, billable and unbillable.

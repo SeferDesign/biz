@@ -122,7 +122,9 @@ export function recurringExpenseFields(vendors) {
 
 const ordinal = (day) => `${day}${['th', 'st', 'nd', 'rd'][(day % 100 >= 11 && day % 100 <= 13) || day % 10 > 3 ? 0 : day % 10]}`;
 
-export function recurringInvoiceFields(clients) {
+// followClientDefault (a new rule): "Archive time" starts as the chosen client's "Archive time on invoices" setting and follows
+// it when the client changes.
+export function recurringInvoiceFields(clients, { followClientDefault = false } = {}) {
   return [
     { name: 'name', label: 'Name', required: true, helpText: 'For your own reference, e.g. "Monthly retainer".' },
     { name: 'client_id', label: 'Client', type: 'relation', required: true, options: clients.map((client) => ({ value: client.id, label: client.name, rate: client.currentrate })) },
@@ -135,6 +137,14 @@ export function recurringInvoiceFields(clients) {
       { value: 'draft', label: 'Create as a draft' },
       { value: 'send', label: 'Create and email to the client' }
     ] },
+    {
+      name: 'archive_time', label: 'Logged time', type: 'checkbox', defaultValue: true, wide: true,
+      helpText: 'Archive the client\u2019s open time on each invoice this creates (time dated up to the invoice date)',
+      ...(followClientDefault ? {
+        dependsOn: 'client_id',
+        defaultsByValue: Object.fromEntries(clients.map((client) => [String(client.id), settingOn(client.archive_time_on_invoice)]))
+      } : {})
+    },
     { name: 'currency', label: 'Currency', defaultValue: 'USD' },
     { name: 'start_date', label: 'First eligible date', type: 'date', required: true },
     { name: 'end_date', label: 'Last eligible date (optional)', type: 'date' },

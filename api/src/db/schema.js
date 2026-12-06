@@ -435,13 +435,23 @@ async function clientTimeDefaults(database) {
   }
 }
 
+// Whether each invoice a recurring rule creates archives the client's open time. Rules that already exist keep leaving
+// time open, as they always have; new rules choose (the web form starts it from the client's setting).
+async function recurringInvoiceArchiveTime(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'recurring_invoice_rules' AND COLUMN_NAME = 'archive_time'`
+  );
+  if (!columns.length) await database.query('ALTER TABLE recurring_invoice_rules ADD COLUMN archive_time BOOLEAN NOT NULL DEFAULT FALSE AFTER delivery');
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
   { id: '0003_time_entries_minutes_and_billing', up: timeEntriesInMinutes },
   { id: '0004_time_entries_time_of_day', up: timeEntryTimeOfDay },
   { id: '0005_client_bill_time_default', up: clientTimeBillingDefault },
-  { id: '0006_client_time_defaults', up: clientTimeDefaults }
+  { id: '0006_client_time_defaults', up: clientTimeDefaults },
+  { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

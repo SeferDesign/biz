@@ -61,11 +61,20 @@ async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoi
     entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice
   });
   let error = null;
+  if (rule.archive_time) {
+    // Archive the client's open time up to the invoice date, so time logged after it (a late catch-up run) stays open.
+    try {
+      await store.archiveTimeEntries(rule.client_id, invoice.id, { through: runDate });
+    } catch (cause) {
+      error = `Invoice #${invoice.id} was created but its time could not be archived: ${cause.message}`;
+    }
+  }
   if (rule.delivery === 'send') {
     try {
       await emailInvoice(store, invoice.id, sendInvoiceEmail);
     } catch (cause) {
-      error = `Invoice #${invoice.id} was created but not sent: ${cause.message}`;
+      const notSent = `Invoice #${invoice.id} was created but not sent: ${cause.message}`;
+      error = error ? `${error}; ${notSent}` : notSent;
     }
   }
   return { invoice_id: invoice.id, error };

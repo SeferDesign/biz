@@ -701,8 +701,9 @@ export function createMemoryStore() {
       return timeEntries.filter((entry) => !since || entry.changed_at > new Date(since).toISOString())
         .toSorted((left, right) => left.changed_at.localeCompare(right.changed_at) || left.id - right.id).map(withClientName);
     },
-    async archiveTimeEntries(clientId, invoiceId) {
-      const entries = timeEntries.filter((entry) => entry.client_id === Number(clientId) && !entry.invoice_id && !entry.deleted_at);
+    async archiveTimeEntries(clientId, invoiceId, { through } = {}) {
+      const entries = timeEntries.filter((entry) => entry.client_id === Number(clientId) && !entry.invoice_id && !entry.deleted_at &&
+        (!through || entry.date <= through));
       for (const entry of entries) Object.assign(entry, { invoice_id: Number(invoiceId), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
       return entries.length;
     },

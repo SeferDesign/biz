@@ -1012,6 +1012,9 @@ paths:
                   enum: [draft, send]
                   default: draft
                   description: draft creates the invoice only; send also emails it to the client.
+                archive_time:
+                  type: boolean
+                  description: Archive the client's open time (billable or not, dated up to the invoice date) on each invoice this rule creates. Defaults to the client's archive_time_on_invoice setting when the rule is created.
                 currency:
                   type: string
                   default: USD
@@ -1551,7 +1554,7 @@ components:
         archive_time_on_invoice:
           type: boolean
           default: true
-          description: The starting value of the archive-time option when creating an invoice for this client in the web app. Invoices created through the API only archive time when they send archive_time true.
+          description: The starting value of the archive-time option when creating an invoice for this client in the web app. Invoices created through the API only archive time when they send archive_time true. A new recurring invoice rule starts with this value as its own archive_time.
         city:
           type: string
         state:

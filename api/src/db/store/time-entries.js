@@ -79,13 +79,15 @@ export const timeEntriesMethods = {
     return this.getTimeEntryByUuid(entry.uuid);
   },
 
-  // Archives all of a client's open time, billable or not, on this invoice. Returns how many entries changed.
-  async archiveTimeEntries(clientId, invoiceId) {
+  // Archives all of a client's open time, billable or not, on this invoice. With `through` (YYYY-MM-DD) only entries dated
+  // on or before it are archived, so a late catch-up run cannot swallow time logged after its invoice date. Returns how
+  // many entries changed.
+  async archiveTimeEntries(clientId, invoiceId, { through } = {}) {
     const stamp = now();
     const [result] = await this.database.execute(
       `UPDATE time_entries SET invoice_id = ?, updated_at = ?, changed_at = ?
-       WHERE client_id = ? AND invoice_id IS NULL AND deleted_at IS NULL`,
-      [invoiceId, stamp, stamp, clientId]
+       WHERE client_id = ? AND invoice_id IS NULL AND deleted_at IS NULL${through ? ' AND date <= ?' : ''}`,
+      [invoiceId, stamp, stamp, clientId, ...(through ? [through] : [])]
     );
     return result.affectedRows;
   },

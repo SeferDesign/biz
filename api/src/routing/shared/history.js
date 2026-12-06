@@ -1,7 +1,7 @@
 const numericFields = new Set([
   'account', 'client_id', 'parent_id', 'cost', 'goal_year', 'hours', 'id', 'minutes', 'rate', 'recurring_rule_id', 'taxrate', 'total', 'vendor_id', 'year'
 ]);
-const booleanFields = new Set(['active', 'archive_time_on_invoice', 'billable', 'time_billable', 'discount', 'hourly', 'international', 'is_planned', 'last_day', 'paid']);
+const booleanFields = new Set(['active', 'archive_time', 'archive_time_on_invoice', 'billable', 'time_billable', 'discount', 'hourly', 'international', 'is_planned', 'last_day', 'paid']);
 
 export const historyFields = {
   client: ['parent_id', 'name', 'contact', 'site_url', 'logo', 'address1', 'address2', 'zipcode', 'city', 'state',
@@ -11,7 +11,7 @@ export const historyFields = {
   invoiceLine: ['description', 'hours', 'rate', 'total', 'hourly', 'discount'],
   expense: ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'],
   recurringExpense: ['name', 'vendor_id', 'cost', 'account', 'interval_unit', 'interval_count', 'start_date', 'end_date'],
-  recurringInvoice: ['name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'currency', 'description',
+  recurringInvoice: ['name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'archive_time', 'currency', 'description',
     'line_items', 'start_date', 'end_date', 'active'],
   timeEntry: ['client_id', 'date', 'time', 'minutes', 'description', 'billable'],
   vendor: ['name', 'category', 'notes'],

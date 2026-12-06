@@ -6,7 +6,7 @@ import { firstInvoiceRunDate, runTimePattern } from '../../recurring/invoice-sch
 
 const deliveries = new Set(['draft', 'send']);
 const editableFields = new Set([
-  'name', 'client_id', 'day_of_month', 'run_time', 'delivery', 'currency', 'description',
+  'name', 'client_id', 'day_of_month', 'run_time', 'delivery', 'archive_time', 'currency', 'description',
   'line_items', 'start_date', 'end_date', 'active'
 ]);
 const scheduleFields = ['day_of_month', 'run_time', 'start_date', 'end_date'];
@@ -29,6 +29,7 @@ function validateRule(input) {
   }
   if (typeof input.run_time !== 'string' || !runTimePattern.test(input.run_time)) return 'Time must use HH:MM (24-hour)';
   if (!deliveries.has(input.delivery)) return 'Delivery must be "draft" or "send"';
+  if (typeof input.archive_time !== 'boolean') return 'Archive time must be true or false';
   if (typeof input.currency !== 'string' || input.currency.length !== 3) return 'Currency must be a three-letter code';
   if (input.description !== null && input.description !== undefined && typeof input.description !== 'string') {
     return 'Description must be text';
@@ -65,6 +66,13 @@ function normalizeRule(input) {
   return normalized;
 }
 
+// A new rule archives the client's open time the way the client usually does when an invoice is created (on unless the
+// client opted out), unless the request says otherwise.
+async function archiveTimeDefault(store, clientId) {
+  const setting = clientId ? (await store.getClient(clientId))?.archive_time_on_invoice : undefined;
+  return !(setting === false || setting === 0);
+}
+
 export default function recurringInvoicesRouter(store) {
   const router = Router();
 
@@ -90,6 +98,7 @@ export default function recurringInvoicesRouter(store) {
     const input = normalizeRule({
       delivery: 'draft', currency: 'USD', run_time: '09:00', active: true, line_items: [], ...req.body
     });
+    if (input.archive_time === undefined) input.archive_time = await archiveTimeDefault(store, input.client_id);
     const error = validateRule(input);
     if (error) return res.status(400).json({ error });
     if (!await store.hasClient(input.client_id)) return res.status(400).json({ error: 'Client not found' });
