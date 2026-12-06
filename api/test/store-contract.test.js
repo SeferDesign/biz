@@ -1,0 +1,229 @@
+// Runs the same store assertions against the in-memory store the API tests use and, when TEST_DATABASE_URL is set,
+// against a real MySQL. That keeps the in-memory store honest: if it drifts from the SQL in src/db/store, a test here fails.
+//
+//   TEST_DATABASE_URL=mysql://root:password@127.0.0.1:3306 npm test --workspace @seferbiz/api
+//
+// The URL needs a user that can create and drop databases. Each run uses its own throwaway database, so the database
+// named in the URL (if any) is never touched.
+import test, { after, before, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createPool } from '../src/db/pool.js';
+import { initializeSchema } from '../src/db/schema.js';
+import { MySqlStore } from '../src/db/store.js';
+import { createMemoryStore } from '../test-support/memory-store.js';
+
+const adminUrl = process.env.TEST_DATABASE_URL;
+
+const backends = [{ name: 'memory store', open: async () => ({ store: createMemoryStore(), close: async () => {} }) }];
+if (adminUrl) {
+  backends.push({
+    name: 'MySQL store',
+    async open() {
+      const databaseName = `biz_test_${randomBytes(6).toString('hex')}`;
+      const admin = createPool(adminUrl);
+      await admin.query(`CREATE DATABASE \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+      const url = new URL(adminUrl);
+      url.pathname = `/${databaseName}`;
+      const pool = createPool(url.toString());
+      await initializeSchema(pool);
+      return {
+        store: new MySqlStore(pool),
+        async close() {
+          await pool.end();
+          await admin.query(`DROP DATABASE \`${databaseName}\``);
+          await admin.end();
+        }
+      };
+    }
+  });
+} else {
+  test('MySQL store contract tests are skipped without TEST_DATABASE_URL', { skip: 'set TEST_DATABASE_URL to run them' }, () => {});
+}
+
+// One database per backend, shared by its tests, so every test makes its own clients and looks only at them.
+for (const backend of backends) {
+  describe(backend.name, () => {
+    let store;
+    let close;
+    before(async () => { ({ store, close } = await backend.open()); });
+    after(async () => { await close(); });
+
+    const newClient = (input = {}) => store.createClient({ name: `Client ${randomUUID().slice(0, 8)}`, ...input });
+    const log = (clientId, input = {}) => store.createTimeEntry({ client_id: clientId, date: '2026-03-10', minutes: 60, ...input });
+    const sync = (input) => store.saveSyncedTimeEntry({ uuid: randomUUID(), date: '2026-03-10', minutes: 30, billable: true, ...input });
+    const ids = (entries) => entries.map((entry) => entry.id);
+
+    test('clients can be created, updated, and deleted', async () => {
+      const created = await newClient({ name: 'Acme', payment_terms: 'Net 30' });
+      assert.equal(created.name, 'Acme');
+      assert.equal(created.payment_terms, 'Net 30');
+      const updated = await store.updateClient(created.id, { name: 'Acme Inc.' });
+      assert.equal(updated.name, 'Acme Inc.');
+      assert.equal(updated.payment_terms, 'Net 30');
+      assert.equal(await store.hasClient(created.id), true);
+      assert.equal(await store.deleteClient(created.id), true);
+      assert.equal(await store.hasClient(created.id), false);
+      assert.equal(await store.deleteClient(created.id), false);
+    });
+
+    test('time entries are created with defaults, show their client, and can be edited', async () => {
+      const client = await newClient({ name: 'Billable Co' });
+      const entry = await log(client.id, { description: 'Wireframes' });
+      assert.equal(entry.client_name, 'Billable Co');
+      assert.equal(entry.minutes, 60);
+      assert.equal(entry.date, '2026-03-10');
+      assert.equal(entry.description, 'Wireframes');
+      assert.equal(Boolean(entry.billable), true);
+      assert.equal(entry.invoice_id ?? null, null);
+      assert.equal(entry.deleted_at ?? null, null);
+      assert.match(entry.uuid, /^[0-9a-f-]{36}$/);
+      assert.ok(Number.isFinite(Date.parse(entry.updated_at)));
+      assert.equal('changed_at' in entry, false);
+
+      const edited = await store.updateTimeEntry(entry.id, { minutes: 90, billable: false });
+      assert.equal(edited.minutes, 90);
+      assert.equal(edited.billable, false);
+      assert.equal(edited.description, 'Wireframes');
+      assert.equal(edited.uuid, entry.uuid);
+    });
+
+    test('deleting a time entry hides it from reads but leaves a tombstone for sync', async () => {
+      const client = await newClient();
+      const entry = await log(client.id);
+      assert.equal(await store.deleteTimeEntry(entry.id), true);
+      assert.equal(await store.deleteTimeEntry(entry.id), false);
+      assert.equal(await store.getTimeEntry(entry.id), undefined);
+      assert.deepEqual((await store.listTimeEntries({ clientId: client.id })).items, []);
+      const tombstone = await store.getTimeEntryByUuid(entry.uuid);
+      assert.ok(Number.isFinite(Date.parse(tombstone.deleted_at)));
+      assert.ok(ids((await store.listTimeEntryChanges()).filter((item) => item.client_id === client.id)).includes(entry.id));
+    });
+
+    test('time entry lists filter, order newest first, page, and total all matches', async () => {
+      const client = await newClient();
+      const other = await newClient();
+      const early = await log(client.id, { date: '2026-01-05', minutes: 15 });
+      const middle = await log(client.id, { date: '2026-02-05', minutes: 30, billable: false });
+      const late = await log(client.id, { date: '2026-03-05', minutes: 45 });
+      await log(other.id, { date: '2026-02-06', minutes: 600 });
+
+      const all = await store.listTimeEntries({ clientId: client.id });
+      assert.deepEqual(ids(all.items), [late.id, middle.id, early.id]);
+      assert.equal(all.total, 3);
+      assert.equal(all.total_minutes, 90);
+
+      const range = await store.listTimeEntries({ clientId: client.id, from: '2026-02-01', to: '2026-02-28' });
+      assert.deepEqual(ids(range.items), [middle.id]);
+      const unbillable = await store.listTimeEntries({ clientId: client.id, billable: false });
+      assert.deepEqual(ids(unbillable.items), [middle.id]);
+      const billable = await store.listTimeEntries({ clientId: client.id, billable: true });
+      assert.deepEqual(ids(billable.items), [late.id, early.id]);
+
+      const page = await store.listTimeEntries({ clientId: client.id, pageSize: 2, offset: 1 });
+      assert.deepEqual(ids(page.items), [middle.id, early.id]);
+      assert.equal(page.total, 3);
+      assert.equal(page.total_minutes, 90);
+    });
+
+    test('archiving time on an invoice, releasing it, and the per-client summary agree', async () => {
+      const client = await newClient();
+      const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 100 });
+      const march = await log(client.id, { date: '2026-03-10', minutes: 60 });
+      const retainer = await log(client.id, { date: '2026-03-20', minutes: 30, billable: false });
+      const april = await log(client.id, { date: '2026-04-02', minutes: 120 });
+      const deleted = await log(client.id, { date: '2026-03-11', minutes: 500 });
+      await store.deleteTimeEntry(deleted.id);
+
+      const summary = async () => (await store.getTimeSummary({ clientId: client.id }))[0];
+      assert.deepEqual({ ...(await summary()), client_id: undefined, client_name: undefined }, {
+        client_id: undefined, client_name: undefined,
+        open_billable_minutes: 180, open_billable_entries: 2, open_unbillable_minutes: 30, open_unbillable_entries: 1,
+        archived_billable_minutes: 0, archived_unbillable_minutes: 0
+      });
+
+      // `through` keeps time logged after the invoice date open, and deleted entries are never archived.
+      assert.equal(await store.archiveTimeEntries(client.id, invoice.id, { through: '2026-03-31' }), 2);
+      assert.equal((await store.getTimeEntry(march.id)).invoice_id, invoice.id);
+      assert.equal((await store.getTimeEntry(april.id)).invoice_id ?? null, null);
+      const archived = await summary();
+      assert.equal(archived.open_billable_minutes, 120);
+      assert.equal(archived.archived_billable_minutes, 60);
+      assert.equal(archived.archived_unbillable_minutes, 30);
+      assert.deepEqual(ids((await store.listTimeEntries({ clientId: client.id, archived: true })).items).toSorted(), [march.id, retainer.id].toSorted());
+
+      assert.equal(await store.archiveTimeEntries(client.id, invoice.id), 1);
+      assert.equal(await store.releaseTimeEntries(invoice.id), 3);
+      const released = await summary();
+      assert.equal(released.open_billable_minutes, 180);
+      assert.equal(released.archived_billable_minutes, 0);
+    });
+
+    test('synced entries are stored as sent, can be deleted and revived, and never take invoice_id from the client', async () => {
+      const client = await newClient();
+      const uuid = randomUUID();
+      const first = await sync({ uuid, client_id: client.id, minutes: 30, updated_at: '2026-03-10T12:00:00.000Z', description: 'Draft' });
+      assert.equal(first.uuid, uuid);
+      assert.equal(first.minutes, 30);
+      assert.equal(first.updated_at, '2026-03-10T12:00:00.000Z');
+      assert.equal(first.client_name, client.name);
+
+      const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 1 });
+      await store.archiveTimeEntries(client.id, invoice.id);
+      const edited = await sync({ uuid, client_id: client.id, minutes: 45, updated_at: '2026-03-10T13:00:00.000Z', invoice_id: 999999 });
+      assert.equal(edited.minutes, 45);
+      assert.equal(edited.id, first.id);
+      assert.equal(edited.invoice_id, invoice.id);
+
+      const deleted = await store.saveSyncedTimeEntry({ uuid, deleted_at: '2026-03-10T14:00:00.000Z', updated_at: '2026-03-10T14:00:00.000Z' });
+      assert.equal(deleted.deleted_at, '2026-03-10T14:00:00.000Z');
+      assert.equal(deleted.minutes, 45);
+      assert.equal(await store.getTimeEntry(first.id), undefined);
+
+      const revived = await sync({ uuid, client_id: client.id, minutes: 50, updated_at: '2026-03-10T15:00:00.000Z', deleted_at: null });
+      assert.equal(revived.deleted_at ?? null, null);
+      assert.equal((await store.getTimeEntry(first.id)).minutes, 50);
+    });
+
+    test('the sync cursor is inclusive, includes tombstones, and lists the oldest change first', async () => {
+      const client = await newClient();
+      const before = await log(client.id, { minutes: 5 });
+      await new Promise((resolve) => { setTimeout(resolve, 15); });
+      const cursor = new Date().toISOString();
+      await new Promise((resolve) => { setTimeout(resolve, 15); });
+      const after = await log(client.id, { minutes: 6 });
+      const removed = await log(client.id, { minutes: 7 });
+      await store.deleteTimeEntry(removed.id);
+
+      const changes = (await store.listTimeEntryChanges(cursor)).filter((entry) => entry.client_id === client.id);
+      assert.deepEqual(ids(changes), [after.id, removed.id]);
+      assert.ok(Number.isFinite(Date.parse(changes[1].deleted_at)));
+      const everything = (await store.listTimeEntryChanges()).filter((entry) => entry.client_id === client.id);
+      assert.deepEqual(ids(everything), [before.id, after.id, removed.id]);
+      // Asking again from the same cursor returns the same thing: syncing twice is harmless.
+      const again = (await store.listTimeEntryChanges(cursor)).filter((entry) => entry.client_id === client.id);
+      assert.deepEqual(ids(again), ids(changes));
+    });
+
+    test('invoices keep their lines, report paid status, and can be paid only once', async () => {
+      const client = await newClient();
+      const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 250 });
+      assert.equal(invoice.status, 'draft');
+      assert.equal(Boolean(invoice.paid), false);
+      assert.equal(invoice.currency, 'USD');
+      assert.equal(Number(invoice.cost), 250);
+
+      const line = await store.createInvoiceLine(invoice.id, { description: 'Design', amount: 250 });
+      assert.equal(Number(line.amount), 250);
+      assert.deepEqual((await store.getInvoiceLines(invoice.id)).map((item) => item.description), ['Design']);
+
+      assert.equal(await store.markInvoicePaid(invoice.id, { paiddate: '2026-04-05', paymenttype: 'check' }), true);
+      assert.equal(await store.markInvoicePaid(invoice.id, { paiddate: '2026-04-06', paymenttype: 'card' }), false);
+      const paid = await store.getInvoice(invoice.id);
+      assert.equal(paid.status, 'paid');
+      assert.equal(Boolean(paid.paid), true);
+      assert.equal(paid.paiddate, '2026-04-05');
+      assert.equal(paid.paymenttype, 'check');
+    });
+  });
+}

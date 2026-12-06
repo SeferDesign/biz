@@ -1,0 +1,60 @@
+name: CI
+
+# Lint and test every pull request, so a broken change is caught before it is merged and deployed. The deploy workflow
+# runs the same checks again on master. The CLI and the end-to-end suite have their own workflows.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Keep in step with MYSQL_VERSION in build.env. The store contract tests (api/test/store-contract.test.js) run the
+      # same assertions against this database and the in-memory store the API tests use.
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-root-only --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: versions
+        run: echo "node=$(sed -n 's/^NODE_VERSION_MAJOR=//p' build.env)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cdk/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix cdk --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      # Runs the api, web and mcp suites, the CDK deploy-provider tests, and the OpenAPI spec check.
+      - name: Test
+        run: npm test
+        env:
+          TEST_DATABASE_URL: mysql://root:ci-root-only@127.0.0.1:3306
