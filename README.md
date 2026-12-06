@@ -73,6 +73,8 @@ colima stop && colima start --cpu 4 --memory 8   # if you use Colima
 | http://127.0.0.1:9082 | AdminNeo (MySQL) |
 | http://127.0.0.1:18026 | Mailpit |
 
+`npm start` prints these (plus the direct, non-TLS ports) once the stack is up; `npm run local -- urls` prints them again.
+
 Day to day:
 
 ```bash
