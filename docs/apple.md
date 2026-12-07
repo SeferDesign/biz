@@ -18,6 +18,11 @@ Online only (there is no offline queue; the `biz` command is the offline way to 
   and **Send Invoice** for a draft that is not scheduled, which asks first and then emails the client's billing contacts
   (`POST /v1/invoices/:id/email`, which also marks the draft sent).
 - **Triage:** dismiss an item on the Overview, and **Restore** all dismissed items.
+- **Expenses, vendors, clients, years, invoice templates:** add and edit (New buttons on the lists, **Edit** on each
+  record, **New Expense** on a vendor, and tapping a template). Each form follows the web app's form for that record
+  (`web/lib/record-fields.js`): a client has its three accounting emails in one field, payment terms and method, the time
+  options and the address; a year takes its tax rate as a percentage, an annual goal and twelve monthly goals; a template
+  can be for every client or one. Recurring rules, invoice creation and line items are not in the app yet.
 
 After any save, every list and detail on screen reloads (`AppSession.dataVersion`). The server's validation messages are
 shown in the form. When testing writes, use the local stack; `npm run local -- seed` puts the demo data back.
@@ -126,7 +131,7 @@ Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the s
 
 ## Code map
 
-- `apple/SeferBiz/Core/`: `APIClient` (reads, the few writes, and the sign-in calls), `AppSession` (sign-in, server address),
+- `apple/SeferBiz/Core/`: `APIClient` (reads, writes, and the sign-in calls), `AppSession` (sign-in, server address),
   `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
   `Finance` and `TimeStats` (the run-rate, tax-estimate and time-chart maths ported from `web/lib/chart-data.js` and
   `web/lib/time-chart-data.js`).
