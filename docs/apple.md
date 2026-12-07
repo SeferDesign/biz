@@ -116,7 +116,8 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make dev` | Rebuilds and relaunches in the simulator on every edit; app data and the sign-in survive |
 | `make install-simulator` | One build, install and launch in the `.env` simulator |
 | `make install-iphone` | Builds, installs and launches on every `DEVICE_ID` |
-| `make install-mac` | Archives the Release Mac app and installs it into `/Applications` |
+| `make install-mac` | Archives the Release Mac app, installs it into `/Applications`, then installs the `biz` command ([cli.md](cli.md)) from the same checkout; `SKIP_CLI=1` leaves `biz` out |
+| `make install-cli` | Installs just `biz`, at the same version as the app (needs Rust; without it `install-mac` still installs the app and says so) |
 | `make install` | iPhone, then Mac |
 | `make test` | Unit tests (Swift Testing) on the Mac; `make test-ios` runs them in the simulator |
 | `make build-ios`, `make build-mac` | Unsigned Debug builds, for checking that it compiles |

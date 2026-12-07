@@ -17,6 +17,10 @@ npm run cli:install        # same as: cargo install --path cli --locked --force
 
 Run it again to upgrade after pulling new code. `npm run test:cli` runs the tests.
 
+On a Mac, `make -C apple install-mac` installs the Sefer Biz app and then `biz` from the same checkout, and `make -C apple install-cli`
+installs just `biz`; both stamp it with the same version as the app (the release number from a tagged checkout, otherwise
+`dev-<commit>`; see [apple.md](apple.md#version)). `biz update` goes back to the latest release.
+
 ### Option 2: the raw install script (no checkout needed)
 
 `cli/install.sh` in the repository installs or updates `biz` by itself. It only needs git and Rust. It fetches just the

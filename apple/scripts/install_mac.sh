@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-# Archives the Release macOS app and installs it into /Applications (or DESTINATION_DIR).
+# Archives the Release macOS app and installs it into /Applications (or DESTINATION_DIR), then installs the biz command
+# from this checkout (see install_cli.sh; SKIP_CLI=1 skips it).
 
 set -euo pipefail
 
@@ -51,3 +52,9 @@ else
 fi
 
 echo "Installed: $DEST_APP"
+
+# The biz command goes with the app (SKIP_CLI=1 leaves it out). The app is installed either way if this cannot build.
+if [[ "${SKIP_CLI:-0}" != "1" ]]; then
+  echo
+  bash "$SCRIPT_DIR/install_cli.sh" || echo "The app is installed, but the biz command was not (see above)." >&2
+fi
