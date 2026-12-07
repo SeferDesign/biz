@@ -15,6 +15,12 @@ struct FormTarget<Record: Sendable>: Identifiable {
     }
 }
 
+struct FormConfirmation {
+    let title: String
+    let message: String
+    let button: String
+}
+
 /// The frame every form shares: Cancel and Save, a Save row at the bottom (the toolbar's Save can scroll out of reach on a
 /// short screen), the server's error message, a Done button above the keyboard, and a reload of every screen after a save.
 struct FormSheet<Content: View>: View {
@@ -26,11 +32,14 @@ struct FormSheet<Content: View>: View {
     var canSave = true
     /// A problem the form already knows about (a list that did not load).
     var message: String?
+    /// Asks before saving, for a save that cannot be taken back (emailing an invoice).
+    var confirmation: FormConfirmation?
     let save: (APIClient) async throws -> Void
     @ViewBuilder let content: Content
 
     @State private var isSaving = false
     @State private var error: String?
+    @State private var isConfirming = false
 
     var body: some View {
         NavigationStack {
@@ -42,7 +51,7 @@ struct FormSheet<Content: View>: View {
                 }
 
                 Section {
-                    Button { Task { await run() } } label: {
+                    Button { attemptSave() } label: {
                         HStack {
                             Spacer()
                             if isSaving { ProgressView() } else { Text(saveLabel).fontWeight(.semibold) }
@@ -67,13 +76,22 @@ struct FormSheet<Content: View>: View {
                 }
                 #endif
                 ToolbarItem(placement: .confirmationAction) {
-                    if isSaving { ProgressView() } else { Button("Save") { Task { await run() } }.disabled(!canSave) }
+                    if isSaving { ProgressView() } else { Button("Save") { attemptSave() }.disabled(!canSave) }
                 }
             }
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 540)
         #endif
+        .confirmationDialog(confirmation?.title ?? "", isPresented: $isConfirming, titleVisibility: .visible) {
+            Button(confirmation?.button ?? "Continue") { Task { await run() } }
+        } message: {
+            Text(confirmation?.message ?? "")
+        }
+    }
+
+    private func attemptSave() {
+        if confirmation != nil { isConfirming = true } else { Task { await run() } }
     }
 
     private func run() async {

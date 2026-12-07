@@ -43,6 +43,7 @@ struct ClientDetailView: View {
     let id: Int
     @State private var logging: TimeEntryFormTarget?
     @State private var editing: FormTarget<Client>?
+    @State private var invoicing: FormTarget<InvoiceEditing>?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in
@@ -58,12 +59,16 @@ struct ClientDetailView: View {
                         Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.client) }
                     }
                     ToolbarItem(placement: .primaryAction) {
+                        Button("New Invoice", systemImage: "doc.badge.plus") { invoicing = FormTarget(presetId: id) }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         Button("Log Time", systemImage: "clock.badge.plus") { logging = TimeEntryFormTarget(clientId: id) }
                     }
                 }
         }
         .sheet(item: $logging) { TimeEntryFormView(target: $0) }
         .sheet(item: $editing) { ClientFormView(target: $0) }
+        .sheet(item: $invoicing) { InvoiceFormView(target: $0) }
         .inlineTitle()
     }
 }
