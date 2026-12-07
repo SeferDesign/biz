@@ -2,14 +2,15 @@ PROJECT := SeferBiz.xcodeproj
 SCHEME  := SeferBiz
 export DEVICE_ID SIMULATOR_ID
 
-.PHONY: help beta beta-ios beta-mac dev install install-iphone install-mac install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+.PHONY: help beta beta-ios beta-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
 
 help:
 	@printf '%s\n' \
 		'make dev             Watch edits, rebuild, and relaunch in the configured iOS simulator' \
 		'make install         Install on the iPhone, then the Mac; attempt both even on failure' \
 		'make install-iphone  Build, install, and launch on every configured iPhone (DEVICE_ID, comma-separated)' \
-		'make install-mac     Archive the Release macOS app and install it into /Applications' \
+		'make install-mac     Archive the Release macOS app, install it into /Applications, and install the biz command (SKIP_CLI=1 skips it)' \
+		'make install-cli     Install just the biz command, from this checkout, at the app version' \
 		'make install-simulator SIMULATOR_ID=<UDID>  Build, install, and launch in the iOS Simulator' \
 		'make simulators      List available simulators and their identifiers' \
 		'make devices         List available devices and their identifiers' \
@@ -45,6 +46,9 @@ install-iphone:
 install-mac:
 	./scripts/install_mac.sh
 
+install-cli:
+	./scripts/install_cli.sh
+
 install-simulator:
 	bash ./scripts/install_simulator.sh
 
@@ -72,6 +76,7 @@ check:
 	bash -n scripts/install_device.sh
 	bash -n scripts/install_iphone.sh
 	bash -n scripts/install_mac.sh
+	bash -n scripts/install_cli.sh
 	bash -n scripts/load_env.sh
 	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
