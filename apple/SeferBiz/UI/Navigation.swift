@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Everything one screen can link to. Detail screens load their record by id, so a link works from anywhere.
-enum Route: Hashable {
+nonisolated enum Route: Hashable, Sendable {
     case client(Int)
     case invoice(Int)
     case expense(Int)
@@ -34,31 +34,62 @@ struct RouteScreen: View {
     }
 }
 
+/// Where the app is: the open tab and, in each list-and-detail tab, the record selected. Links (`seferbiz://…`) set this.
+@Observable
+final class AppRouter {
+    var section: AppSection = .overview
+    private var selections: [AppSection: Route] = [:]
+    /// A link that arrived before anyone was signed in; it is followed after sign-in.
+    var pending: DeepLink?
+    /// A link that could not be followed and had no `x-error` URL to tell.
+    var linkError: String?
+
+    func selection(for section: AppSection) -> Binding<Route?> {
+        Binding(get: { self.selections[section] }, set: { self.selections[section] = $0 })
+    }
+
+    func open(_ target: DeepLink.Target) {
+        switch target {
+        case .section(let section):
+            self.section = section
+        case .route(let route):
+            selections[route.section] = route
+            section = route.section
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The tab a view is in, set by the tab bar so a list knows which selection to keep.
+    @Entry var appSection: AppSection = .overview
+}
+
 /// A list that opens its records beside it when there is room (iPad, Mac, an unfolded iPhone Duo) and one after the other
 /// on a phone. The detail side is its own stack, so links between records push inside it.
 struct MasterDetail<Master: View>: View {
+    @Environment(AppRouter.self) private var router
+    @Environment(\.appSection) private var section
     let emptyTitle: String
     let emptyImage: String
     @ViewBuilder let master: (Binding<Route?>) -> Master
 
-    @State private var selection: Route?
-
     var body: some View {
+        let selection = router.selection(for: section)
         NavigationSplitView {
-            master($selection)
+            master(selection)
                 .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 520)
         } detail: {
             NavigationStack {
                 Group {
-                    if let selection {
-                        RouteScreen(route: selection)
+                    if let selected = selection.wrappedValue {
+                        RouteScreen(route: selected)
                     } else {
                         ContentUnavailableView(emptyTitle, systemImage: emptyImage)
                     }
                 }
                 .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
             }
-            .id(selection)
+            .id(selection.wrappedValue)
         }
     }
 }

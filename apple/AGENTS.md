@@ -18,6 +18,9 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
     Anything irreversible or outward-facing (sending an email) asks for confirmation first. The API is the source of truth for what a
     screen shows: when the web app changes a page, port the change.
 
+  - Screens are reachable by `seferbiz://` links (`Core/DeepLink.swift`). A new screen or record type gets a `Route` and a name
+    in `DeepLink.parse`, plus a line in [docs/apple.md](../docs/apple.md#links-into-the-app-seferbiz).
+
 **Code Standards**
   - Comments are welcome but prefer clear, concise code with meaningful names.
   - Prefer curly-brace syntax over alternative syntax.
