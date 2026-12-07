@@ -40,6 +40,8 @@ shown in the form. When testing writes, use the local stack; `npm run local -- s
   the other.
 - **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
   Expenses and Years a list with the selected record beside it. Cards (Overview, Years) flow into as many columns as fit.
+- On the Mac, Sefer Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and
+  version screen as the Settings tab).
 - Records link to each other (an invoice to its client, a year to its invoices, …) inside the detail side.
 - The Duo's status icons and tab rail sit in a strip beside the content; the app only uses the safe area, so nothing
   needs special handling. Size classes inside a split view report `compact` on foldables, so layout decisions use the
