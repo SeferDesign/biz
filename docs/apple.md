@@ -22,10 +22,43 @@ Online only (there is no offline queue; the `biz` command is the offline way to 
   record, **New Expense** on a vendor, and tapping a template). Each form follows the web app's form for that record
   (`web/lib/record-fields.js`): a client has its three accounting emails in one field, payment terms and method, the time
   options and the address; a year takes its tax rate as a percentage, an annual goal and twelve monthly goals; a template
-  can be for every client or one. Recurring rules, invoice creation and line items are not in the app yet.
+  can be for every client or one. - **Invoices:** **New Invoice** (the Invoices list, or on a client) and **Edit**. Client, date, description (with an
+  **Insert Template** menu), line items (hours times rate is worked out; or type an amount), currency, and for a new one whether
+  to keep a draft, **Send now** (asks first, then emails it), or, for a future date, schedule it for a send time; plus whether
+  to archive the client's open time. The first line of a new invoice bills the client's open billable time at their rate, as on
+  the web. Editing can also change the status (a draft moved to Sent is emailed, after asking). A line can be removed while
+  editing; whole invoices cannot be deleted.
+- **Recurring invoices and recurring expenses:** add, edit, and **Pause**/**Resume** (More menu on Invoices and Expenses).
+  A rule's description and line descriptions keep their `{placeholders}` until each invoice is made.
 
 After any save, every list and detail on screen reloads (`AppSession.dataVersion`). The server's validation messages are
 shown in the form. When testing writes, use the local stack; `npm run local -- seed` puts the demo data back.
+
+## Links into the app (`seferbiz://`)
+
+The iPhone, iPad and Mac apps open `seferbiz://` links, so other apps, Shortcuts, notes or the terminal can link straight to
+a record. iOS asks "Open in Sefer Biz?" the first time a link comes from another app; the Mac goes to the existing window.
+
+| Link | Opens |
+| --- | --- |
+| `seferbiz://invoice/279` | that invoice (also `client/10`, `expense/5`, `vendor/2`, `time/126` for a time entry, `year/2026`) |
+| `seferbiz://invoices` | a section: `overview`, `clients`, `invoices`, `time`, `vendors`, `expenses`, `years`, `settings` |
+| `seferbiz://recurring-invoices` | `recurring-expenses`, `templates` and `time-charts` too |
+
+The ids are the ones in the API and the web app's URLs (`https://biz…/invoices/279` is `seferbiz://invoice/279`). Names are
+not case sensitive, and plural names work with an id (`invoices/279`).
+
+It also speaks [x-callback-url](http://x-callback-url.com): `seferbiz://x-callback-url/invoice/279?x-success=other://done`
+(the id may be `?id=279` instead of a path part). `x-success` is opened once the link has been followed, with `target=invoice/279`
+added; `x-error` is opened with `errorCode` and `errorMessage` if the link cannot be followed (an unknown name or a bad id).
+Callbacks may open other apps but never web pages or files. Without `x-error`, the app shows an alert. A link that arrives
+before anyone is signed in is followed after sign-in. Links only navigate for now; they do not create or change anything,
+so `x-cancel` is accepted and unused.
+
+```bash
+open "seferbiz://invoice/279"                                    # Mac
+xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
+```
 
 ## Layout on each device
 
@@ -33,6 +66,8 @@ shown in the form. When testing writes, use the local stack; `npm run local -- s
   the other.
 - **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
   Expenses and Years a list with the selected record beside it. Cards (Overview, Years) flow into as many columns as fit.
+- On the Mac, Sefer Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and
+  version screen as the Settings tab).
 - Records link to each other (an invoice to its client, a year to its invoices, …) inside the detail side.
 - The Duo's status icons and tab rail sit in a strip beside the content; the app only uses the safe area, so nothing
   needs special handling. Size classes inside a split view report `compact` on foldables, so layout decisions use the
