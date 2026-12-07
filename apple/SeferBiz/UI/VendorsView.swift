@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct VendorsView: View {
+    @State private var creating: FormTarget<Vendor>?
+
     var body: some View {
         MasterDetail(emptyTitle: "Select a vendor", emptyImage: "building.2") { selection in
             PagedList<Vendor, EmptyView, _>(path: "/vendors", emptyTitle: "No vendors yet", selection: selection, header: { _ in EmptyView() }) { vendor in
@@ -14,7 +16,13 @@ struct VendorsView: View {
                 }
             }
             .navigationTitle("Vendors")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Vendor", systemImage: "plus") { creating = FormTarget() }
+                }
+            }
         }
+        .sheet(item: $creating) { VendorFormView(target: $0) }
     }
 }
 
@@ -25,6 +33,8 @@ private struct VendorBundle: Sendable {
 
 struct VendorDetailView: View {
     let id: Int
+    @State private var editing: FormTarget<Vendor>?
+    @State private var addingExpense: FormTarget<Expense>?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in
@@ -51,7 +61,17 @@ struct VendorDetailView: View {
                 }
             }
             .navigationTitle(bundle.vendor.name)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.vendor) }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Expense", systemImage: "plus") { addingExpense = FormTarget(presetId: bundle.vendor.id) }
+                }
+            }
         }
+        .sheet(item: $editing) { VendorFormView(target: $0) }
+        .sheet(item: $addingExpense) { ExpenseFormView(target: $0) }
         .inlineTitle()
     }
 }

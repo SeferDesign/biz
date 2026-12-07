@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ClientsView: View {
+    @State private var creating: FormTarget<Client>?
+
     var body: some View {
         MasterDetail(emptyTitle: "Select a client", emptyImage: "person.2") { selection in
             PagedList<Client, EmptyView, _>(path: "/clients", emptyTitle: "No clients yet", selection: selection, header: { _ in EmptyView() }) { client in
@@ -20,7 +22,13 @@ struct ClientsView: View {
                 }
             }
             .navigationTitle("Clients")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Client", systemImage: "plus") { creating = FormTarget() }
+                }
+            }
         }
+        .sheet(item: $creating) { ClientFormView(target: $0) }
     }
 }
 
@@ -34,6 +42,7 @@ private struct ClientBundle: Sendable {
 struct ClientDetailView: View {
     let id: Int
     @State private var logging: TimeEntryFormTarget?
+    @State private var editing: FormTarget<Client>?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in
@@ -46,11 +55,15 @@ struct ClientDetailView: View {
             ClientDetailContent(bundle: bundle)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
+                        Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.client) }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         Button("Log Time", systemImage: "clock.badge.plus") { logging = TimeEntryFormTarget(clientId: id) }
                     }
                 }
         }
         .sheet(item: $logging) { TimeEntryFormView(target: $0) }
+        .sheet(item: $editing) { ClientFormView(target: $0) }
         .inlineTitle()
     }
 }

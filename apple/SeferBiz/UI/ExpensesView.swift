@@ -15,11 +15,13 @@ enum ExpenseFilter: String, CaseIterable, Identifiable {
 
 struct ExpensesView: View {
     @State private var filter = ExpenseFilter.recent
+    @State private var creating: FormTarget<Expense>?
 
     var body: some View {
         MasterDetail(emptyTitle: "Select an expense", emptyImage: "receipt") { selection in
             PagedList<Expense, _, _>(path: "/expenses", query: filter.query, emptyTitle: "No \(filter.rawValue.lowercased()) expenses", selection: selection, header: { _ in
                 Section {
+                    Button { creating = FormTarget() } label: { Label("New Expense", systemImage: "plus.circle.fill") }
                     Picker("Show", selection: $filter) {
                         ForEach(ExpenseFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -46,6 +48,7 @@ struct ExpensesView: View {
                 }
             }
         }
+        .sheet(item: $creating) { ExpenseFormView(target: $0) }
     }
 }
 
@@ -57,6 +60,7 @@ private struct ExpenseBundle: Sendable {
 
 struct ExpenseDetailView: View {
     let id: Int
+    @State private var editing: FormTarget<Expense>?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in
@@ -87,7 +91,13 @@ struct ExpenseDetailView: View {
                 }
             }
             .navigationTitle(expense.name ?? "Expense")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit", systemImage: "pencil") { editing = FormTarget(record: expense) }
+                }
+            }
         }
+        .sheet(item: $editing) { ExpenseFormView(target: $0) }
         .inlineTitle()
     }
 }
