@@ -34,6 +34,32 @@ Online only (there is no offline queue; the `biz` command is the offline way to 
 After any save, every list and detail on screen reloads (`AppSession.dataVersion`). The server's validation messages are
 shown in the form. When testing writes, use the local stack; `npm run local -- seed` puts the demo data back.
 
+## Links into the app (`seferbiz://`)
+
+The iPhone, iPad and Mac apps open `seferbiz://` links, so other apps, Shortcuts, notes or the terminal can link straight to
+a record. iOS asks "Open in Sefer Biz?" the first time a link comes from another app; the Mac goes to the existing window.
+
+| Link | Opens |
+| --- | --- |
+| `seferbiz://invoice/279` | that invoice (also `client/10`, `expense/5`, `vendor/2`, `time/126` for a time entry, `year/2026`) |
+| `seferbiz://invoices` | a section: `overview`, `clients`, `invoices`, `time`, `vendors`, `expenses`, `years`, `settings` |
+| `seferbiz://recurring-invoices` | `recurring-expenses`, `templates` and `time-charts` too |
+
+The ids are the ones in the API and the web app's URLs (`https://biz…/invoices/279` is `seferbiz://invoice/279`). Names are
+not case sensitive, and plural names work with an id (`invoices/279`).
+
+It also speaks [x-callback-url](http://x-callback-url.com): `seferbiz://x-callback-url/invoice/279?x-success=other://done`
+(the id may be `?id=279` instead of a path part). `x-success` is opened once the link has been followed, with `target=invoice/279`
+added; `x-error` is opened with `errorCode` and `errorMessage` if the link cannot be followed (an unknown name or a bad id).
+Callbacks may open other apps but never web pages or files. Without `x-error`, the app shows an alert. A link that arrives
+before anyone is signed in is followed after sign-in. Links only navigate for now; they do not create or change anything,
+so `x-cancel` is accepted and unused.
+
+```bash
+open "seferbiz://invoice/279"                                    # Mac
+xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
+```
+
 ## Layout on each device
 
 - **Folded iPhone Duo or any iPhone:** a tab bar (extra sections fall into More); each list opens its records one after
