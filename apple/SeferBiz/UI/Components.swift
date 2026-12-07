@@ -34,8 +34,13 @@ struct Loaded<Value: Sendable, Content: View>: View {
                 }
             }
         }
-        .task(id: reloadID) { await refresh() }
+        .task(id: ReloadKey(id: reloadID, dataVersion: session.dataVersion)) { await refresh() }
         .refreshable { await refresh() }
+    }
+
+    private struct ReloadKey: Hashable {
+        let id: AnyHashable
+        let dataVersion: Int
     }
 
     private func refresh() async {
@@ -131,6 +136,7 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
     private struct Key: Hashable {
         let path: String
         let query: [String: String]
+        let dataVersion: Int
     }
 
     var body: some View {
@@ -161,7 +167,7 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
                 ContentUnavailableView(emptyTitle, systemImage: "tray")
             }
         }
-        .task(id: Key(path: path, query: query)) { await reload() }
+        .task(id: Key(path: path, query: query, dataVersion: session.dataVersion)) { await reload() }
         .refreshable { await reload() }
     }
 
@@ -361,7 +367,7 @@ struct MoneyRow: View {
     }
 }
 
-/// Sets a Form up as the read-only detail screen used everywhere.
+/// Sets a Form up as the detail screen used everywhere.
 struct DetailForm<Content: View>: View {
     @ViewBuilder var content: Content
 
