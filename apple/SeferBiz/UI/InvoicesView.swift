@@ -170,6 +170,7 @@ private struct InvoiceDetailContent: View {
 
     var body: some View {
         DetailForm {
+            InvoiceActionsSection(invoice: invoice, client: bundle.client)
             Section {
                 LabeledContent("Amount") { Text(Format.money(invoice.amount, currency: invoice.currency)).monospacedDigit().fontWeight(.semibold) }
                 LabeledContent("Status") { StatusBadge(status: invoice.displayStatus) }

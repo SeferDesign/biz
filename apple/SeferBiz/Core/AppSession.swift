@@ -17,6 +17,11 @@ final class AppSession {
         apiKey = Keychain.readKey()
     }
 
+    /// Bumped after every successful save; lists and details reload when it changes.
+    private(set) var dataVersion = 0
+
+    func didChangeData() { dataVersion += 1 }
+
     var isSignedIn: Bool { apiKey != nil }
 
     /// A client for the saved server, or nil when the address is not a usable URL.

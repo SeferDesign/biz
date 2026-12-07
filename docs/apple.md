@@ -1,11 +1,26 @@
 # The Apple app (iPhone, iPhone Duo, iPad, Mac)
 
-`apple/` holds **Sefer Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It is read-only for now: it
-shows what the web app's Overview, Clients, Invoices (with Recurring and Templates), Time (with Charts), Vendors,
-Expenses (with Recurring) and Years sections show, and nothing from the Insights group. Creating and editing records,
-and the Insights pages, are for a later round of [#13](https://github.com/SeferDesign/biz/issues/13).
+`apple/` holds **Sefer Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It shows what the web app's
+Overview, Clients, Invoices (with Recurring and Templates), Time (with Charts), Vendors, Expenses (with Recurring) and
+Years sections show, and nothing from the Insights group, and it can make a few changes (below). The rest of creating
+and editing records, and the Insights pages, are for later rounds of [#13](https://github.com/SeferDesign/biz/issues/13).
 
 It talks to the same API as the web app (`<server>/v1/...`). There is no separate backend.
+
+## What it can change
+
+Online only (there is no offline queue; the `biz` command is the offline way to log time), and no deletes:
+
+- **Time:** log a time entry (Time tab, or **Log Time** on a client) and edit one. The form matches the web app's: client,
+  date, optional time of day, time spent (`90`, `1.5h`, `1h30m`, `1:30`, up to 24 hours), description, and Billable, which
+  starts out as the client's "Time is billable" setting.
+- **Invoices:** **Mark as Paid** (a paid date and payment method, defaulting to today and the client's preferred method)
+  and **Send Invoice** for a draft that is not scheduled, which asks first and then emails the client's billing contacts
+  (`POST /v1/invoices/:id/email`, which also marks the draft sent).
+- **Triage:** dismiss an item on the Overview, and **Restore** all dismissed items.
+
+After any save, every list and detail on screen reloads (`AppSession.dataVersion`). The server's validation messages are
+shown in the form. When testing writes, use the local stack; `npm run local -- seed` puts the demo data back.
 
 ## Layout on each device
 
@@ -111,7 +126,7 @@ Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the s
 
 ## Code map
 
-- `apple/SeferBiz/Core/`: `APIClient` (read-only `GET`, plus the sign-in calls), `AppSession` (sign-in, server address),
+- `apple/SeferBiz/Core/`: `APIClient` (reads, the few writes, and the sign-in calls), `AppSession` (sign-in, server address),
   `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
   `Finance` and `TimeStats` (the run-rate, tax-estimate and time-chart maths ported from `web/lib/chart-data.js` and
   `web/lib/time-chart-data.js`).

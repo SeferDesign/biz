@@ -33,6 +33,7 @@ private struct ClientBundle: Sendable {
 
 struct ClientDetailView: View {
     let id: Int
+    @State private var logging: TimeEntryFormTarget?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in
@@ -43,7 +44,13 @@ struct ClientDetailView: View {
             return try await ClientBundle(client: client, allClients: clients, invoices: invoices, time: time.first)
         }) { bundle in
             ClientDetailContent(bundle: bundle)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Log Time", systemImage: "clock.badge.plus") { logging = TimeEntryFormTarget(clientId: id) }
+                    }
+                }
         }
+        .sheet(item: $logging) { TimeEntryFormView(target: $0) }
         .inlineTitle()
     }
 }
