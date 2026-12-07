@@ -17,8 +17,10 @@ struct OverviewView: View {
 // MARK: Triage
 
 private struct TriageCard: View {
+    @Environment(AppSession.self) private var session
     let triage: Triage
     private let maxRows = 5
+    @State private var error: String?
 
     var body: some View {
         SectionCard(title: "Triage", note: triage.attentionCount > 0
@@ -26,12 +28,15 @@ private struct TriageCard: View {
                     : "Nothing needs attention") {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(triage.failedRules) { rule in
-                    Label("\(rule.name): \(rule.lastError ?? "failed")", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.danger)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.danger.opacity(0.12), in: .rect(cornerRadius: 10))
+                    HStack(alignment: .top) {
+                        Label("\(rule.name): \(rule.lastError ?? "failed")", systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.danger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        dismissButton(rule.dismissKey, label: "\(rule.name) error")
+                    }
+                    .padding(10)
+                    .background(Theme.danger.opacity(0.12), in: .rect(cornerRadius: 10))
                 }
                 AdaptiveGrid(minimum: 300) {
                     group("Drafts to send", icon: "doc.badge.ellipsis", tint: Theme.warning, count: triage.drafts.count, total: triage.drafts.total) {
@@ -52,7 +57,49 @@ private struct TriageCard: View {
                         more(triage.scheduledCount)
                     }
                 }
+                if triage.dismissedCount > 0 {
+                    Button("Restore \(triage.dismissedCount) dismissed", systemImage: "arrow.uturn.backward") { Task { await restore() } }
+                        .font(.footnote)
+                }
             }
+        }
+        .alert("Couldn’t update triage", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private func dismissButton(_ key: String?, label: String) -> some View {
+        Group {
+            if let key {
+                Button { Task { await dismiss(key) } } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Dismiss \(label)")
+            }
+        }
+    }
+
+    private func dismiss(_ key: String) async {
+        await change { try await $0.writeData("POST", "/triage/dismissals", body: TriageDismissInput(itemKey: key)) }
+    }
+
+    /// Brings every dismissed item back (the web app's "Restore dismissed"); no record is touched.
+    private func restore() async {
+        await change { try await $0.action("DELETE", "/triage/dismissals") }
+    }
+
+    private func change(_ call: (APIClient) async throws -> Data) async {
+        guard let api = session.api else { return }
+        do {
+            _ = try await call(api)
+            session.didChangeData()
+        } catch APIError.unauthorized {
+            session.signOut()
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -76,11 +123,14 @@ private struct TriageCard: View {
     }
 
     private func invoiceRow(_ item: Triage.Item, secondary: String) -> some View {
-        RouteLink(route: .invoice(item.id)) {
-            MoneyRow(primary: item.clientName ?? "Client \(item.clientId.map(String.init) ?? "—")", secondary: secondary,
-                     amount: Format.money(item.amount, currency: item.currency))
+        HStack(alignment: .top) {
+            RouteLink(route: .invoice(item.id)) {
+                MoneyRow(primary: item.clientName ?? "Client \(item.clientId.map(String.init) ?? "—")", secondary: secondary,
+                         amount: Format.money(item.amount, currency: item.currency))
+            }
+            .buttonStyle(.plain)
+            dismissButton(item.dismissKey, label: "invoice \(item.label)")
         }
-        .buttonStyle(.plain)
     }
 
     private func scheduledRow(_ item: Triage.Scheduled) -> some View {
@@ -89,12 +139,13 @@ private struct TriageCard: View {
             secondary: "\(Format.day(item.date))\(item.time.map { " \(Format.clock($0))" } ?? "") · \(item.delivery == "send" ? "sends automatically" : "draft")",
             amount: Format.money(item.amount, currency: item.currency)
         )
-        return Group {
+        return HStack(alignment: .top) {
             if item.kind == "invoice" {
                 RouteLink(route: .invoice(item.id)) { content }.buttonStyle(.plain)
             } else {
                 content
             }
+            dismissButton(item.dismissKey, label: item.clientName ?? item.name ?? "scheduled item")
         }
     }
 

@@ -18,7 +18,7 @@ nonisolated enum APIError: LocalizedError, Sendable {
     }
 }
 
-/// A thin client for the biz API (`<server>/v1/...`). Read-only for now; `post` exists for signing in.
+/// A thin client for the biz API (`<server>/v1/...`). Mostly reads; `write` and `action` are for the few saves the app makes, and `post` is for signing in.
 nonisolated struct APIClient: Sendable {
     let baseURL: URL
     var apiKey: String?
@@ -46,6 +46,34 @@ nonisolated struct APIClient: Sendable {
     func post(_ path: String, body: [String: String]? = nil, bearer: String? = nil) async throws -> Data {
         let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         return try await send(method: "POST", path: path, query: [:], body: payload, bearer: bearer)
+    }
+
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return encoder
+    }()
+
+    /// Sends a JSON body with POST, PATCH, … and decodes the record the API answers with.
+    func write<Body: Encodable & Sendable, Value: Decodable & Sendable>(_ method: String, _ path: String, body: Body) async throws -> Value {
+        let data = try await writeData(method, path, body: body)
+        do {
+            return try Self.decoder.decode(Value.self, from: data)
+        } catch {
+            throw APIError.decoding(Self.describe(error))
+        }
+    }
+
+    /// The same, for calls whose answer is not needed.
+    @discardableResult
+    func writeData<Body: Encodable & Sendable>(_ method: String, _ path: String, body: Body) async throws -> Data {
+        try await send(method: method, path: path, query: [:], body: try Self.encoder.encode(body))
+    }
+
+    /// A call with no body (an action, like sending an invoice).
+    @discardableResult
+    func action(_ method: String, _ path: String) async throws -> Data {
+        try await send(method: method, path: path, query: [:], body: nil)
     }
 
     private func send(method: String, path: String, query: [String: String], body: Data?, bearer: String? = nil) async throws -> Data {

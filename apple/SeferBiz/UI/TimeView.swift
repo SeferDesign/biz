@@ -13,6 +13,7 @@ enum TimeBillingFilter: String, CaseIterable, Identifiable {
 struct TimeView: View {
     @State private var status = TimeStatusFilter.all
     @State private var billing = TimeBillingFilter.all
+    @State private var logging: TimeEntryFormTarget?
 
     private var query: [String: String] {
         var query: [String: String] = [:]
@@ -33,6 +34,7 @@ struct TimeView: View {
         MasterDetail(emptyTitle: "Select a time entry", emptyImage: "clock") { selection in
             PagedList<TimeEntry, _, _>(path: "/time-entries", query: query, emptyTitle: "No time logged", selection: selection, header: { loader in
                 Section {
+                    Button { logging = TimeEntryFormTarget() } label: { Label("Log Time", systemImage: "plus.circle.fill") }
                     Picker("Status", selection: $status) { ForEach(TimeStatusFilter.allCases) { Text($0.rawValue).tag($0) } }
                     Picker("Billing", selection: $billing) { ForEach(TimeBillingFilter.allCases) { Text($0.rawValue).tag($0) } }
                     if let minutes = loader.totalMinutes {
@@ -53,15 +55,20 @@ struct TimeView: View {
             .navigationTitle("Time")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button("Log Time", systemImage: "plus") { logging = TimeEntryFormTarget() }
+                }
+                ToolbarItem(placement: .secondaryAction) {
                     Button("Charts", systemImage: "chart.bar") { selection.wrappedValue = .timeCharts }
                 }
             }
         }
+        .sheet(item: $logging) { TimeEntryFormView(target: $0) }
     }
 }
 
 struct TimeEntryDetailView: View {
     let id: Int
+    @State private var editing: TimeEntryFormTarget?
 
     var body: some View {
         Loaded(reloadID: id, load: { api in try await api.get("/time-entries/\(id)") as TimeEntry }) { entry in
@@ -83,7 +90,13 @@ struct TimeEntryDetailView: View {
                 }
             }
             .navigationTitle("\(entry.clientName ?? "Time entry") · \(Format.shortDay(entry.date))")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit", systemImage: "pencil") { editing = TimeEntryFormTarget(entry: entry) }
+                }
+            }
         }
+        .sheet(item: $editing) { TimeEntryFormView(target: $0) }
         .inlineTitle()
     }
 

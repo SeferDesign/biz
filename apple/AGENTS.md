@@ -10,7 +10,11 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
   - Decide layout from available width (adaptive grids, `NavigationSplitView`), not size classes: split-view columns
     report `compact` on foldables.
   - Extract reusable UI into components (`UI/Components.swift`).
-  - The app is read-only for now and ignores the web app's Insights pages. The API is the source of truth for what a
+  - The app reads everything the web app shows (except Insights) and writes only a few things: time entries (log and
+    edit), marking an invoice paid, emailing a draft invoice, and dismissing or restoring triage items. It needs a
+    connection (no offline queue) and has no deletes. New writes follow the same pattern: a typed body in
+    `Core/Requests.swift`, `APIClient.write`/`action`, then `session.didChangeData()` so every screen reloads.
+    Anything irreversible or outward-facing (sending an email) asks for confirmation first. The API is the source of truth for what a
     screen shows: when the web app changes a page, port the change.
 
 **Code Standards**

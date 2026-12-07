@@ -334,6 +334,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let displayId: String?
         let displayIdNumber: String?
         let daysOld: Int?
+        let dismissKey: String?
 
         var amount: Double { cost ?? total ?? 0 }
         var label: String { displayIdNumber?.nilIfBlank ?? displayId?.nilIfBlank ?? String(id) }
@@ -349,6 +350,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let delivery: String?
         let currency: String?
         let amount: Double?
+        let dismissKey: String?
 
         var key: String { "\(kind):\(id)" }
     }
@@ -357,6 +359,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let id: Int
         let name: String
         let lastError: String?
+        let dismissKey: String?
     }
 
     let overdueAfterDays: Int
