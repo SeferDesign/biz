@@ -11,8 +11,9 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
     report `compact` on foldables.
   - Extract reusable UI into components (`UI/Components.swift`).
   - The app reads everything the web app shows (except Insights) and writes some things: time entries, expenses,
-    vendors, clients, years and invoice templates (add and edit), marking an invoice paid, emailing a draft invoice, and
-    dismissing or restoring triage items. It needs a connection (no offline queue) and has no deletes. New writes follow the
+    vendors, clients, years, invoice templates, invoices (with line items) and recurring invoices and expenses (add and
+    edit, and pause or resume rules), marking an invoice paid, emailing a draft invoice, and dismissing or restoring triage
+    items. It needs a connection (no offline queue) and has no deletes. New writes follow the
     same pattern: a typed body in `Core/Requests.swift`, a form built on `FormSheet`, `APIClient.write`/`action`; the sheet
     calls `session.didChangeData()` after a save so every screen reloads.
     Anything irreversible or outward-facing (sending an email) asks for confirmation first. The API is the source of truth for what a
