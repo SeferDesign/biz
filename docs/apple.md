@@ -22,7 +22,14 @@ Online only (there is no offline queue; the `biz` command is the offline way to 
   record, **New Expense** on a vendor, and tapping a template). Each form follows the web app's form for that record
   (`web/lib/record-fields.js`): a client has its three accounting emails in one field, payment terms and method, the time
   options and the address; a year takes its tax rate as a percentage, an annual goal and twelve monthly goals; a template
-  can be for every client or one. Recurring rules, invoice creation and line items are not in the app yet.
+  can be for every client or one. - **Invoices:** **New Invoice** (the Invoices list, or on a client) and **Edit**. Client, date, description (with an
+  **Insert Template** menu), line items (hours times rate is worked out; or type an amount), currency, and for a new one whether
+  to keep a draft, **Send now** (asks first, then emails it), or, for a future date, schedule it for a send time; plus whether
+  to archive the client's open time. The first line of a new invoice bills the client's open billable time at their rate, as on
+  the web. Editing can also change the status (a draft moved to Sent is emailed, after asking). A line can be removed while
+  editing; whole invoices cannot be deleted.
+- **Recurring invoices and recurring expenses:** add, edit, and **Pause**/**Resume** (More menu on Invoices and Expenses).
+  A rule's description and line descriptions keep their `{placeholders}` until each invoice is made.
 
 After any save, every list and detail on screen reloads (`AppSession.dataVersion`). The server's validation messages are
 shown in the form. When testing writes, use the local stack; `npm run local -- seed` puts the demo data back.

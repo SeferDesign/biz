@@ -115,6 +115,8 @@ nonisolated struct InvoiceLine: Identifiable, Hashable, Sendable, Decodable {
     let rate: Double?
     let total: Double?
     let amount: Double?
+    let hourly: FlexBool?
+    let discount: FlexBool?
 }
 
 nonisolated struct InvoicePayment: Identifiable, Hashable, Sendable, Decodable {
@@ -166,7 +168,10 @@ nonisolated struct RecurringInvoice: Identifiable, Hashable, Sendable, Decodable
     let delivery: String?
     let archiveTime: FlexBool?
     let currency: String?
+    let description: String?
     let lineItems: [RuleLine]?
+    let startDate: String?
+    let endDate: String?
     let nextDate: String?
     let active: FlexBool?
     let lastError: String?
@@ -200,8 +205,11 @@ nonisolated struct RecurringExpense: Identifiable, Hashable, Sendable, Decodable
     let vendorId: Int?
     let cost: Double?
     let account: String?
+    let notes: String?
     let intervalUnit: String?
     let intervalCount: Int?
+    let startDate: String?
+    let endDate: String?
     let nextDate: String?
     let active: FlexBool?
 

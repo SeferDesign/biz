@@ -103,6 +103,8 @@ struct ExpenseDetailView: View {
 }
 
 struct RecurringExpensesView: View {
+    @State private var editing: FormTarget<RecurringExpense>?
+
     var body: some View {
         Loaded(load: { api in
             async let rules: [RecurringExpense] = api.get("/recurring-expenses")
@@ -112,17 +114,35 @@ struct RecurringExpensesView: View {
             List {
                 if rules.isEmpty { Text("No recurring expenses.").foregroundStyle(.secondary) }
                 ForEach(rules) { rule in
-                    MoneyRow(
-                        primary: rule.name,
-                        secondary: [rule.vendorId.flatMap { vendors[$0] }, rule.frequency].compactMap { $0 }.joined(separator: " · "),
-                        tertiary: rule.nextDate == nil ? "Ended" : "Next \(Format.day(rule.nextDate))",
-                        amount: Format.money(rule.cost),
-                        badge: rule.isActive ? "active" : "paused"
-                    )
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button { editing = FormTarget(record: rule) } label: {
+                            MoneyRow(
+                                primary: rule.name,
+                                secondary: [rule.vendorId.flatMap { vendors[$0] }, rule.frequency].compactMap { $0 }.joined(separator: " · "),
+                                tertiary: rule.nextDate == nil ? "Ended" : "Next \(Format.day(rule.nextDate))",
+                                amount: Format.money(rule.cost),
+                                badge: rule.isActive ? "active" : "paused"
+                            )
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Edits this rule")
+                        if rule.nextDate != nil {
+                            PauseResumeButton(resource: "recurring-expenses", id: rule.id, isActive: rule.isActive)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
             }
         }
         .navigationTitle("Recurring expenses")
         .inlineTitle()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Recurring Expense", systemImage: "plus") { editing = FormTarget() }
+            }
+        }
+        .sheet(item: $editing) { RecurringExpenseFormView(target: $0) }
     }
 }
