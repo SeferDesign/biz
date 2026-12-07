@@ -41,7 +41,8 @@ async function isValidRecordLink(request) {
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
-  if (['/healthz', '/login', '/forgot-password', '/reset-password', '/payment', '/payments'].includes(pathname) || pathname.startsWith('/api/')) {
+  // The Apple app association file must be public and must never redirect: Apple's servers fetch it without a session.
+  if (['/healthz', '/login', '/forgot-password', '/reset-password', '/payment', '/payments', '/.well-known/apple-app-site-association'].includes(pathname) || pathname.startsWith('/api/')) {
     return NextResponse.next();
   }
 

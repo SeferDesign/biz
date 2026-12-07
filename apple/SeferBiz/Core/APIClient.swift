@@ -1,0 +1,112 @@
+import Foundation
+
+nonisolated enum APIError: LocalizedError, Sendable {
+    case unauthorized
+    case server(status: Int, message: String)
+    case transport(String)
+    case decoding(String)
+    case badURL
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: "Your sign-in is no longer valid. Sign in again."
+        case .server(_, let message): message
+        case .transport(let message): message
+        case .decoding(let message): "The server sent something unexpected (\(message))."
+        case .badURL: "That server address is not a valid URL."
+        }
+    }
+}
+
+/// A thin client for the biz API (`<server>/v1/...`). Read-only for now; `post` exists for signing in.
+nonisolated struct APIClient: Sendable {
+    let baseURL: URL
+    var apiKey: String?
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
+    func get<Value: Decodable & Sendable>(_ path: String, query: [String: String] = [:]) async throws -> Value {
+        let data = try await send(method: "GET", path: path, query: query, body: nil)
+        do {
+            return try Self.decoder.decode(Value.self, from: data)
+        } catch {
+            throw APIError.decoding(Self.describe(error))
+        }
+    }
+
+    func getData(_ path: String, query: [String: String] = [:]) async throws -> Data {
+        try await send(method: "GET", path: path, query: query, body: nil)
+    }
+
+    @discardableResult
+    func post(_ path: String, body: [String: String]? = nil, bearer: String? = nil) async throws -> Data {
+        let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await send(method: "POST", path: path, query: [:], body: payload, bearer: bearer)
+    }
+
+    private func send(method: String, path: String, query: [String: String], body: Data?, bearer: String? = nil) async throws -> Data {
+        guard var components = URLComponents(url: baseURL.appending(path: "v1" + path), resolvingAgainstBaseURL: false) else {
+            throw APIError.badURL
+        }
+        if !query.isEmpty {
+            components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        guard let url = components.url else { throw APIError.badURL }
+        var request = URLRequest(url: url, timeoutInterval: 30)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = bearer ?? apiKey {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw APIError.transport(Self.describe(transport: error, host: baseURL.host()))
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.transport("No response from the server.") }
+        switch http.statusCode {
+        case 200..<300: return data
+        case 401: throw APIError.unauthorized
+        default:
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            throw APIError.server(status: http.statusCode, message: message ?? "The server answered \(http.statusCode).")
+        }
+    }
+
+    private static func describe(transport error: Error, host: String?) -> String {
+        guard let urlError = error as? URLError else { return error.localizedDescription }
+        switch urlError.code {
+        case .notConnectedToInternet, .networkConnectionLost: return "You are offline."
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut:
+            return "Could not reach \(host ?? "the server"). Check the server address and your connection."
+        case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .secureConnectionFailed:
+            return "\(host ?? "The server")'s certificate is not trusted on this device."
+        default: return urlError.localizedDescription
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        guard let decoding = error as? DecodingError else { return error.localizedDescription }
+        switch decoding {
+        case .keyNotFound(let key, _): return "missing \(key.stringValue)"
+        case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+            return context.codingPath.map(\.stringValue).joined(separator: ".")
+        @unknown default: return "unreadable"
+        }
+    }
+}

@@ -1,0 +1,42 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppSession.self) private var session
+    @State private var confirmSignOut = false
+
+    /// The release number (YYYY.MM.NNN, the same as `biz --version`), or "dev" / "dev-<commit>" for a build from source.
+    private var release: String { Bundle.main.infoDictionary?["BizVersion"] as? String ?? "dev" }
+    private var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1" }
+
+    /// The web app lives at the API's address without the "api." prefix.
+    private var webURL: URL? {
+        guard let api = session.api?.baseURL, var parts = URLComponents(url: api, resolvingAgainstBaseURL: false),
+              let host = parts.host, host.hasPrefix("api.") else { return nil }
+        parts.host = String(host.dropFirst(4))
+        return parts.url
+    }
+
+    var body: some View {
+        Form {
+            Section("Account") {
+                DetailLine(label: "Signed in as", value: session.email)
+                DetailLine(label: "Server", value: session.serverAddress)
+                if let webURL { Link("Open on the web", destination: webURL) }
+            }
+            Section {
+                Button("Sign Out", role: .destructive) { confirmSignOut = true }
+            } footer: {
+                Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
+            }
+            Section("About") {
+                DetailLine(label: "Version", value: release)
+                DetailLine(label: "Build", value: build)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Settings")
+        .confirmationDialog("Sign out of Sefer Biz?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) { session.signOut() }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+// Shared build settings. Your Apple Developer Team ID goes in the git-ignored SeferBiz/LocalSigning.xcconfig
+// (DEVELOPMENT_TEAM = ABCDE12345), which is picked up below when it exists.
+
+// Bundle identifier of the app; the tests append ".tests".
+APP_BUNDLE_ID = com.seferdesign.biz
+
+// The release this build belongs to (YYYY.MM.NNN), shown in Settings. The install and beta scripts pass the real number
+// (scripts/version.sh); anything built another way is "dev". Apple's own version field cannot hold the zero padding.
+BIZ_VERSION = dev
+
+DEVELOPMENT_TEAM =
+
+#include? "../SeferBiz/LocalSigning.xcconfig"

@@ -81,6 +81,7 @@ Where the version shows up:
 | Web app | `GET /healthz` (`version`) and the account menu in the sidebar (**Version ...**) |
 | MCP server | the server version it reports when a client connects |
 | `biz` command line tool | `biz --version`, and a reminder in a terminal when it is behind; `biz update` installs the latest release (see [cli.md](cli.md)) |
+| Apple app | Settings › About; the install and TestFlight scripts stamp the newest release when the checkout is exactly that release, otherwise `dev-<commit>` (see [apple.md](apple.md#version)) |
 
 Locally and in tests the version is `dev`. The `package.json` and `Cargo.toml` versions are placeholders, not the release
 number: npm and Cargo only accept semver, which forbids the leading zeros in `2026.03.001`.

@@ -19,6 +19,14 @@ function request(path = '/invoices?year=2026', token = 'signed-session') {
   });
 }
 
+test('the Apple app association file is public and never redirects', async (context) => {
+  const fetchMock = context.mock.method(globalThis, 'fetch');
+  const response = await proxy(request('/.well-known/apple-app-site-association', null));
+  assert.equal(response.headers.get('x-middleware-next'), '1');
+  assert.equal(response.headers.get('location'), null);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 test('valid sessions pass through with an authenticated, bounded session check', async (context) => {
   context.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.ok(url.endsWith('/v1/auth/session'));

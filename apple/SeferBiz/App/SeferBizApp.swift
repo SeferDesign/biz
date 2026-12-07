@@ -1,0 +1,16 @@
+import SwiftUI
+
+@main
+struct SeferBizApp: App {
+    @State private var session = AppSession()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+        }
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 780)
+        #endif
+    }
+}
