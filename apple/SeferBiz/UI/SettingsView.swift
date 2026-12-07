@@ -23,10 +23,12 @@ struct SettingsView: View {
                 DetailLine(label: "Server", value: session.serverAddress)
                 if let webURL { Link("Open on the web", destination: webURL) }
             }
-            Section {
-                Button("Sign Out", role: .destructive) { confirmSignOut = true }
-            } footer: {
-                Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
+            if session.isSignedIn {
+                Section {
+                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                } footer: {
+                    Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
+                }
             }
             Section("About") {
                 DetailLine(label: "Version", value: release)
