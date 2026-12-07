@@ -153,3 +153,157 @@ nonisolated enum FormOptions {
         "Travel", "Contractor", "Meals and Entertainment", "Education", "Charity", "Other"
     ]
 }
+
+// MARK: Phase 3: invoices and recurring rules
+
+/// One invoice line as the API stores it (`PUT /invoices/:id/lines` replaces them all).
+nonisolated struct InvoiceLineInput: Encodable, Sendable {
+    let description: String?
+    let hours: Double?
+    let rate: Double?
+    let total: Double
+    /// Kept from the line being edited; the web form does not send it.
+    let hourly: Bool?
+    let discount: Bool
+}
+
+/// A line of a recurring invoice. A line with hours but no rate uses the client's rate when the invoice is made.
+nonisolated struct RuleLineInput: Encodable, Sendable {
+    let description: String?
+    let hours: Double?
+    let rate: Double?
+    let total: Double?
+}
+
+nonisolated struct NewInvoiceInput: Encodable, Sendable {
+    let clientId: Int
+    let date: String
+    let description: String
+    let cost: Double
+    let currency: String
+    /// Always a draft: sending is the email call, which also marks it sent.
+    var status = "draft"
+    /// Both set (and the date in the future) schedules the draft to be emailed then.
+    var scheduledDate: String?
+    var scheduledTime: String?
+    /// Archive the client's open time on this invoice.
+    let archiveTime: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case date, description, cost, currency, status
+        case clientId = "client_id"
+        case scheduledDate = "scheduled_date"
+        case scheduledTime = "scheduled_time"
+        case archiveTime = "archive_time"
+    }
+}
+
+nonisolated struct InvoiceEditInput: Encodable, Sendable {
+    let clientId: Int
+    let date: String
+    let description: String
+    let cost: Double
+    let currency: String
+    let status: String
+    /// null when the invoice is not paid.
+    let paiddate: String?
+    let paymenttype: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case date, description, cost, currency, status, paiddate, paymenttype
+        case clientId = "client_id"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(clientId, forKey: .clientId)
+        try container.encode(date, forKey: .date)
+        try container.encode(description, forKey: .description)
+        try container.encode(cost, forKey: .cost)
+        try container.encode(currency, forKey: .currency)
+        try container.encode(status, forKey: .status)
+        try container.encode(paiddate, forKey: .paiddate)
+        try container.encode(paymenttype, forKey: .paymenttype)
+    }
+}
+
+nonisolated struct RecurringInvoiceInput: Encodable, Sendable {
+    let name: String
+    let clientId: Int
+    /// "1" to "31", or "last".
+    let dayOfMonth: String
+    let runTime: String
+    let delivery: String
+    let archiveTime: Bool
+    let currency: String
+    let description: String
+    let lineItems: [RuleLineInput]
+    let startDate: String
+    /// null for no end.
+    let endDate: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case name, delivery, currency, description
+        case clientId = "client_id"
+        case dayOfMonth = "day_of_month"
+        case runTime = "run_time"
+        case archiveTime = "archive_time"
+        case lineItems = "line_items"
+        case startDate = "start_date"
+        case endDate = "end_date"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(clientId, forKey: .clientId)
+        try container.encode(dayOfMonth, forKey: .dayOfMonth)
+        try container.encode(runTime, forKey: .runTime)
+        try container.encode(delivery, forKey: .delivery)
+        try container.encode(archiveTime, forKey: .archiveTime)
+        try container.encode(currency, forKey: .currency)
+        try container.encode(description, forKey: .description)
+        try container.encode(lineItems, forKey: .lineItems)
+        try container.encode(startDate, forKey: .startDate)
+        try container.encode(endDate, forKey: .endDate)
+    }
+}
+
+nonisolated struct RecurringExpenseInput: Encodable, Sendable {
+    let name: String
+    let vendorId: Int
+    let cost: Double
+    let account: String
+    let intervalCount: Int
+    let intervalUnit: String
+    let startDate: String
+    let endDate: String?
+    let notes: String
+
+    private enum CodingKeys: String, CodingKey {
+        case name, cost, account, notes
+        case vendorId = "vendor_id"
+        case intervalCount = "interval_count"
+        case intervalUnit = "interval_unit"
+        case startDate = "start_date"
+        case endDate = "end_date"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(vendorId, forKey: .vendorId)
+        try container.encode(cost, forKey: .cost)
+        try container.encode(account, forKey: .account)
+        try container.encode(intervalCount, forKey: .intervalCount)
+        try container.encode(intervalUnit, forKey: .intervalUnit)
+        try container.encode(startDate, forKey: .startDate)
+        try container.encode(endDate, forKey: .endDate)
+        try container.encode(notes, forKey: .notes)
+    }
+}
+
+/// Pausing or resuming a recurring rule.
+nonisolated struct ActiveInput: Encodable, Sendable {
+    let active: Bool
+}

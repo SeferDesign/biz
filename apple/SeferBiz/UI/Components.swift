@@ -34,7 +34,9 @@ struct Loaded<Value: Sendable, Content: View>: View {
                 }
             }
         }
-        .task(id: ReloadKey(id: reloadID, dataVersion: session.dataVersion)) { await refresh() }
+        // SwiftUI can cancel a view's task while the view is still on screen (seen after a sheet closes in a split view), and the
+        // load would then never finish. Running it in its own task lets it complete either way.
+        .task(id: ReloadKey(id: reloadID, dataVersion: session.dataVersion)) { await Task { await refresh() }.value }
         .refreshable { await refresh() }
     }
 
@@ -167,7 +169,7 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
                 ContentUnavailableView(emptyTitle, systemImage: "tray")
             }
         }
-        .task(id: Key(path: path, query: query, dataVersion: session.dataVersion)) { await reload() }
+        .task(id: Key(path: path, query: query, dataVersion: session.dataVersion)) { await Task { await reload() }.value }
         .refreshable { await reload() }
     }
 
