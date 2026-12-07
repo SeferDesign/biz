@@ -251,6 +251,8 @@ nonisolated struct TimeSummary: Identifiable, Hashable, Sendable, Decodable {
 nonisolated struct YearRecord: Identifiable, Hashable, Sendable, Decodable {
     /// The dashboard's year records carry no database id, so a year is identified by its number.
     var id: Int { year }
+    /// The row's database id, needed to save changes (absent on the dashboard's copies).
+    let databaseId: Int?
     let year: Int
     let taxrate: Double?
     let goalYear: Double?
@@ -264,6 +266,7 @@ nonisolated struct YearRecord: Identifiable, Hashable, Sendable, Decodable {
     let taxOwed: Double?
 
     private enum CodingKeys: String, CodingKey {
+        case databaseId = "id"
         case year, taxrate, goalYear, goalsMonths, expensesTotal, incomeTotal, asOf, incomeToDate, netIncome, taxOwed
     }
 
@@ -334,6 +337,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let displayId: String?
         let displayIdNumber: String?
         let daysOld: Int?
+        let dismissKey: String?
 
         var amount: Double { cost ?? total ?? 0 }
         var label: String { displayIdNumber?.nilIfBlank ?? displayId?.nilIfBlank ?? String(id) }
@@ -349,6 +353,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let delivery: String?
         let currency: String?
         let amount: Double?
+        let dismissKey: String?
 
         var key: String { "\(kind):\(id)" }
     }
@@ -357,6 +362,7 @@ nonisolated struct Triage: Decodable, Sendable {
         let id: Int
         let name: String
         let lastError: String?
+        let dismissKey: String?
     }
 
     let overdueAfterDays: Int

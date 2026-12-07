@@ -1,16 +1,16 @@
 {
   "fill" : {
-    "solid" : "srgb:0.09412,0.09412,0.10588,1.00000"
+    "solid" : "srgb:0.00000,0.00000,0.00000,1.00000"
   },
   "groups" : [
     {
       "layers" : [
         {
           "glass" : false,
-          "image-name" : "SDC.svg",
-          "name" : "SDC",
+          "image-name" : "SDCSquare.svg",
+          "name" : "SDC S",
           "position" : {
-            "scale" : 0.62,
+            "scale" : 1,
             "translation-in-points" : [ 0, 0 ]
           }
         }

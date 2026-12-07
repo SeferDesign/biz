@@ -2,6 +2,8 @@ import Charts
 import SwiftUI
 
 struct YearsView: View {
+    @State private var creating: FormTarget<YearRecord>?
+
     var body: some View {
         MasterDetail(emptyTitle: "Select a year", emptyImage: "calendar") { selection in
             Loaded(load: { api in try await api.get("/years") as [YearRecord] }) { years in
@@ -25,9 +27,18 @@ struct YearsView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("New Year", systemImage: "plus") {
+                            let latest = years.map(\.year).max() ?? (Calendar.current.component(.year, from: Date()) - 1)
+                            creating = FormTarget(presetId: latest + 1)
+                        }
+                    }
+                }
             }
             .navigationTitle("Years")
         }
+        .sheet(item: $creating) { YearFormView(target: $0) }
     }
 }
 
@@ -40,6 +51,7 @@ private struct YearBundle: Sendable {
 
 struct YearDetailView: View {
     let year: Int
+    @State private var editing: FormTarget<YearRecord>?
 
     var body: some View {
         Loaded(reloadID: year, load: { api in
@@ -50,7 +62,13 @@ struct YearDetailView: View {
             return try await YearBundle(year: record, income: income, expenses: expenses, vendors: vendors)
         }) { bundle in
             YearDetailContent(bundle: bundle)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.year) }
+                    }
+                }
         }
+        .sheet(item: $editing) { YearFormView(target: $0) }
         .navigationTitle(String(year))
         .inlineTitle()
     }

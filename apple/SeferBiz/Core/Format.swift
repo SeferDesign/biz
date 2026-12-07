@@ -94,6 +94,36 @@ nonisolated enum Format {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
+    // Dates and times the person picks (a new time entry, a paid date) are in the device's own calendar and time zone.
+
+    /// "2026-12-06" for the device's calendar day.
+    static func localDay(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// Noon on a stored "2026-12-06" in the device's calendar, for a date picker.
+    static func localDate(_ day: String?) -> Date? {
+        guard let day, day.count >= 10 else { return nil }
+        let parts = day.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
+    /// "14:05" for the device's clock.
+    static func localClock(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// Today at a stored "14:05", for a time picker.
+    static func localTime(_ clock: String?) -> Date? {
+        guard let clock, clock.count >= 5 else { return nil }
+        let parts = clock.prefix(5).split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return nil }
+        return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date())
+    }
+
     static func addDays(_ day: String, _ days: Int) -> String {
         guard let start = date(day), let moved = calendar.date(byAdding: .day, value: days, to: start) else { return day }
         return isoDay(moved)

@@ -170,6 +170,7 @@ private struct InvoiceDetailContent: View {
 
     var body: some View {
         DetailForm {
+            InvoiceActionsSection(invoice: invoice, client: bundle.client)
             Section {
                 LabeledContent("Amount") { Text(Format.money(invoice.amount, currency: invoice.currency)).monospacedDigit().fontWeight(.semibold) }
                 LabeledContent("Status") { StatusBadge(status: invoice.displayStatus) }
@@ -270,6 +271,8 @@ struct RecurringInvoicesView: View {
 }
 
 struct TemplatesView: View {
+    @State private var editing: FormTarget<InvoiceTemplate>?
+
     var body: some View {
         Loaded(load: { api in
             async let templates: [InvoiceTemplate] = api.get("/invoice-templates")
@@ -292,13 +295,24 @@ struct TemplatesView: View {
         }
         .navigationTitle("Invoice templates")
         .inlineTitle()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Template", systemImage: "plus") { editing = FormTarget() }
+            }
+        }
+        .sheet(item: $editing) { TemplateFormView(target: $0) }
     }
 
     private func row(_ template: InvoiceTemplate) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(template.name).font(.body.weight(.medium))
-            if let description = template.description?.nilIfBlank { Text(description).font(.subheadline).foregroundStyle(.secondary) }
+        Button { editing = FormTarget(record: template) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(template.name).font(.body.weight(.medium))
+                if let description = template.description?.nilIfBlank { Text(description).font(.subheadline).foregroundStyle(.secondary).lineLimit(3) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityHint("Edits this template")
     }
 }
