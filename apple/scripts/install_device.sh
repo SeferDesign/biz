@@ -17,7 +17,9 @@ if [[ $# -gt 0 ]]; then
 fi
 
 source "$SCRIPT_DIR/load_env.sh"
+source "$SCRIPT_DIR/version.sh"
 load_device_env "$CONFIG_PATH"
+release_version_settings
 
 for tool in xcodebuild xcrun; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -61,6 +63,7 @@ install_on() {
     -derivedDataPath "$DERIVED_DATA" \
     -allowProvisioningUpdates \
     -allowProvisioningDeviceRegistration \
+    ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
     build || return 1
 
   local app_path="$DERIVED_DATA/Build/Products/Debug-iphoneos/Sefer Biz.app"

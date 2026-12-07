@@ -4,12 +4,9 @@ struct SettingsView: View {
     @Environment(AppSession.self) private var session
     @State private var confirmSignOut = false
 
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = info?["CFBundleVersion"] as? String ?? "1"
-        return "\(short) (\(build))"
-    }
+    /// The release number (YYYY.MM.NNN, the same as `biz --version`), or "dev" / "dev-<commit>" for a build from source.
+    private var release: String { Bundle.main.infoDictionary?["BizVersion"] as? String ?? "dev" }
+    private var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1" }
 
     /// The web app lives at the API's address without the "api." prefix.
     private var webURL: URL? {
@@ -32,7 +29,8 @@ struct SettingsView: View {
                 Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
             }
             Section("About") {
-                DetailLine(label: "Version", value: version)
+                DetailLine(label: "Version", value: release)
+                DetailLine(label: "Build", value: build)
             }
         }
         .formStyle(.grouped)

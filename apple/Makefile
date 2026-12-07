@@ -73,6 +73,7 @@ check:
 	bash -n scripts/install_iphone.sh
 	bash -n scripts/install_mac.sh
 	bash -n scripts/load_env.sh
+	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
 	python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" scripts/dev_simulator.py
 	git diff --check

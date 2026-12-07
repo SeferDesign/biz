@@ -86,6 +86,18 @@ SIMCTL_CHILD_SEFERBIZ_EMAIL=rob@seferdesign.com \
 SIMCTL_CHILD_SEFERBIZ_PASSWORD=example123 make install-simulator
 ```
 
+### Version
+
+The app reports the same release number as `biz --version` (`YYYY.MM.NNN`, see [operations.md](operations.md#releases-and-versions)),
+shown under Settings › About. `scripts/version.sh` works it out the way `cli/install.sh` does: a checkout that is exactly
+the newest release tag, with no uncommitted changes, is that release; anything else is `dev-<commit>`, like a manual deploy.
+`make install-iphone`, `make install-mac` and the TestFlight builds stamp it; `make dev`, `make install-simulator` and plain
+Xcode builds say `dev`. Set `BIZ_VERSION=2026.12.002` to force a number.
+
+Apple's own version field only takes plain integers, so it gets the same number without the zero padding (`2026.12.2`) and
+the exact string travels in the `BizVersion` Info.plist key. The build number is separate: a UTC timestamp on TestFlight builds.
+To release the app at the version of a tag, check that tag out before running the install command.
+
 ### TestFlight
 
 `make beta-ios` and `make beta-mac` archive a Release build, sign it, and upload it to App Store Connect

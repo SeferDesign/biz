@@ -26,6 +26,7 @@
 		BB0000000000000000000010 /* Exceptions for "SeferBiz" folder in "SeferBiz" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Info.plist,
 				LocalSigning.xcconfig,
 			);
 			target = BB000000000000000000000A /* SeferBiz */;
@@ -366,6 +367,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SeferBiz/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sefer Biz";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
@@ -421,6 +423,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SeferBiz/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Sefer Biz";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";

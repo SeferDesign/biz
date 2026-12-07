@@ -6,6 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$SCRIPT_DIR/version.sh"
 PROJECT="$APPLE_DIR/SeferBiz.xcodeproj"
 DESTINATION_DIR="${DESTINATION_DIR:-/Applications}"
 
@@ -21,6 +22,7 @@ fi
 ARCHIVE_PATH="$APPLE_DIR/build/archives/SeferBiz-$(date +%Y%m%d-%H%M%S).xcarchive"
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
 
+release_version_settings
 echo "Creating archive at: $ARCHIVE_PATH"
 xcodebuild \
   -project "$PROJECT" \
@@ -29,6 +31,7 @@ xcodebuild \
   -destination 'generic/platform=macOS' \
   -archivePath "$ARCHIVE_PATH" \
   -allowProvisioningUpdates \
+  ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
   archive
 
 SOURCE_APP="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -type d -name '*.app' | head -n 1 || true)"

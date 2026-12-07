@@ -51,6 +51,8 @@ done
 team="$(sed -nE 's/^DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]+).*/\1/p' SeferBiz/LocalSigning.xcconfig Config/Base.xcconfig 2>/dev/null | head -1)"
 [[ -n "$team" ]] || { echo "Set DEVELOPMENT_TEAM in apple/SeferBiz/LocalSigning.xcconfig." >&2; exit 1; }
 
+source "$root/scripts/version.sh"
+release_version_settings
 build_number="${BETA_BUILD_NUMBER:-$(date -u +%y%m%d%H%M)}"
 upload="${BETA_UPLOAD:-1}"
 work="build/beta/$platform-$build_number"
@@ -81,7 +83,7 @@ PLIST
 echo "Archiving $platform, build $build_number..."
 xcodebuild archive -project SeferBiz.xcodeproj -scheme SeferBiz -configuration Release \
   -destination "$destination" -archivePath "$work/SeferBiz.xcarchive" \
-  CURRENT_PROJECT_VERSION="$build_number" "${auth[@]}"
+  CURRENT_PROJECT_VERSION="$build_number" ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} "${auth[@]}"
 
 if [[ "$upload" == "1" ]]; then
   echo "Exporting and uploading to App Store Connect..."
