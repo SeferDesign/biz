@@ -1,0 +1,112 @@
+# The Apple app (iPhone, iPhone Duo, iPad, Mac)
+
+`apple/` holds **Sefer Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It is read-only for now: it
+shows what the web app's Overview, Clients, Invoices (with Recurring and Templates), Time (with Charts), Vendors,
+Expenses (with Recurring) and Years sections show, and nothing from the Insights group. Creating and editing records,
+and the Insights pages, are for a later round of [#13](https://github.com/SeferDesign/biz/issues/13).
+
+It talks to the same API as the web app (`<server>/v1/...`). There is no separate backend.
+
+## Layout on each device
+
+- **Folded iPhone Duo or any iPhone:** a tab bar (extra sections fall into More); each list opens its records one after
+  the other.
+- **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
+  Expenses and Years a list with the selected record beside it. Cards (Overview, Years) flow into as many columns as fit.
+- Records link to each other (an invoice to its client, a year to its invoices, …) inside the detail side.
+- The Duo's status icons and tab rail sit in a strip beside the content; the app only uses the safe area, so nothing
+  needs special handling. Size classes inside a split view report `compact` on foldables, so layout decisions use the
+  available width (adaptive grids, `NavigationSplitView`) and not the size class.
+
+## Signing in
+
+Sign in with your email, password, and a two-factor code if the account uses one. As the `biz` command does, the app
+exchanges the password for a long-lived **API key** ("Sefer Biz app on …", listed under Settings › API keys on the web),
+keeps it in the Keychain, and drops the short session. Revoke the key there to sign a device out remotely; the next
+request shows the sign-in screen again. The password is never stored.
+
+### Saved logins (1Password, iCloud Keychain)
+
+The sign-in fields are marked as username and password, and the app is associated with the web app's domain so iOS offers
+the saved `biz.seferdesign.com` login (1Password fills through the same Password AutoFill). Two halves make that work:
+
+- The app declares `webcredentials:biz.seferdesign.com` (`apple/SeferBiz/SeferBiz.entitlements`). Automatic signing adds the
+  Associated Domains capability to the Apple developer account on the first signed build.
+- The web app serves `/.well-known/apple-app-site-association` (`web/public/.well-known/`), naming
+  `<team id>.com.seferdesign.biz`. `web/next.config.mjs` serves it as JSON and `web/proxy.js` keeps it public, because
+  Apple fetches it without a session and refuses redirects.
+
+Apple's CDN caches the file, so a new install can take a while to start suggesting the login. For a development build, add
+`?mode=developer` to the entitlement value and turn on Settings › Developer › Associated Domains Development on the phone to
+fetch the file directly. It only applies to the production domain; the local `biz.loc` stack is not reachable by Apple.
+Changing the bundle identifier or team means changing the file too.
+
+The server address defaults to `https://api.biz.seferdesign.com` and can be changed under **Server** on the sign-in
+screen, for example to the local stack: `https://api.biz.loc:9443`.
+
+## Working on it
+
+Everything runs from `apple/` and follows the same pattern as the other Apple apps. Copy the sample environment first:
+
+```bash
+cd apple
+cp .env.sample .env      # SIMULATOR_ID from `make simulators`, DEVICE_ID from `make devices` (comma-separate several)
+```
+
+Your Apple Team ID goes in `apple/SeferBiz/LocalSigning.xcconfig` (git-ignored): `DEVELOPMENT_TEAM = ABCDE12345`.
+The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
+
+| Command | What it does |
+| --- | --- |
+| `make dev` | Rebuilds and relaunches in the simulator on every edit; app data and the sign-in survive |
+| `make install-simulator` | One build, install and launch in the `.env` simulator |
+| `make install-iphone` | Builds, installs and launches on every `DEVICE_ID` |
+| `make install-mac` | Archives the Release Mac app and installs it into `/Applications` |
+| `make install` | iPhone, then Mac |
+| `make test` | Unit tests (Swift Testing) on the Mac; `make test-ios` runs them in the simulator |
+| `make build-ios`, `make build-mac` | Unsigned Debug builds, for checking that it compiles |
+| `make check` | Script syntax and whitespace |
+| `make beta-ios`, `make beta-mac`, `make beta` | Archive and upload to TestFlight (below) |
+
+Use a dedicated simulator for this app (`xcrun simctl create "Biz - iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4`)
+so its data stays apart from your other apps.
+
+### Against the local stack
+
+Start the stack and seed it ([README](../README.md#running-it-locally)), then sign in with `https://api.biz.loc:9443`.
+The Mac trusts the certificate through mkcert. `make install-simulator` adds the mkcert root CA to the simulator's keychain
+(when `mkcert` is installed), and the simulator shares the Mac's `/etc/hosts`. A physical iPhone cannot reach
+`api.biz.loc`; use the production address there.
+
+In Debug builds only, the sign-in screen is prefilled from the launch environment, which saves typing in the simulator:
+
+```bash
+SIMCTL_CHILD_SEFERBIZ_SERVER=https://api.biz.loc:9443 \
+SIMCTL_CHILD_SEFERBIZ_EMAIL=rob@seferdesign.com \
+SIMCTL_CHILD_SEFERBIZ_PASSWORD=example123 make install-simulator
+```
+
+### TestFlight
+
+`make beta-ios` and `make beta-mac` archive a Release build, sign it, and upload it to App Store Connect
+(`scripts/beta.sh`); `make beta` does both with one build number. The build number is a UTC timestamp, so each upload beats
+the last. `BETA_UPLOAD=0 make beta-ios` exports the signed build into `apple/build/beta/` without uploading.
+
+One-time setup: create the app in App Store Connect with bundle identifier `com.seferdesign.biz` (iOS and macOS),
+create an API key (Users and Access › Integrations › Keys, App Manager role) and keep its `.p8` in
+`~/.appstoreconnect/private_keys/`, then `cp .env.beta.sample .env.beta` and fill in `ASC_KEY_ID` and `ASC_ISSUER_ID`.
+Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the system one, so `beta.sh` puts `/usr/bin` first.
+
+## Code map
+
+- `apple/SeferBiz/Core/`: `APIClient` (read-only `GET`, plus the sign-in calls), `AppSession` (sign-in, server address),
+  `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
+  `Finance` and `TimeStats` (the run-rate, tax-estimate and time-chart maths ported from `web/lib/chart-data.js` and
+  `web/lib/time-chart-data.js`).
+- `apple/SeferBiz/UI/`: one file per section, `Navigation.swift` (the `Route` every screen can link to, and
+  `MasterDetail`), `Components.swift` (`Loaded`, `PagedList`, cards, rows).
+- `apple/SeferBizTests/`: unit tests for formatting, decoding and the finance maths.
+
+Models are `nonisolated` (the project defaults to main-actor isolation). The API sends MySQL booleans as `0`/`1` on some
+routes and `true`/`false` on others, which `FlexBool` absorbs. Lists load 30 at a time with `page` and `page_size`
+(the API allows up to 100); Clients' invoices, a vendor's expenses and the Years screens read whole collections, as the web app does.

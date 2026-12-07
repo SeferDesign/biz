@@ -10,6 +10,7 @@ __pycache__/
 .env
 .env.*
 !.env.sample
+!.env.beta.sample
 /docker/certs
 
 # Generated and scratch files
@@ -24,6 +25,7 @@ docs/.screenshots-staging
 **/xcuserdata/
 *.xcuserstate
 /apple/SeferBiz/LocalSigning.xcconfig
+/apple/build
 
 # Rust CLI build output
 /cli/target

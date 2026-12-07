@@ -6,7 +6,15 @@ const nextConfig = {
   },
   transpilePackages: ['@seferbiz/company'],
   // Required so the dev server accepts requests proxied through nginx at biz.loc.
-  allowedDevOrigins: ['biz.loc']
+  allowedDevOrigins: ['biz.loc'],
+  // Lets the iPhone and Mac app offer the saved web login (see docs/apple.md). Apple fetches this file without an
+  // extension and wants JSON, not the generic download type Next would pick.
+  async headers() {
+    return [{
+      source: '/.well-known/apple-app-site-association',
+      headers: [{ key: 'Content-Type', value: 'application/json' }]
+    }];
+  }
 };
 
 export default nextConfig;

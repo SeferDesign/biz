@@ -1,0 +1,9 @@
+// Shared build settings. Your Apple Developer Team ID goes in the git-ignored SeferBiz/LocalSigning.xcconfig
+// (DEVELOPMENT_TEAM = ABCDE12345), which is picked up below when it exists.
+
+// Bundle identifier of the app; the tests append ".tests".
+APP_BUNDLE_ID = com.seferdesign.biz
+
+DEVELOPMENT_TEAM =
+
+#include? "../SeferBiz/LocalSigning.xcconfig"

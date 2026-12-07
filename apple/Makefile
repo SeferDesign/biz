@@ -1,0 +1,90 @@
+PROJECT := SeferBiz.xcodeproj
+SCHEME  := SeferBiz
+export DEVICE_ID SIMULATOR_ID
+
+.PHONY: help beta beta-ios beta-mac dev install install-iphone install-mac install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+
+help:
+	@printf '%s\n' \
+		'make dev             Watch edits, rebuild, and relaunch in the configured iOS simulator' \
+		'make install         Install on the iPhone, then the Mac; attempt both even on failure' \
+		'make install-iphone  Build, install, and launch on every configured iPhone (DEVICE_ID, comma-separated)' \
+		'make install-mac     Archive the Release macOS app and install it into /Applications' \
+		'make install-simulator SIMULATOR_ID=<UDID>  Build, install, and launch in the iOS Simulator' \
+		'make simulators      List available simulators and their identifiers' \
+		'make devices         List available devices and their identifiers' \
+		'make build-ios       Build Debug for iOS Simulator without installing' \
+		'make build-mac       Build Debug for macOS without signing or installing' \
+		'make check           Check script syntax and patch whitespace' \
+		'make test            Run the unit tests on the Mac (make test-ios runs them in the configured simulator)' \
+		'make beta            Archive and upload the iOS and macOS builds to TestFlight (one shared build number)' \
+		'make beta-ios        Archive and upload the iPhone and iPad build to TestFlight' \
+		'make beta-mac        Archive and upload the Mac build to TestFlight'
+
+beta:
+	@export BETA_BUILD_NUMBER=$${BETA_BUILD_NUMBER:-$$(date -u +%y%m%d%H%M)}; status=0; \
+		$(MAKE) beta-ios || status=1; \
+		$(MAKE) beta-mac || status=1; \
+		exit $$status
+
+beta-ios:
+	bash ./scripts/beta.sh ios
+
+beta-mac:
+	bash ./scripts/beta.sh macos
+
+install:
+	@status=0; \
+		$(MAKE) install-iphone || status=1; \
+		$(MAKE) install-mac || status=1; \
+		exit $$status
+
+install-iphone:
+	./scripts/install_iphone.sh
+
+install-mac:
+	./scripts/install_mac.sh
+
+install-simulator:
+	bash ./scripts/install_simulator.sh
+
+dev:
+	python3 ./scripts/dev_simulator.py
+
+simulators:
+	xcrun simctl list devices available
+
+devices:
+	xcrun devicectl list devices
+
+build-ios:
+	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
+		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-simulator \
+		CODE_SIGNING_ALLOWED=NO build
+
+build-mac:
+	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
+		-destination 'generic/platform=macOS' -derivedDataPath build/macos \
+		CODE_SIGNING_ALLOWED=NO build
+
+check:
+	bash -n scripts/install_simulator.sh
+	bash -n scripts/install_device.sh
+	bash -n scripts/install_iphone.sh
+	bash -n scripts/install_mac.sh
+	bash -n scripts/load_env.sh
+	bash -n scripts/beta.sh
+	python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" scripts/dev_simulator.py
+	git diff --check
+
+test: test-mac
+
+test-mac:
+	xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
+		-destination 'platform=macOS' -derivedDataPath build/macos CODE_SIGNING_ALLOWED=NO
+
+test-ios:
+	@set -e; [ -f .env ] && . ./.env; \
+		test -n "$$SIMULATOR_ID" || { echo 'Set SIMULATOR_ID in apple/.env (see make simulators)'; exit 1; }; \
+		xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
+			-destination "platform=iOS Simulator,id=$$SIMULATOR_ID" -derivedDataPath build/ios-simulator CODE_SIGNING_ALLOWED=NO
