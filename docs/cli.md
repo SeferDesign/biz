@@ -94,6 +94,24 @@ It asks GitHub for the latest release at most every six hours (waiting two secon
 says nothing with `--json`, when the output is piped, in `biz update` and the background sync, or for a `dev` build. Set
 `BIZ_NO_UPDATE_CHECK=1` to turn it off.
 
+### Updating automatically
+
+```bash
+biz autoupdate on     # or off; leave it out to see the setting
+```
+
+With automatic updates on, the same check installs the newer release instead of only mentioning it: it starts
+`biz update --yes` in the background and says so (`Updating biz to 2026.12.004 in the background ...`). The command you
+ran is not slowed down, and the new copy is in place a few seconds later. It is off unless you turn it on, and it is a
+setting of the computer (`~/.biz/settings.json`), not of the login, so it needs no sign-in and survives `biz logout`.
+
+- It only ever installs a release's **prebuilt** binary (the install script runs with `BIZ_PREBUILT_ONLY=1`), never
+  compiling in the background. A release whose binaries are not attached yet is simply tried again later.
+- It starts an update at most every six hours, so a failed one is not retried on every command; until it succeeds the
+  ordinary reminder shows instead.
+- It runs only when the check does: in a terminal, not with `--json` or in a pipe, and not when `BIZ_NO_UPDATE_CHECK` is
+  set. A `dev` build is never updated automatically; `biz update` moves it to the latest release.
+
 ## Sign in
 
 ```bash
@@ -195,6 +213,7 @@ What each command returns, besides `ok`:
 | `status` | `entries`, `unsynced`, `last_sync`, `last_error` (`message`, `at`) or `null`, `auto_sync`, `timer` |
 | `whoami` | `email`, `url`, `key_label`, `sign_in` (`oauth` or `api_key`), `scope`, `server` (`accepted`, `rejected`, `unreachable`, or `error`) |
 | `autosync` | `auto_sync` |
+| `autoupdate` | `auto_update` |
 | `path` | `dir`, `time_file`, `config` |
 | `login` | `email`, `url`, `key_label`, `method` (`browser`, `device`, or `password`), `sync` (as for `sync`) and `sync_error` |
 | `update` | `updated`, `url`, `reference`, `output`; with `--show`, `script` instead |

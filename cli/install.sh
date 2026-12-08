@@ -14,6 +14,7 @@
 #   BIZ_REF             branch or tag to install                     (default: the latest release)
 #   BIZ_GIT_URL         repository to fetch from                     (default: https://github.com/SeferDesign/biz.git)
 #   BIZ_FROM_SOURCE     set to 1 to build from source even when there is a prebuilt binary
+#   BIZ_PREBUILT_ONLY   set to 1 to install the prebuilt binary or nothing, never building from source (automatic updates)
 #   CARGO_INSTALL_ROOT  where biz is installed, in its bin/ folder   (default: ~/.cargo)
 set -euo pipefail
 
@@ -99,6 +100,11 @@ install_prebuilt() {
 if [[ "$ref" =~ $release_pattern && -z "${BIZ_FROM_SOURCE:-}" ]] && install_prebuilt; then
   finish
   exit 0
+fi
+
+if [[ -n "${BIZ_PREBUILT_ONLY:-}" ]]; then
+  echo "biz: there is no prebuilt biz $ref for this computer, and BIZ_PREBUILT_ONLY is set, so nothing was installed." >&2
+  exit 1
 fi
 
 need cargo "Install Rust from https://rustup.rs, then run this again."

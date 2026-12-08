@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	The Mac app downloaded from a GitHub release (scripts/release_mac.sh): SeferBiz/SeferBiz.entitlements plus what Sparkle
+	needs to install an update from inside the sandbox. Kept apart so TestFlight and App Store builds do not carry the
+	temporary exception. Keep the shared entitlements in step with SeferBiz/SeferBiz.entitlements.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:biz.seferdesign.com</string>
+	</array>
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
+</dict>
+</plist>

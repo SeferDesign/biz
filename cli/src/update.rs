@@ -121,6 +121,30 @@ fn run_script(script: &str, reference: Option<&str>, capture: bool) -> Result<St
     }
 }
 
+/// Starts `biz update --yes` as a detached process, for automatic updates (see `release::remind`). It installs the
+/// prebuilt binary or nothing: BIZ_PREBUILT_ONLY stops the install script from compiling in the background. Its output
+/// goes nowhere, and it carries on if the terminal closes. Returns whether it started.
+pub fn start_in_background(paths: &crate::store::Paths) -> bool {
+    use std::process::Stdio;
+    let Ok(program) = std::env::current_exe() else { return false };
+    let mut command = Command::new(program);
+    command
+        .args(["update", "--yes"])
+        .env("BIZ_HOME", &paths.dir)
+        .env("BIZ_PREBUILT_ONLY", "1")
+        .env("BIZ_NO_UPDATE_CHECK", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        // Its own process group, so closing the terminal or pressing Ctrl-C does not stop it half way.
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    command.spawn().is_ok()
+}
+
 fn write_private(path: &std::path::Path, text: &str) -> Result<()> {
     use std::io::Write;
     let mut options = std::fs::OpenOptions::new();

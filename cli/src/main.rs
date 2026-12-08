@@ -80,6 +80,8 @@ enum Cmd {
     Autosync(AutosyncArgs),
     /// Update biz itself from the Biz repository
     Update(UpdateArgs),
+    /// Turn automatic updates (installing a newer release in the background) on or off
+    Autoupdate(AutosyncArgs),
     /// Print where Biz keeps its files
     Path,
     /// Open the time CSV in your editor
@@ -262,7 +264,7 @@ fn main() {
     };
     let out = Out { json: cli.json };
     // Updating and the background sync have no use for a reminder.
-    let remind = release::wanted(cli.json) && !matches!(cli.command, Cmd::Update(_) | Cmd::Autosync(_));
+    let remind = release::wanted(cli.json) && !matches!(cli.command, Cmd::Update(_) | Cmd::Autosync(_) | Cmd::Autoupdate(_));
     if let Err(error) = run(cli, &out) {
         if out.json {
             println!("{}", out::failure(&error));
@@ -282,12 +284,13 @@ fn run(cli: Cli, out: &Out) -> Result<()> {
         Cmd::Login(args) => return login(&paths, out, args),
         // Updating has to work even when something else is broken, so it needs no saved login.
         Cmd::Update(args) => return update::run(out, update::Options { yes: args.yes, show: args.show, branch: args.branch, url: args.url }),
+        Cmd::Autoupdate(args) => return autoupdate(&paths, out, args),
         _ => {}
     }
     // Everything else needs a saved login, even the commands that never touch the network.
     let config = store::load_config(&paths)?.ok_or_else(|| out::coded("not_signed_in", "you are not signed in. Run `biz login` first"))?;
     match cli.command {
-        Cmd::Login(_) | Cmd::Update(_) => unreachable!(),
+        Cmd::Login(_) | Cmd::Update(_) | Cmd::Autoupdate(_) => unreachable!(),
         Cmd::Logout => logout(&paths, out, &config),
         Cmd::Whoami => whoami(&paths, out, &config),
         Cmd::Status => status(&paths, out, &config),
@@ -1327,6 +1330,28 @@ fn autosync(paths: &Paths, out: &Out, mut config: Config, args: AutosyncArgs) ->
         (None, false) => "Automatic sync after each change is off.".to_string(),
     };
     out.done(text, json!({ "auto_sync": config.auto_sync }));
+    Ok(())
+}
+
+/// Like autosync, but a setting of this computer rather than of the login, so it needs no sign-in and survives a logout.
+fn autoupdate(paths: &Paths, out: &Out, args: AutosyncArgs) -> Result<()> {
+    let mut settings = store::load_settings(paths)?;
+    if let Some(setting) = args.setting.as_deref() {
+        settings.auto_update = setting == "on";
+        store::save_settings(paths, &settings)?;
+    }
+    let state = if settings.auto_update { "on" } else { "off" };
+    let mut text = match args.setting {
+        Some(_) => format!("Automatic updates are now {state}."),
+        None => format!("Automatic updates are {state}."),
+    };
+    if settings.auto_update {
+        text.push_str(" When biz notices a newer release (it checks at most every six hours, when you run it in a terminal), it installs the prebuilt release in the background.");
+        if !release::is_release(VERSION) {
+            text.push_str(&format!(" This copy is {VERSION}, not a release, so it is never updated automatically; `biz update` installs the latest release."));
+        }
+    }
+    out.done(text, json!({ "auto_update": settings.auto_update }));
     Ok(())
 }
 

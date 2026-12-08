@@ -4,6 +4,9 @@
 //! This must never get in the way of an offline-first tool, so it asks GitHub at most every six hours, waits two seconds
 //! at most, remembers the answer in `release-check.json`, and says nothing when anything goes wrong. It stays quiet for
 //! programs (`--json`), for pipes, for builds that are not a release, and when BIZ_NO_UPDATE_CHECK is set.
+//!
+//! With `biz autoupdate on`, it installs the newer release in the background instead of only mentioning it: a detached
+//! `biz update --yes` that takes the prebuilt binary or nothing (it never compiles), started at most every six hours.
 
 use std::io::IsTerminal;
 
@@ -11,7 +14,7 @@ use anyhow::Result;
 use serde_json::Value;
 
 use crate::api;
-use crate::store::{self, Paths, ReleaseCheck};
+use crate::store::{self, Paths};
 use crate::update;
 
 const CHECK_EVERY_SECONDS: i64 = 6 * 60 * 60;
@@ -39,18 +42,35 @@ pub fn message(current: &str, latest: &str) -> String {
     format!("A newer release of biz is available: {latest} (this is {current}). Run `biz update` to install it.")
 }
 
-/// The reminder to print, if any. `fetch` asks for the newest release and is called only when the saved answer is old; a
-/// failed lookup keeps the old answer and is not retried until the next interval.
-pub fn reminder(paths: &Paths, current: &str, now: i64, fetch: impl FnOnce() -> Option<String>) -> Result<Option<String>> {
+/// The newer release to tell the person about, if any. `fetch` asks for the newest release and is called only when the
+/// saved answer is old; a failed lookup keeps the old answer and is not retried until the next interval.
+pub fn newer_release(paths: &Paths, current: &str, now: i64, fetch: impl FnOnce() -> Option<String>) -> Result<Option<String>> {
     if !is_release(current) {
         return Ok(None);
     }
     let mut check = store::load_release_check(paths).unwrap_or_default();
     if now - check.checked_at >= CHECK_EVERY_SECONDS || check.checked_at > now {
-        check = ReleaseCheck { checked_at: now, latest: fetch().or(check.latest) };
+        check.checked_at = now;
+        check.latest = fetch().or(check.latest);
         store::save_release_check(paths, &check)?;
     }
-    Ok(check.latest.filter(|latest| is_newer(current, latest)).map(|latest| message(current, &latest)))
+    Ok(check.latest.filter(|latest| is_newer(current, latest)))
+}
+
+/// Whether to start an automatic update now: only when it is turned on, and at most every six hours, so a release whose
+/// binaries are not attached yet (or an update that failed) is tried again later instead of on every command. Records the
+/// attempt when it says yes.
+pub fn claim_auto_update(paths: &Paths, now: i64) -> Result<bool> {
+    if !store::load_settings(paths).unwrap_or_default().auto_update {
+        return Ok(false);
+    }
+    let mut check = store::load_release_check(paths).unwrap_or_default();
+    if now - check.auto_update_at < CHECK_EVERY_SECONDS && check.auto_update_at <= now {
+        return Ok(false);
+    }
+    check.auto_update_at = now;
+    store::save_release_check(paths, &check)?;
+    Ok(true)
 }
 
 /// Whether this run is a person looking at a terminal, who would want to know.
@@ -58,18 +78,30 @@ pub fn wanted(json: bool) -> bool {
     !json && std::io::stdout().is_terminal() && std::io::stderr().is_terminal() && std::env::var_os("BIZ_NO_UPDATE_CHECK").is_none()
 }
 
-/// Prints the reminder to stderr (after the command's own output) when there is one. Never fails and never waits long.
+/// Prints the reminder to stderr (after the command's own output) when there is one, or starts the update in the
+/// background when automatic updates are on. Never fails and never waits long.
 pub fn remind(paths: &Paths, current: &str) {
     let now = chrono::Utc::now().timestamp();
     let url = format!("https://api.github.com/repos/{}/releases/latest", update::repo());
-    if let Ok(Some(text)) = reminder(paths, current, now, || api::get_json_quickly(&url, WAIT_SECONDS).and_then(|body| parse_latest(&body))) {
-        eprintln!("\n{text}");
+    let Ok(Some(latest)) = newer_release(paths, current, now, || api::get_json_quickly(&url, WAIT_SECONDS).and_then(|body| parse_latest(&body))) else {
+        return;
+    };
+    if claim_auto_update(paths, now).unwrap_or(false) && update::start_in_background(paths) {
+        eprintln!("\nUpdating biz to {latest} in the background (this is {current}). `biz autoupdate off` turns this off.");
+    } else {
+        eprintln!("\n{}", message(current, &latest));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::ReleaseCheck;
+
+    /// The reminder `remind` prints when automatic updates are off.
+    fn reminder(paths: &Paths, current: &str, now: i64, fetch: impl FnOnce() -> Option<String>) -> Result<Option<String>> {
+        Ok(newer_release(paths, current, now, fetch)?.map(|latest| message(current, &latest)))
+    }
     use std::cell::Cell;
     use std::path::PathBuf;
 
@@ -143,9 +175,29 @@ mod tests {
     #[test]
     fn a_clock_set_backwards_does_not_hide_a_new_release_for_long() {
         let paths = paths("clock");
-        store::save_release_check(&paths, &ReleaseCheck { checked_at: 2_000_000_000, latest: Some("2026.12.002".into()) }).unwrap();
+        store::save_release_check(&paths, &ReleaseCheck { checked_at: 2_000_000_000, latest: Some("2026.12.002".into()), ..Default::default() }).unwrap();
         let text = reminder(&paths, "2026.12.001", 1_800_000_000, || Some("2026.12.005".into())).unwrap().unwrap();
         assert!(text.contains("2026.12.005"), "{text}");
+        std::fs::remove_dir_all(&paths.dir).unwrap();
+    }
+
+    #[test]
+    fn an_automatic_update_starts_only_when_turned_on_and_then_at_most_every_six_hours() {
+        let paths = paths("auto");
+        let start = 1_800_000_000;
+        // Off unless turned on.
+        assert!(!claim_auto_update(&paths, start).unwrap());
+        store::save_settings(&paths, &store::Settings { auto_update: true }).unwrap();
+        assert!(claim_auto_update(&paths, start).unwrap());
+        // Not again within the interval, so a failed or not-yet-possible update is not retried on every command.
+        assert!(!claim_auto_update(&paths, start + 60).unwrap());
+        assert!(claim_auto_update(&paths, start + CHECK_EVERY_SECONDS).unwrap());
+        // A clock set backwards does not block it for long.
+        assert!(claim_auto_update(&paths, start).unwrap());
+        // The attempt is remembered beside the release check without disturbing it.
+        store::save_release_check(&paths, &ReleaseCheck { checked_at: start, latest: Some("2026.12.002".into()), auto_update_at: 0 }).unwrap();
+        assert!(claim_auto_update(&paths, start + 1).unwrap());
+        assert_eq!(store::load_release_check(&paths).unwrap().latest.as_deref(), Some("2026.12.002"));
         std::fs::remove_dir_all(&paths.dir).unwrap();
     }
 }

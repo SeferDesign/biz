@@ -183,3 +183,85 @@ jobs:
           if command -v sha256sum >/dev/null; then sha256sum "$name" > "$name.sha256"; else shasum -a 256 "$name" > "$name.sha256"; fi
           gh release upload "$VERSION" "$name" "$name.sha256" --repo "$GITHUB_REPOSITORY" --clobber
           echo "Attached $name" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds the Mac app people download (signed with Developer ID, notarized) and attaches it to the release with a Sparkle
+  # appcast, so installed copies update themselves: the app's feed is releases/latest/download/appcast.xml. See
+  # apple/scripts/release_mac.sh and docs/apple.md. Until the signing secrets exist it does nothing but say so.
+  mac-app:
+    needs: [deploy, release]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # The team is no secret: it is in every signed copy of the app.
+      DEVELOPMENT_TEAM: 62K6R35656
+      SIGNING_READY: ${{ secrets.DEVELOPER_ID_CERT_P12 != '' && secrets.DEVELOPER_ID_PROFILE != '' && secrets.ASC_KEY_P8 != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
+    steps:
+      - name: Check the signing secrets
+        if: env.SIGNING_READY != 'true'
+        run: |
+          echo "::notice::The Mac app was not built: the Developer ID, App Store Connect and Sparkle secrets are not all set (see docs/apple.md)."
+          echo "Mac app skipped: signing secrets missing." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v7
+        if: env.SIGNING_READY == 'true'
+        with:
+          ref: ${{ github.sha }}
+
+      # A throwaway keychain holding only the Developer ID certificate, plus the provisioning profile and the API key.
+      - name: Set up signing
+        if: env.SIGNING_READY == 'true'
+        env:
+          CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.DEVELOPER_ID_PROFILE }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.provisionprofile"
+          security cms -D -i "$RUNNER_TEMP/profile.provisionprofile" > "$RUNNER_TEMP/profile.plist"
+          uuid="$(plutil -extract UUID raw -o - "$RUNNER_TEMP/profile.plist")"
+          cp "$RUNNER_TEMP/profile.provisionprofile" "$profiles/$uuid.provisionprofile"
+          echo "DEVELOPER_ID_PROFILE=$(plutil -extract Name raw -o - "$RUNNER_TEMP/profile.plist")" >> "$GITHUB_ENV"
+
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Build, sign and notarize
+        if: env.SIGNING_READY == 'true'
+        working-directory: apple
+        env:
+          BIZ_VERSION: ${{ needs.deploy.outputs.version }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: bash scripts/release_mac.sh
+
+      - name: Attach to the release
+        if: env.SIGNING_READY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          dir="apple/build/release/$VERSION"
+          gh release upload "$VERSION" "$dir/SeferBiz-$VERSION.zip" "$dir/appcast.xml" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Attached SeferBiz-$VERSION.zip and appcast.xml" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing keychain
+        if: always() && env.SIGNING_READY == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

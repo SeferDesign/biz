@@ -64,7 +64,7 @@ Every deploy of the default branch is a release, numbered **`YYYY.MM.NNN`**: the
 releases made that month, zero-padded to three digits (`2026.12.001`, `2026.12.002`, and `2027.01.001` for the next
 month). `scripts/next-version.mjs` picks the number: one more than the highest tag already made for the month.
 
-The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in five steps:
+The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in these steps:
 
 1. `verify` (the CI workflow: lint, the CDK type-check, and every test, including the MySQL store tests) and `audit` run
    side by side.
@@ -74,7 +74,10 @@ The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in five steps:
 4. `cli-binaries` builds `biz` for macOS and Linux (Intel and ARM) stamped with the release number and attaches
    `biz-<release>-<target>.tar.gz` and its `.sha256` to the GitHub Release. `cli/install.sh` and `biz update` install those
    and fall back to building from source until they are attached.
-5. A manual run of the workflow from another branch deploys as `dev-<commit>` and does not tag anything.
+5. `mac-app` builds the Mac app signed with Developer ID, notarizes it, and attaches `SeferBiz-<release>.zip` and the
+   Sparkle `appcast.xml` to the GitHub Release, which is how installed copies update themselves (see
+   [apple.md](apple.md#downloadable-mac-app-and-automatic-updates)). Until its signing secrets are set it only leaves a notice.
+6. A manual run of the workflow from another branch deploys as `dev-<commit>` and does not tag anything.
 
 Where the version shows up:
 
@@ -84,7 +87,7 @@ Where the version shows up:
 | Web app | `GET /healthz` (`version`) and the account menu in the sidebar (**Version ...**) |
 | MCP server | the server version it reports when a client connects |
 | `biz` command line tool | `biz --version`, and a reminder in a terminal when it is behind; `biz update` installs the latest release's prebuilt binary (see [cli.md](cli.md)) |
-| Apple app | Settings › About; the install and TestFlight scripts stamp the newest release when the checkout is exactly that release, otherwise `dev-<commit>` (see [apple.md](apple.md#version)) |
+| Apple app | Settings › About; the downloadable Mac app is built at the release and updates itself; the install and TestFlight scripts stamp the newest release when the checkout is exactly that release, otherwise `dev-<commit>` (see [apple.md](apple.md#version)) |
 
 Locally and in tests the version is `dev`. The `package.json` and `Cargo.toml` versions are placeholders, not the release
 number: npm and Cargo only accept semver, which forbids the leading zeros in `2026.03.001`.
