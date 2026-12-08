@@ -36,6 +36,12 @@ export function parseScopes(value) {
   return scopes.every((scope) => supportedScopes.includes(scope)) ? scopes : null;
 }
 
+// The scope string stored on an API key: read is always included. Null when the input names an unknown scope.
+export function normalizeScope(value) {
+  const scopes = parseScopes(value);
+  return scopes && supportedScopes.filter((scope) => scope === 'read' || scopes.includes(scope)).join(' ');
+}
+
 function validRedirectUri(value) {
   if (typeof value !== 'string' || value.length > 2048) return false;
   let url;

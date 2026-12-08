@@ -19,6 +19,7 @@ import {
   verifyAndConsumeOtp
 } from '../auth/session.js';
 import { hasText, parseId } from './shared/validation.js';
+import { normalizeScope } from './oauth/routes.js';
 
 const invalidCredentials = { error: 'Invalid email, password, or two-factor code' };
 
@@ -457,8 +458,11 @@ export function createAuthRouter(store, {
     const key = normalizeApiKeyValue(req.body?.key);
     if (!hasText(label)) return res.status(400).json({ error: 'API key label is required' });
     if (!hasText(key)) return res.status(400).json({ error: 'API key value is required' });
+    // Without a scope a key gets full access, which is what the biz CLI and the Apple apps rely on.
+    const scope = req.body?.scope === undefined ? 'read write' : normalizeScope(req.body.scope);
+    if (!scope) return res.status(400).json({ error: 'API key scope must be "read" or "read write"' });
     try {
-      const created = await store.createApiKey(req.authUser.id, { label, key });
+      const created = await store.createApiKey(req.authUser.id, { label, key, scope });
       return res.status(201).json(created);
     } catch (error) {
       if (error?.code === 'ER_DUP_ENTRY') {
@@ -480,6 +484,10 @@ export function createAuthRouter(store, {
     if (Object.hasOwn(req.body || {}, 'key')) {
       updates.key = normalizeApiKeyValue(req.body.key);
       if (!hasText(updates.key)) return res.status(400).json({ error: 'API key value cannot be empty' });
+    }
+    if (Object.hasOwn(req.body || {}, 'scope')) {
+      updates.scope = normalizeScope(req.body.scope);
+      if (!updates.scope) return res.status(400).json({ error: 'API key scope must be "read" or "read write"' });
     }
     if (!Object.keys(updates).length) return res.status(400).json({ error: 'At least one API key field is required' });
     try {

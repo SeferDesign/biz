@@ -45,6 +45,11 @@ account routes under `/v1/auth`, which need a browser session. The `biz` command
 you run `biz login` (it is labeled "biz CLI on <computer name>", and the short-lived session it signed in with is
 discarded). Revoke a key from the same settings page; the next `biz` request then reports it as rejected.
 
+Each key has an access level, chosen when you create it and changeable later: **Read and write** (the default, and what
+the `biz` tool and the Apple apps create) or **Read only**, which allows `GET` requests and answers every other request
+with `403` and `"code": "insufficient_scope"`. Keys that existed before access levels keep full access. Over the API, send
+`"scope": "read"` or `"scope": "read write"` when creating or updating a key.
+
 Remote MCP clients can instead sign in with OAuth and be limited to `read` or `read` plus `write` scopes; their access
 tokens work like API keys (resource routes only, never `/v1/auth`) but are short-lived and can be revoked from **Connected
 apps** on the same settings page. See [MCP server](mcp-server.md#signing-in-with-oauth).

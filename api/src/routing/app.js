@@ -76,8 +76,10 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
       req.authRateLimitKey = 'api_access_token';
       return next();
     }
-    if (typeof bearerToken === 'string' && bearerToken && await store.touchApiKeyLastUsed?.(bearerToken)) {
+    const apiKey = typeof bearerToken === 'string' && bearerToken ? await store.touchApiKeyLastUsed?.(bearerToken) : undefined;
+    if (apiKey) {
       req.authSource = 'api_key';
+      req.authScopes = apiKey.scope.split(' ');
       req.authRateLimitKey = `api_key:${createHash('sha256').update(bearerToken).digest('hex')}`;
       return next();
     }
@@ -226,13 +228,13 @@ export function createApp({
     return authenticationMiddleware(req, res, next);
   });
   app.use('/v1', limiters.api, (req, res, next) => {
-    if (req.authenticationRequired && req.authSource === 'oauth') {
-      // The MCP endpoint itself only relays JSON-RPC over POST; the API calls it makes with the same token are checked
-      // against the token's scopes in turn.
+    if (req.authenticationRequired && req.authScopes) {
+      // API keys and OAuth tokens are limited to their scopes. The MCP endpoint itself only relays JSON-RPC over POST; the
+      // API calls it makes with the same credential are checked against the scopes in turn.
       const relaysToApi = req.path === '/mcp' || req.path.startsWith('/mcp/');
       if (!relaysToApi && !scopeAllowsMethod(req.authScopes, req.method)) {
         res.set('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="write"');
-        return res.status(403).json({ error: 'This connection only has read access', code: 'insufficient_scope' });
+        return res.status(403).json({ error: 'This credential only has read access', code: 'insufficient_scope' });
       }
     }
     if (!req.authenticationRequired || req.authSource || req.recordAccess) return next();

@@ -92,7 +92,7 @@ export const credentialsMethods = {
 
   async getApiKeysByUser(userId) {
     const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, last_used_at, created_at, updated_at
+      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
        FROM api_keys
        WHERE user_id = ?
        ORDER BY id DESC`,
@@ -101,13 +101,13 @@ export const credentialsMethods = {
     return rows;
   },
 
-  async createApiKey(userId, { label, key }) {
+  async createApiKey(userId, { label, key, scope = 'read write' }) {
     const [result] = await this.database.execute(
-      'INSERT INTO api_keys (user_id, label, key_value) VALUES (?, ?, ?)',
-      [userId, label, key]
+      'INSERT INTO api_keys (user_id, label, key_value, scope) VALUES (?, ?, ?, ?)',
+      [userId, label, key, scope]
     );
     const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, last_used_at, created_at, updated_at
+      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
        FROM api_keys
        WHERE id = ? AND user_id = ? LIMIT 1`,
       [result.insertId, userId]
@@ -126,13 +126,17 @@ export const credentialsMethods = {
       fields.push('key_value = ?');
       values.push(input.key);
     }
+    if (input.scope !== undefined) {
+      fields.push('scope = ?');
+      values.push(input.scope);
+    }
     if (!fields.length) return null;
     await this.database.execute(
       `UPDATE api_keys SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
       [...values, id, userId]
     );
     const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, last_used_at, created_at, updated_at
+      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
        FROM api_keys
        WHERE id = ? AND user_id = ? LIMIT 1`,
       [id, userId]
@@ -148,11 +152,11 @@ export const credentialsMethods = {
     return result.affectedRows > 0;
   },
 
+  // Records the use of a key and returns { scope }, or undefined when there is no such key.
   async touchApiKeyLastUsed(key) {
-    const [result] = await this.database.execute(
-      'UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE key_value = ?',
-      [key]
-    );
-    return result.affectedRows > 0;
+    const [rows] = await this.database.execute('SELECT scope FROM api_keys WHERE key_value = ? LIMIT 1', [key]);
+    if (!rows[0]) return undefined;
+    await this.database.execute('UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE key_value = ?', [key]);
+    return { scope: rows[0].scope };
   },
 };

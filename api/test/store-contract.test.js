@@ -103,6 +103,22 @@ for (const backend of backends) {
       assert.equal((await store.getOAuthGrantsByUser(user.id)).some((grant) => grant.id === grantId), false);
     });
 
+    test('API keys store a scope, default to full access, and report it when used', async () => {
+      const email = `keys-${randomUUID()}@example.test`;
+      if (store.users) store.users.push({ id: Math.max(0, ...store.users.map((item) => item.id)) + 1, email });
+      else await store.database.execute("INSERT INTO users (email, encrypted_password) VALUES (?, 'unused')", [email]);
+      const user = await store.getUserByEmail(email);
+      const full = await store.createApiKey(user.id, { label: 'Full', key: `key-${randomUUID()}` });
+      const limited = await store.createApiKey(user.id, { label: 'Limited', key: `key-${randomUUID()}`, scope: 'read' });
+      assert.equal(full.scope, 'read write');
+      assert.equal(limited.scope, 'read');
+      assert.deepEqual(await store.touchApiKeyLastUsed(limited.key), { scope: 'read' });
+      assert.equal(await store.touchApiKeyLastUsed('missing-key'), undefined);
+      assert.equal((await store.updateApiKey(user.id, limited.id, { scope: 'read write' })).scope, 'read write');
+      assert.deepEqual(await store.touchApiKeyLastUsed(limited.key), { scope: 'read write' });
+      assert.deepEqual((await store.getApiKeysByUser(user.id)).map((entry) => entry.scope), ['read write', 'read write']);
+    });
+
     test('clients can be created, updated, and deleted', async () => {
       const created = await newClient({ name: 'Acme', payment_terms: 'Net 30' });
       assert.equal(created.name, 'Acme');

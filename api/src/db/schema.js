@@ -489,6 +489,14 @@ async function createOAuthTables(database) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
+// What an API key may do: `read` (GET requests) or `read write` (everything). Keys that exist keep full access.
+async function apiKeyScope(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'api_keys' AND COLUMN_NAME = 'scope'`
+  );
+  if (!columns.length) await database.query("ALTER TABLE api_keys ADD COLUMN scope VARCHAR(255) NOT NULL DEFAULT 'read write' AFTER key_value");
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
@@ -497,7 +505,8 @@ export const migrations = [
   { id: '0005_client_bill_time_default', up: clientTimeBillingDefault },
   { id: '0006_client_time_defaults', up: clientTimeDefaults },
   { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime },
-  { id: '0008_oauth', up: createOAuthTables }
+  { id: '0008_oauth', up: createOAuthTables },
+  { id: '0009_api_key_scope', up: apiKeyScope }
 ];
 
 const migrationLockName = 'biz_schema_migrations';
