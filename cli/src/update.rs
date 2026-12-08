@@ -71,7 +71,7 @@ pub fn run(out: &Out, options: Options) -> Result<()> {
     }
     out.say(format!("This will download and run the install script from {url} ({} lines).", script.lines().count()));
     let what = requested.as_ref().map_or_else(|| "the latest release".to_string(), |name| format!("{name} (a branch or tag)"));
-    out.say(format!("It builds biz from {what} with cargo and replaces the installed copy. Read it first with `biz update --show`."));
+    out.say(format!("It installs biz from {what}, as the prebuilt release when there is one for this computer and otherwise built with cargo, and replaces the installed copy. Read it first with `biz update --show`."));
     if !options.yes {
         if out.json {
             return Err(coded("invalid_input", "pass --yes to run the install script: --json never asks questions"));

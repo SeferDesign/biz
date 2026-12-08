@@ -15,10 +15,14 @@ concurrency:
 
 jobs:
   # The same lint (with the CDK type-check) and tests that run on pull requests, including the MySQL store tests.
+  # A push to the default branch skips it: master only takes pull requests whose `check` passed on a branch that was up
+  # to date with it (see the master ruleset), so the commit being deployed is exactly what that run tested. A manual run
+  # on any other branch has no such guarantee, so it still verifies first.
   verify:
+    if: github.ref_name != github.event.repository.default_branch
     uses: ./.github/workflows/ci.yml
 
-  # Runs beside verify instead of after it. Dependabot opens the fixes.
+  # Runs beside verify instead of after it.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,6 +42,8 @@ jobs:
 
   deploy:
     needs: [verify, audit]
+    # verify is skipped on the default branch, which would skip this job too; only a failure should stop it.
+    if: ${{ !cancelled() && !failure() }}
     # Native arm64 so the t4g images build without QEMU emulation.
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 45
@@ -120,3 +126,60 @@ jobs:
         run: |
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
           echo "Released $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds the biz command line tool for each platform and attaches it to the release, so `biz update` and cli/install.sh
+  # install the prebuilt binary (stamped with the release number) instead of compiling it. Runs after the release exists;
+  # until the files are attached, the install script falls back to building from source. The names must match
+  # prebuilt_target in cli/install.sh. The Linux builds use the oldest runner image so they run on older glibc.
+  cli-binaries:
+    needs: [deploy, release]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, runner: macos-latest }
+          - { target: x86_64-apple-darwin, runner: macos-latest }
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+          key: ${{ matrix.target }}
+
+      - name: Build
+        working-directory: cli
+        env:
+          BIZ_VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          rustup target add "${{ matrix.target }}"
+          cargo build --release --locked --target "${{ matrix.target }}"
+
+      - name: Check the version it reports
+        working-directory: cli
+        env:
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          # Only a binary this runner can execute: the x86_64 Mac build runs on the arm64 runner through Rosetta, so skip it there.
+          if [[ "${{ matrix.target }}" != x86_64-apple-darwin ]]; then
+            [[ "$(target/${{ matrix.target }}/release/biz --version)" == "biz $VERSION" ]]
+          fi
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          name="biz-$VERSION-${{ matrix.target }}.tar.gz"
+          tar -C "cli/target/${{ matrix.target }}/release" -czf "$name" biz
+          if command -v sha256sum >/dev/null; then sha256sum "$name" > "$name.sha256"; else shasum -a 256 "$name" > "$name.sha256"; fi
+          gh release upload "$VERSION" "$name" "$name.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Attached $name" >> "$GITHUB_STEP_SUMMARY"
