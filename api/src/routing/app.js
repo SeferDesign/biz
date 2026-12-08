@@ -25,6 +25,7 @@ import stripeRouter, { createStripeWebhookHandler } from './stripe/routes.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { hashSessionToken } from '../auth/session.js';
 import { createMcpHttpHandler } from '@seferbiz/mcp/src/http.js';
+import { createOAuthRouters, hashOAuthToken, isOAuthAccessToken, oauthPublicCors, scopeAllowsMethod } from './oauth/routes.js';
 import { createStripeClient } from '../payments/stripe.js';
 import { sendPaymentNotification as deliverPaymentNotification } from '../email/payment-notification-mailer.js';
 import { appVersion } from '../version.js';
@@ -79,6 +80,15 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
       req.authSource = 'api_key';
       req.authRateLimitKey = `api_key:${createHash('sha256').update(bearerToken).digest('hex')}`;
       return next();
+    }
+    if (isOAuthAccessToken(bearerToken)) {
+      const oauthToken = await store.getOAuthAccessToken(hashOAuthToken(bearerToken));
+      if (oauthToken) {
+        req.authSource = 'oauth';
+        req.authScopes = oauthToken.scope.split(' ');
+        req.authRateLimitKey = `oauth:${oauthToken.grant_id}`;
+        return next();
+      }
     }
     const sessionToken = bearerToken || cookieToken;
     const sessionTokenHash = hashSessionToken(sessionToken);
@@ -137,6 +147,7 @@ export function createApp({
   stripe = createStripeClient(),
   stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET,
   publicAppUrl = process.env.PUBLIC_APP_URL,
+  publicApiUrl = process.env.PUBLIC_API_URL,
   backupStatusFile = process.env.BACKUP_STATUS_FILE,
   backupTriggerFile = process.env.BACKUP_TRIGGER_FILE,
   sendPaymentNotification = deliverPaymentNotification,
@@ -163,6 +174,9 @@ export function createApp({
   app.post('/v1/stripe/webhook', express.raw({ type: 'application/json' }),
     createStripeWebhookHandler(store, { stripe, webhookSecret: stripeWebhookSecret, notify: sendPaymentNotification }));
 
+  // Discovery, registration, token and revocation endpoints are open to any origin; see oauthPublicCors.
+  app.use(oauthPublicCors);
+
   // The web client is served from a different host than the API.
   app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -182,6 +196,7 @@ export function createApp({
   const limiters = createRateLimiters(rateLimits);
   app.use('/v1', createOriginProtection(corsAllowedOrigins));
   app.use('/v1/auth', limiters.auth);
+  app.use('/v1/oauth/register', limiters.register);
   app.use('/v1/auth/password-reset', limiters.reset);
   app.use(express.json({ limit: '100kb' }));
 
@@ -197,23 +212,38 @@ export function createApp({
 
     app.use('/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
   }
+  const oauth = createOAuthRouters(store, { publicApiUrl, publicAppUrl });
+  app.use('/.well-known', oauth.discovery);
   app.get('/v1/health', (req, res) => res.json({ status: 'ok', service: 'api', version: appVersion }));
   const authenticationMiddleware = createAuthenticationMiddleware(store, apiAccessToken);
   app.use('/v1', (req, res, next) => {
     if (req.method === 'POST' && [
       '/auth/login', '/auth/password-reset', '/auth/password-reset/confirm',
-      '/auth/passkeys/authentication/options', '/auth/passkeys/authentication/verify'
+      '/auth/passkeys/authentication/options', '/auth/passkeys/authentication/verify',
+      '/oauth/register', '/oauth/token', '/oauth/revoke'
     ].includes(req.path)) return next();
     req.authenticationRequired = true;
     return authenticationMiddleware(req, res, next);
   });
   app.use('/v1', limiters.api, (req, res, next) => {
+    if (req.authenticationRequired && req.authSource === 'oauth') {
+      // The MCP endpoint itself only relays JSON-RPC over POST; the API calls it makes with the same token are checked
+      // against the token's scopes in turn.
+      const relaysToApi = req.path === '/mcp' || req.path.startsWith('/mcp/');
+      if (!relaysToApi && !scopeAllowsMethod(req.authScopes, req.method)) {
+        res.set('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="write"');
+        return res.status(403).json({ error: 'This connection only has read access', code: 'insufficient_scope' });
+      }
+    }
     if (!req.authenticationRequired || req.authSource || req.recordAccess) return next();
-    res.set('WWW-Authenticate', 'Bearer');
+    const resourceMetadata = req.path === '/mcp' || req.path.startsWith('/mcp/') ? oauth.resourceMetadataUrl(req) : undefined;
+    res.set('WWW-Authenticate', resourceMetadata ? `Bearer resource_metadata="${resourceMetadata}"` : 'Bearer');
     return res.status(401).json({ error: 'Unauthorized' });
   });
   // Remote MCP endpoint: reuses the authentication and rate limiting above.
-  app.use('/v1/mcp', createMcpHttpHandler({ apiUrl: mcpApiUrl, openApiDocument }));
+  app.use('/v1/mcp', createMcpHttpHandler({ apiUrl: mcpApiUrl, openApiDocument, resourceMetadataUrl: oauth.resourceMetadataUrl }));
+  app.use('/v1/oauth', oauth.protocol);
+  app.use('/v1/auth/oauth', oauth.account);
   app.use('/v1/auth', createAuthRouter(store, {
     otpSecretEncryptionKey,
     sessionCookieDomain,

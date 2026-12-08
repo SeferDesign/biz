@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { KeyRound, Save, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { browserApiBaseUrl, businessTimeZone } from '../lib/api.js';
 import { Alert, AlertDescription } from './ui/alert.js';
+import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
 import { Input } from './ui/input.js';
@@ -52,8 +53,20 @@ async function requestJson(path, options) {
   return body;
 }
 
-export default function ApiKeysSettings({ initialKeys }) {
+const mcpUrl = `${browserApiBaseUrl}/mcp`;
+
+async function copyMcpUrl() {
+  try {
+    await navigator.clipboard.writeText(mcpUrl);
+    toast.success('MCP URL copied to clipboard.');
+  } catch {
+    toast.error('Could not copy the MCP URL.');
+  }
+}
+
+export default function ApiKeysSettings({ initialKeys, initialGrants }) {
   const [keys, setKeys] = useState(Array.isArray(initialKeys) ? initialKeys : []);
+  const [grants, setGrants] = useState(Array.isArray(initialGrants) ? initialGrants : []);
   const [newLabel, setNewLabel] = useState('');
   const [newKey, setNewKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -124,6 +137,24 @@ export default function ApiKeysSettings({ initialKeys }) {
     }
   }
 
+  async function disconnectApp(id) {
+    setBusy(`disconnect:${id}`);
+    setError('');
+    try {
+      const response = await fetch(`${browserApiBaseUrl}/auth/oauth/grants/${id}`, { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || `Request failed (${response.status})`);
+      }
+      setGrants((previous) => previous.filter((entry) => entry.id !== id));
+      toast.success('App disconnected.');
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="grid w-full max-w-4xl gap-5">
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -164,6 +195,62 @@ export default function ApiKeysSettings({ initialKeys }) {
           </form>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>MCP server</CardTitle>
+          <CardDescription>Add this URL to an MCP client. Clients that support OAuth, such as claude.ai, sign you in and ask what they may do. Others can send an API key as a bearer token.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2">
+            <Input className="min-w-0 flex-1 font-mono" readOnly value={mcpUrl} aria-label="MCP server URL" onFocus={(event) => event.target.select()} />
+            <Button variant="outline" type="button" onClick={copyMcpUrl}><Copy className="size-4" aria-hidden="true" />Copy</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {grants.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Connected apps</CardTitle>
+            <CardDescription>Apps you have allowed to use your account with OAuth. Disconnecting one revokes its access straight away.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="table-wrap">
+              <Table className="data-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>App</TableHead>
+                    <TableHead>Access</TableHead>
+                    <TableHead>Connected</TableHead>
+                    <TableHead>Last used</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {grants.map((grant) => (
+                    <TableRow key={grant.id}>
+                      <TableCell className="primary-cell">{grant.client_name}</TableCell>
+                      <TableCell>
+                        <Badge variant={String(grant.scope).split(' ').includes('write') ? 'warning' : 'secondary'}>
+                          {String(grant.scope).split(' ').includes('write') ? 'Read and write' : 'Read only'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatDateTime(grant.created_at)}</TableCell>
+                      <TableCell>{formatDateTime(grant.last_used_at)}</TableCell>
+                      <TableCell>
+                        <div className="resource-actions">
+                          <Button size="sm" variant="destructive" type="button" disabled={Boolean(busy)} aria-busy={busy === `disconnect:${grant.id}`} onClick={() => disconnectApp(grant.id)}>{busy === `disconnect:${grant.id}` ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}Disconnect</Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {keys.length > 0 && (
         <Card>

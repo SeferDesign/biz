@@ -50,11 +50,16 @@ export function createMemoryStore() {
   const users = [];
   const userSessions = [];
   const apiKeys = [];
+  const oauthClients = [];
+  const oauthCodes = [];
+  const oauthGrants = [];
+  const oauthTokens = [];
   const passkeys = [];
   const passkeyChallenges = new Map();
   return {
     users,
     userSessions,
+    oauthTokens,
     invoicePayments,
     recurringExpenseRules,
     recurringInvoiceRules,
@@ -325,6 +330,93 @@ export function createMemoryStore() {
       apiKey.last_used_at = new Date().toISOString();
       apiKey.updated_at = new Date().toISOString();
       return true;
+    },
+    async createOAuthClient(input) {
+      const client = { ...input, created_at: new Date().toISOString() };
+      oauthClients.push(client);
+      return client;
+    },
+    async getOAuthClient(clientId) {
+      return oauthClients.find((client) => client.client_id === clientId);
+    },
+    async createOAuthAuthorizationCode({ ttlSeconds, ...code }) {
+      oauthCodes.push({ ...code, resource: code.resource ?? null, expires_at: Date.now() + ttlSeconds * 1000 });
+    },
+    async consumeOAuthAuthorizationCode(codeHash) {
+      const index = oauthCodes.findIndex((code) => code.code_hash === codeHash && code.expires_at > Date.now());
+      if (index < 0) return undefined;
+      const [{ code_hash: removed, expires_at: expired, ...code }] = oauthCodes.splice(index, 1);
+      return code;
+    },
+    async createOAuthGrant({ user_id, client_id, scope }) {
+      const grant = {
+        id: Math.max(0, ...oauthGrants.map((item) => item.id)) + 1,
+        user_id: Number(user_id),
+        client_id,
+        scope,
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+        revoked_at: null
+      };
+      oauthGrants.push(grant);
+      return grant.id;
+    },
+    async createOAuthToken({ token_hash, grant_id, kind, ttlSeconds }) {
+      oauthTokens.push({ token_hash, grant_id, kind, expires_at: Date.now() + ttlSeconds * 1000, used_at: null });
+    },
+    async getOAuthAccessToken(tokenHash) {
+      const token = oauthTokens.find((item) => item.token_hash === tokenHash && item.kind === 'access' && item.expires_at > Date.now());
+      const grant = token && oauthGrants.find((item) => item.id === token.grant_id && !item.revoked_at);
+      if (!grant) return undefined;
+      grant.last_used_at = new Date().toISOString();
+      return { grant_id: grant.id, user_id: grant.user_id, client_id: grant.client_id, scope: grant.scope };
+    },
+    async getOAuthRefreshToken(tokenHash) {
+      const token = oauthTokens.find((item) => item.token_hash === tokenHash && item.kind === 'refresh' && item.expires_at > Date.now());
+      const grant = token && oauthGrants.find((item) => item.id === token.grant_id);
+      return grant && {
+        grant_id: grant.id,
+        user_id: grant.user_id,
+        client_id: grant.client_id,
+        scope: grant.scope,
+        used_at: token.used_at,
+        revoked_at: grant.revoked_at
+      };
+    },
+    async useOAuthRefreshToken(tokenHash) {
+      const token = oauthTokens.find((item) => item.token_hash === tokenHash && item.used_at === null);
+      if (!token) return false;
+      token.used_at = new Date().toISOString();
+      return true;
+    },
+    async getOAuthGrantsByUser(userId) {
+      return oauthGrants
+        .filter((grant) => grant.user_id === Number(userId) && !grant.revoked_at)
+        .map((grant) => ({
+          id: grant.id,
+          client_id: grant.client_id,
+          client_name: oauthClients.find((client) => client.client_id === grant.client_id)?.client_name,
+          scope: grant.scope,
+          created_at: grant.created_at,
+          last_used_at: grant.last_used_at
+        }))
+        .sort((left, right) => right.id - left.id);
+    },
+    async revokeOAuthGrant(userId, id) {
+      const grant = oauthGrants.find((item) => item.id === Number(id) && item.user_id === Number(userId) && !item.revoked_at);
+      if (!grant) return false;
+      grant.revoked_at = new Date().toISOString();
+      return true;
+    },
+    async revokeOAuthGrantById(id) {
+      const grant = oauthGrants.find((item) => item.id === Number(id) && !item.revoked_at);
+      if (!grant) return false;
+      grant.revoked_at = new Date().toISOString();
+      return true;
+    },
+    async revokeOAuthGrantByToken(tokenHash) {
+      const token = oauthTokens.find((item) => item.token_hash === tokenHash);
+      return token ? this.revokeOAuthGrantById(token.grant_id) : false;
     },
     async getSnapshot(selection) {
       const records = {

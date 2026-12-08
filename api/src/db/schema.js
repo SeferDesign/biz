@@ -444,6 +444,51 @@ async function recurringInvoiceArchiveTime(database) {
   if (!columns.length) await database.query('ALTER TABLE recurring_invoice_rules ADD COLUMN archive_time BOOLEAN NOT NULL DEFAULT FALSE AFTER delivery');
 }
 
+// OAuth for remote MCP clients. Clients register themselves (public clients, PKCE only); a grant is one user's approval
+// of one client with a set of scopes, and its tokens are stored only as SHA-256 digests. Revoking a grant revokes every
+// token it issued.
+async function createOAuthTables(database) {
+  await database.query(`CREATE TABLE IF NOT EXISTS oauth_clients (
+    client_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    client_name VARCHAR(255) NOT NULL,
+    redirect_uris JSON NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await database.query(`CREATE TABLE IF NOT EXISTS oauth_grants (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    client_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    scope VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    revoked_at DATETIME NULL,
+    CONSTRAINT oauth_grants_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT oauth_grants_client_fk FOREIGN KEY (client_id) REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
+    INDEX oauth_grants_user_idx (user_id, revoked_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await database.query(`CREATE TABLE IF NOT EXISTS oauth_authorization_codes (
+    code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    client_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id INT NOT NULL,
+    redirect_uri VARCHAR(2048) NOT NULL,
+    code_challenge VARCHAR(128) NOT NULL,
+    scope VARCHAR(255) NOT NULL,
+    resource VARCHAR(2048) NULL,
+    expires_at DATETIME NOT NULL,
+    CONSTRAINT oauth_codes_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT oauth_codes_client_fk FOREIGN KEY (client_id) REFERENCES oauth_clients(client_id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await database.query(`CREATE TABLE IF NOT EXISTS oauth_tokens (
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    grant_id BIGINT UNSIGNED NOT NULL,
+    kind VARCHAR(8) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    CONSTRAINT oauth_tokens_grant_fk FOREIGN KEY (grant_id) REFERENCES oauth_grants(id) ON DELETE CASCADE,
+    INDEX oauth_tokens_grant_idx (grant_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
@@ -451,7 +496,8 @@ export const migrations = [
   { id: '0004_time_entries_time_of_day', up: timeEntryTimeOfDay },
   { id: '0005_client_bill_time_default', up: clientTimeBillingDefault },
   { id: '0006_client_time_defaults', up: clientTimeDefaults },
-  { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime }
+  { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime },
+  { id: '0008_oauth', up: createOAuthTables }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

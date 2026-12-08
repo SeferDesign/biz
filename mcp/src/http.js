@@ -8,8 +8,9 @@ function jsonRpcError(res, status, code, message) {
 }
 
 // Stateless Streamable HTTP handler for Express. The caller's bearer token is
-// forwarded to the API, so MCP clients get exactly the access their key grants.
-export function createMcpHttpHandler({ apiUrl, openApiDocument }) {
+// forwarded to the API, so MCP clients get exactly the access their key grants. `resourceMetadataUrl` (a string, or a
+// function of the request) tells clients without a token where to find the OAuth sign-in details.
+export function createMcpHttpHandler({ apiUrl, openApiDocument, resourceMetadataUrl }) {
   return async (req, res) => {
     if (req.method !== 'POST') {
       res.set('Allow', 'POST');
@@ -18,7 +19,8 @@ export function createMcpHttpHandler({ apiUrl, openApiDocument }) {
 
     const token = bearerPattern.exec(req.headers.authorization || '')?.[1];
     if (!token) {
-      res.set('WWW-Authenticate', 'Bearer');
+      const metadataUrl = typeof resourceMetadataUrl === 'function' ? resourceMetadataUrl(req) : resourceMetadataUrl;
+      res.set('WWW-Authenticate', metadataUrl ? `Bearer resource_metadata="${metadataUrl}"` : 'Bearer');
       return jsonRpcError(res, 401, -32001, 'Bearer token required');
     }
 

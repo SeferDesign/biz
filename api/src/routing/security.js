@@ -1,5 +1,6 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 const bearerPattern = /^Bearer\s+\S+$/i;
+const oauthPublicPattern = /^\/oauth\/(?:token|register|revoke)$/;
 const sessionCookiePattern = /(?:^|;\s*)biz_session=/;
 
 function createLimiter(identifier, defaults, options) {
@@ -28,6 +29,12 @@ export function createRateLimiters(options = {}) {
       limit: 20,
       skip: (req) => !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
     }, options.auth),
+    // Registration is open to anyone, so it is limited on its own and cannot be used up by (or use up) sign-in attempts.
+    register: createLimiter('oauth-registration', {
+      windowMs: 15 * 60_000,
+      limit: 20,
+      skip: (req) => req.method !== 'POST'
+    }, options.register),
     reset: createLimiter('password-reset', {
       windowMs: 15 * 60_000,
       limit: 5,
@@ -38,7 +45,8 @@ export function createRateLimiters(options = {}) {
 
 export function createOriginProtection(allowedOrigins) {
   return (req, res, next) => {
-    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || bearerPattern.test(req.get('authorization') || '')) return next();
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || bearerPattern.test(req.get('authorization') || '') ||
+        oauthPublicPattern.test(req.path)) return next();
     const origin = req.get('origin');
     const sameOrigin = `${req.protocol}://${req.get('host')}`;
     const hasSessionCookie = sessionCookiePattern.test(req.get('cookie') || '');

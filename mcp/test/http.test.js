@@ -53,3 +53,17 @@ test('HTTP MCP forwards the caller bearer token to the API and serves the spec i
     upstream.close();
   }
 });
+
+test('HTTP MCP tells a caller without a token where to find the OAuth sign-in details', async () => {
+  const app = express();
+  app.use('/v1/mcp', createMcpHttpHandler({ apiUrl: 'http://127.0.0.1:1/v1', resourceMetadataUrl: () => 'https://api.example.test/.well-known/oauth-protected-resource/v1/mcp' }));
+  const server = http.createServer(app);
+  const port = await listen(server);
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/v1/mcp`, { method: 'POST' });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer resource_metadata="https://api.example.test/.well-known/oauth-protected-resource/v1/mcp"');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

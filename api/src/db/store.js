@@ -1,6 +1,7 @@
 import { getPool } from './pool.js';
 import { usersMethods } from './store/users.js';
 import { credentialsMethods } from './store/credentials.js';
+import { oauthMethods } from './store/oauth.js';
 import { listingsMethods } from './store/listings.js';
 import { dashboardMethods } from './store/dashboard.js';
 import { historyMethods } from './store/history.js';
@@ -25,6 +26,7 @@ export class MySqlStore {
 for (const methods of [
   usersMethods,
   credentialsMethods,
+  oauthMethods,
   listingsMethods,
   dashboardMethods,
   historyMethods,

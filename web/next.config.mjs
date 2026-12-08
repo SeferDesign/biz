@@ -13,6 +13,13 @@ const nextConfig = {
     return [{
       source: '/.well-known/apple-app-site-association',
       headers: [{ key: 'Content-Type', value: 'application/json' }]
+    }, {
+      // The consent page must never be framed, or another site could trick someone into clicking Allow.
+      source: '/oauth/authorize',
+      headers: [
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }
+      ]
     }];
   }
 };
