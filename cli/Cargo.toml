@@ -15,12 +15,14 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+base64 = "0.23.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
 csv = "1"
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11.3"
 # The platform verifier trusts the system certificate store, so the local mkcert certificates work.
 ureq = { version = "3", features = ["platform-verifier", "json"] }
 uuid = { version = "1", features = ["v4"] }

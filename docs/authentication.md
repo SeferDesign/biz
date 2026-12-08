@@ -41,9 +41,9 @@ client links grant access only to matching reads.
 
 Signed-in users can also create personal API keys under **Settings > API keys** and send them as
 `Authorization: Bearer <key>`. A key can use the resource routes (clients, invoices, time entries, and so on) but not the
-account routes under `/v1/auth`, which need a browser session. The `biz` command line tool creates one for itself when
-you run `biz login` (it is labeled "biz CLI on <computer name>", and the short-lived session it signed in with is
-discarded). Revoke a key from the same settings page; the next `biz` request then reports it as rejected.
+account routes under `/v1/auth`, which need a browser session. `biz login --password` (and a script that sets `BIZ_PASSWORD`) creates one
+for itself, labeled "biz CLI on <computer name>"; plain `biz login` uses OAuth instead. Revoke a key from the same settings
+page; the next `biz` request then reports it as rejected.
 
 Each key has an access level, chosen when you create it and changeable later: **Read and write** (the default, and what
 the `biz` tool and the Apple apps create) or **Read only**, which allows `GET` requests and answers every other request
@@ -56,7 +56,7 @@ apps** on the same settings page. See [MCP server](mcp-server.md#signing-in-with
 
 ## Signing in apps with OAuth
 
-Apps that sign you in for yourself (the Apple apps, the `biz` tool, remote MCP clients) can use OAuth instead of a
+Apps that sign you in for yourself (the Apple apps, `biz login`, remote MCP clients) can use OAuth instead of a
 password or a pasted key, so they never see your password and passkeys and two-factor codes work as they do on the web.
 Each app registers itself, you approve it on a page of the web app and choose its access (`read`, or `read` and
 `write`), and it holds short-lived tokens that can be revoked per app under **Settings > Account > API Keys > Connected

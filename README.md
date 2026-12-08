@@ -63,7 +63,7 @@ terminal with the `biz` command, which keeps a readable CSV on your computer, wo
 
 ```bash
 npm run cli:install                        # builds biz from source; needs Rust
-biz login --url https://api.biz.loc:9443   # asks for your email and password, then saves an API key
+biz login --url https://api.biz.loc:9443   # signs in through your browser (--device for a terminal with none)
 biz log acme 1h30m "Homepage wireframes"
 biz start acme && biz stop                 # or use a timer
 ```

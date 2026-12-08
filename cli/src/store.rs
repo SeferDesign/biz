@@ -65,12 +65,31 @@ impl Paths {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     pub url: String,
+    /// An API key, for logins made with `biz login --password` (and every login before OAuth). Empty when `oauth` is set.
+    #[serde(default)]
     pub api_key: String,
+    /// A login made in the browser or with a device code: short-lived tokens that `oauth::bearer` refreshes as needed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<OAuthLogin>,
     pub email: String,
     pub label: String,
     /// Start a background sync after every write. On unless you turn it off with `biz autosync off`.
     #[serde(default = "yes")]
     pub auto_sync: bool,
+}
+
+/// What an OAuth login keeps: the tokens, and what refreshing and signing out need.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OAuthLogin {
+    pub client_id: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    /// When the access token stops working, in seconds since 1970.
+    pub expires_at: i64,
+    pub token_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoke_url: Option<String>,
+    pub scope: String,
 }
 
 fn yes() -> bool {
@@ -86,7 +105,7 @@ pub fn load_config(paths: &Paths) -> Result<Option<Config>> {
     Ok(Some(serde_json::from_str(&text).with_context(|| format!("{} is not valid; run `biz login` again", path.display()))?))
 }
 
-/// The API key is a password: the file is readable by this user only.
+/// The API key and the tokens are passwords: the file is readable by this user only.
 pub fn save_config(paths: &Paths, config: &Config) -> Result<()> {
     paths.ensure_dir()?;
     write_private(&paths.config(), &serde_json::to_string_pretty(config)?)
@@ -216,6 +235,13 @@ fn open_lock(paths: &Paths, name: &str) -> Result<File> {
 pub fn lock_data(paths: &Paths) -> Result<Lock> {
     let file = open_lock(paths, "data.lock")?;
     file.lock().context("cannot lock the time file")?;
+    Ok(Lock(file))
+}
+
+/// Held while the saved tokens are refreshed, so two processes do not both spend the one refresh token. Waits its turn.
+pub fn lock_auth(paths: &Paths) -> Result<Lock> {
+    let file = open_lock(paths, "auth.lock")?;
+    file.lock().context("cannot lock the saved login")?;
     Ok(Lock(file))
 }
 
