@@ -178,7 +178,8 @@ test('remote MCP endpoint requires authentication and lists tools in production 
     .send(message);
   assert.equal(listed.status, 200);
   const fullNames = listed.body.result.tools.map((tool) => tool.name);
-  for (const name of ['biz_api_openapi', 'biz_api_request', 'list_clients', 'log_time', 'update_client']) assert.ok(fullNames.includes(name), name);
+  for (const name of ['list_clients', 'log_time', 'update_client']) assert.ok(fullNames.includes(name), name);
+  assert.ok(!fullNames.some((name) => name.startsWith('biz_api_')));
 });
 
 test('the remote MCP endpoint only lists the read tools for a read-only API key or OAuth token', async () => {
@@ -192,7 +193,7 @@ test('the remote MCP endpoint only lists the read tools for a read-only API key 
     .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })).body.result.tools.map((tool) => tool.name);
 
   const readOnly = await list('read-only-key');
-  assert.ok(readOnly.includes('list_clients') && readOnly.includes('search') && readOnly.includes('biz_api_openapi'));
+  assert.ok(readOnly.includes('list_clients') && readOnly.includes('search'));
   for (const name of ['log_time', 'update_client', 'update_invoice', 'email_invoice', 'create_expense']) assert.ok(!readOnly.includes(name), name);
   const full = await list('full-key');
   for (const name of ['log_time', 'update_client', 'update_invoice', 'mark_invoice_paid']) assert.ok(full.includes(name), name);

@@ -11,7 +11,7 @@ function jsonRpcError(res, status, code, message) {
 // forwarded to the API, so MCP clients get exactly the access their key grants. `resourceMetadataUrl` (a string, or a
 // function of the request) tells clients without a token where to find the OAuth sign-in details. `scopesOf(req)` gives the
 // scopes of the caller's token, if the host knows them, so a read-only token is only shown the read tools.
-export function createMcpHttpHandler({ apiUrl, openApiDocument, resourceMetadataUrl, scopesOf }) {
+export function createMcpHttpHandler({ apiUrl, resourceMetadataUrl, scopesOf }) {
   return async (req, res) => {
     if (req.method !== 'POST') {
       res.set('Allow', 'POST');
@@ -25,7 +25,7 @@ export function createMcpHttpHandler({ apiUrl, openApiDocument, resourceMetadata
       return jsonRpcError(res, 401, -32001, 'Bearer token required');
     }
 
-    const server = createMcpServer({ apiUrl, token, openApiDocument, scopes: scopesOf?.(req) });
+    const server = createMcpServer({ apiUrl, token, scopes: scopesOf?.(req) });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true
