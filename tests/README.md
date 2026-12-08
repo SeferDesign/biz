@@ -54,7 +54,11 @@ conventions. Gathering them here would break all of that for no gain; this file 
 
 `tests/e2e/smoke.test.mjs` signs in as the demo user and checks the pages that matter. It depends on the demo seed (for
 example, Alpha Holdings is the sample retainer client, so its time is unbillable), and the tests that create records delete
-them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
+them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `E2E_API_URL` (default `api.` plus the base URL's host, plus `/v1`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
+
+`tests/e2e/records.test.mjs` covers what the smoke tests skip: creating, editing and deleting a vendor and an expense through the forms and the delete dialog, cancelling the dialog, editing an invoice and marking it paid, deleting an invoice, and the pages a client reaches without signing in (`/payment`, `/payments`, and an invoice link, which opens only with its access token). `tests/e2e/support.mjs` holds the sign-in and page helpers both files share.
+
+The suites run one after another (`--test-concurrency=1`), because they share the seeded data. The API limits each user to 300 requests a minute and each address to 20 sign-in and other `/v1/auth` writes every 15 minutes, and each file signs in once, so leave a minute or two between runs when you are running them repeatedly (a 429 in a failure means you hit a limit).
 
 ## API test files
 

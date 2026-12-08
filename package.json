@@ -27,7 +27,7 @@
     "test": "npm run test:workspaces && npm run test:scripts && npm run test:cdk && npm run openapi:validate",
     "test:workspaces": "npm test --workspaces --if-present",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
-    "test:e2e": "node --test tests/e2e/",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/",
     "test:cdk": "python3 -m unittest discover -s cdk/test",
     "test:cli": "cargo test --manifest-path cli/Cargo.toml",
     "cli:install": "cargo install --path cli --locked --force",
