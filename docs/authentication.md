@@ -45,6 +45,10 @@ account routes under `/v1/auth`, which need a browser session. The `biz` command
 you run `biz login` (it is labeled "biz CLI on <computer name>", and the short-lived session it signed in with is
 discarded). Revoke a key from the same settings page; the next `biz` request then reports it as rejected.
 
+Remote MCP clients can instead sign in with OAuth and be limited to `read` or `read` plus `write` scopes; their access
+tokens work like API keys (resource routes only, never `/v1/auth`) but are short-lived and can be revoked from **Connected
+apps** on the same settings page. See [MCP server](mcp-server.md#signing-in-with-oauth).
+
 ## Hostnames and CORS
 
 The API hostname mirrors production: `api.biz.seferdesign.com` maps to

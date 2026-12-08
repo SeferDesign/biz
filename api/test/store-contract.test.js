@@ -54,6 +54,55 @@ for (const backend of backends) {
     const sync = (input) => store.saveSyncedTimeEntry({ uuid: randomUUID(), date: '2026-03-10', minutes: 30, billable: true, ...input });
     const ids = (entries) => entries.map((entry) => entry.id);
 
+    test('OAuth codes are single use and tokens belong to a grant that can be revoked', async () => {
+      const email = `oauth-${randomUUID()}@example.test`;
+      if (store.users) store.users.push({ id: Math.max(0, ...store.users.map((item) => item.id)) + 1, email });
+      else await store.database.execute("INSERT INTO users (email, encrypted_password) VALUES (?, 'unused')", [email]);
+      const user = await store.getUserByEmail(email);
+      const clientId = `sbc_${randomUUID().replaceAll('-', '')}`;
+      const created = await store.createOAuthClient({ client_id: clientId, client_name: 'Contract client', redirect_uris: ['https://client.example.test/cb'] });
+      assert.deepEqual(created.redirect_uris, ['https://client.example.test/cb']);
+      assert.equal((await store.getOAuthClient('sbc_missing')), undefined);
+
+      await store.createOAuthAuthorizationCode({
+        code_hash: 'a'.repeat(64), client_id: clientId, user_id: user.id, redirect_uri: 'https://client.example.test/cb',
+        code_challenge: 'c'.repeat(43), scope: 'read write', ttlSeconds: 300
+      });
+      const code = await store.consumeOAuthAuthorizationCode('a'.repeat(64));
+      assert.equal(code.scope, 'read write');
+      assert.equal(code.resource ?? null, null);
+      assert.equal(await store.consumeOAuthAuthorizationCode('a'.repeat(64)), undefined);
+      await store.createOAuthAuthorizationCode({
+        code_hash: 'b'.repeat(64), client_id: clientId, user_id: user.id, redirect_uri: 'https://client.example.test/cb',
+        code_challenge: 'c'.repeat(43), scope: 'read', ttlSeconds: -1
+      });
+      assert.equal(await store.consumeOAuthAuthorizationCode('b'.repeat(64)), undefined);
+
+      const grantId = await store.createOAuthGrant({ user_id: user.id, client_id: clientId, scope: 'read write' });
+      await store.createOAuthToken({ token_hash: '1'.repeat(64), grant_id: grantId, kind: 'access', ttlSeconds: 3600 });
+      await store.createOAuthToken({ token_hash: '2'.repeat(64), grant_id: grantId, kind: 'refresh', ttlSeconds: 3600 });
+      await store.createOAuthToken({ token_hash: '3'.repeat(64), grant_id: grantId, kind: 'access', ttlSeconds: -1 });
+      assert.equal((await store.getOAuthAccessToken('1'.repeat(64))).scope, 'read write');
+      assert.equal(await store.getOAuthAccessToken('2'.repeat(64)), undefined);
+      assert.equal(await store.getOAuthAccessToken('3'.repeat(64)), undefined);
+
+      const refresh = await store.getOAuthRefreshToken('2'.repeat(64));
+      assert.equal(refresh.grant_id, grantId);
+      assert.equal(refresh.used_at ?? null, null);
+      assert.equal(await store.useOAuthRefreshToken('2'.repeat(64)), true);
+      assert.equal(await store.useOAuthRefreshToken('2'.repeat(64)), false);
+      assert.ok((await store.getOAuthRefreshToken('2'.repeat(64))).used_at);
+
+      const grants = await store.getOAuthGrantsByUser(user.id);
+      assert.equal(grants.find((grant) => grant.id === grantId).client_name, 'Contract client');
+      assert.equal(await store.revokeOAuthGrant(user.id + 1000, grantId), false);
+      assert.equal(await store.revokeOAuthGrantByToken('2'.repeat(64)), true);
+      assert.equal(await store.revokeOAuthGrantById(grantId), false);
+      assert.equal(await store.getOAuthAccessToken('1'.repeat(64)), undefined);
+      assert.equal((await store.getOAuthRefreshToken('2'.repeat(64))).revoked_at !== null, true);
+      assert.equal((await store.getOAuthGrantsByUser(user.id)).some((grant) => grant.id === grantId), false);
+    });
+
     test('clients can be created, updated, and deleted', async () => {
       const created = await newClient({ name: 'Acme', payment_terms: 'Net 30' });
       assert.equal(created.name, 'Acme');

@@ -4,8 +4,9 @@
 // Needs Chrome installed. Not part of `npm test` or CI, because it needs the Docker stack.
 // Environment: see support.mjs. The record edit and delete flows, and the public payment pages, are in records.test.mjs.
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { describe, test } from 'node:test';
-import { errorAlerts, goTo, newContext, openLogin, openSignedIn, password, submitLogin, useBrowser } from './support.mjs';
+import { apiUrl, errorAlerts, goTo, isApiResponse, newContext, openLogin, openSignedIn, password, submitLogin, useBrowser } from './support.mjs';
 
 const year = new Intl.DateTimeFormat('en-US', { timeZone: process.env.TZ || 'America/Chicago', year: 'numeric' }).format(new Date());
 
@@ -183,6 +184,65 @@ describe('time tracking', () => {
       await page.keyboard.type('alpha');
       await page.getByRole('option', { name: /Log time for Alpha Holdings/ }).waitFor({ timeout: 15000 });
       assert.ok(await page.getByRole('option', { name: /New invoice for Alpha Holdings/ }).isVisible());
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('OAuth for MCP clients', () => {
+  test('the API keys page lists the MCP URL, and an app can be approved with read-only access then disconnected', async () => {
+    const { context, page } = await openSignedIn('/settings/account/api-keys');
+    try {
+      assert.match(await page.getByLabel('MCP server URL').inputValue(), /\/v1\/mcp$/);
+
+      const redirect = 'http://127.0.0.1:8765/callback';
+      // Like a real client, register and exchange codes without cookies; these endpoints allow any origin.
+      const registered = await page.evaluate(async ({ url, redirectUri }) => {
+        const response = await fetch(`${url}/oauth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_name: 'E2E client', redirect_uris: [redirectUri] })
+        });
+        return { status: response.status, body: await response.json() };
+      }, { url: apiUrl, redirectUri: redirect });
+      assert.equal(registered.status, 201);
+      const verifier = randomBytes(32).toString('base64url');
+      const request = new URLSearchParams({
+        response_type: 'code', client_id: registered.body.client_id, redirect_uri: redirect, state: 's1', scope: 'read',
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256'
+      });
+
+      await page.route(/^http:\/\/127\.0\.0\.1:8765\//, (route) => route.fulfill({ status: 200, body: 'ok' }));
+      await goTo(page, `/oauth/authorize?${request}`);
+      assert.ok(await page.getByText('Connect E2E client?').isVisible());
+      assert.equal(await page.locator('input[name="write"]').count(), 0, 'write is not offered when only read was requested');
+      const callback = page.waitForRequest((candidate) => candidate.url().startsWith(redirect));
+      await page.getByRole('button', { name: 'Allow' }).click();
+      const returned = new URL((await callback).url());
+      assert.equal(returned.searchParams.get('state'), 's1');
+
+      // The browser has left for the app's address; come back to exchange the code the way the app's server would.
+      await goTo(page, '/settings/account/api-keys');
+      const exchange = await page.evaluate(async ({ url, clientId, code, redirectUri, codeVerifier }) => {
+        const response = await fetch(`${url}/oauth/token`, {
+          method: 'POST',
+          body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri, code_verifier: codeVerifier })
+        });
+        return { status: response.status, body: await response.json() };
+      }, { url: apiUrl, clientId: registered.body.client_id, code: returned.searchParams.get('code'), redirectUri: redirect, codeVerifier: verifier });
+      assert.equal(exchange.status, 200);
+      assert.equal(exchange.body.scope, 'read');
+
+      await goTo(page, '/settings/account/api-keys');
+      const row = page.getByRole('row').filter({ hasText: 'E2E client' });
+      assert.ok(await row.getByText('Read only').isVisible());
+      const removed = page.waitForResponse(isApiResponse('DELETE', /\/auth\/oauth\/grants\/\d+$/));
+      await row.getByRole('button', { name: 'Disconnect' }).click();
+      assert.equal((await removed).status(), 204);
+      const rejected = await page.evaluate(async ({ url, token }) => (await fetch(`${url}/clients`, { headers: { Authorization: `Bearer ${token}` } })).status,
+        { url: apiUrl, token: exchange.body.access_token });
+      assert.equal(rejected, 401);
     } finally {
       await context.close();
     }

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: SeferBiz API
   version: dev # replaced with the release version when the API starts (see src/version.js)
-  description: Protected routes accept a user session or the configured API bearer token; login, passkey sign-in, health, and record-tokenized invoice/client reads are public exceptions.
+  description: Protected routes accept a user session, an API key, an OAuth access token (limited to the scopes its owner granted), or the configured API bearer token; login, passkey sign-in, health, and record-tokenized invoice/client reads are public exceptions.
 servers:
   - url: https://api.biz.loc:9443/v1
 security:
@@ -297,6 +297,154 @@ paths:
           description: Two-factor authentication disabled
         '401':
           description: Invalid authenticator code
+  /oauth/register:
+    post:
+      summary: Register an OAuth client (RFC 7591)
+      description: Open to any caller. Only public clients (no secret) that use PKCE are supported. Discovery documents are served at /.well-known/oauth-protected-resource and /.well-known/oauth-authorization-server on the API host.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                client_name:
+                  type: string
+                  maxLength: 100
+                redirect_uris:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+                  description: https URLs, http loopback URLs, or app URLs. No fragments.
+                token_endpoint_auth_method:
+                  type: string
+                  enum: [none]
+      responses:
+        '201':
+          description: The registered client, including its client_id
+        '400':
+          description: invalid_redirect_uri or invalid_client_metadata
+  /oauth/token:
+    post:
+      summary: Exchange an authorization code or refresh token for tokens
+      description: Send application/x-www-form-urlencoded. An authorization_code grant needs client_id, code, redirect_uri and the PKCE code_verifier. A refresh_token grant needs client_id and refresh_token; refresh tokens rotate, and reusing a spent one revokes the grant. Access tokens last one hour and carry the scopes the person approved.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [authorization_code, refresh_token]
+                client_id:
+                  type: string
+                code:
+                  type: string
+                redirect_uri:
+                  type: string
+                code_verifier:
+                  type: string
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: access_token, token_type, expires_in, refresh_token and the granted scope
+        '400':
+          description: invalid_grant or unsupported_grant_type
+        '401':
+          description: invalid_client
+  /oauth/revoke:
+    post:
+      summary: Revoke an access or refresh token and the grant that issued it (RFC 7009)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Revoked, or the token was not recognised
+  /auth/oauth/authorization:
+    get:
+      summary: Describe an OAuth authorization request for the consent page
+      description: Needs a browser session. Takes the authorization request's query parameters.
+      parameters:
+        - { name: client_id, in: query, required: true, schema: { type: string } }
+        - { name: redirect_uri, in: query, required: true, schema: { type: string } }
+        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
+        - { name: code_challenge, in: query, required: true, schema: { type: string } }
+        - { name: code_challenge_method, in: query, required: true, schema: { type: string, enum: [S256] } }
+        - { name: scope, in: query, required: false, schema: { type: string }, description: 'Space-separated: read, write.' }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: resource, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The client's name and the scopes the person can choose from
+        '400':
+          description: The request is invalid; the body has error and error_description
+        '401':
+          description: Needs a browser session
+    post:
+      summary: Approve or deny an OAuth authorization request
+      description: Needs a browser session. Takes the same fields as the GET query plus approve and granted_scopes. Returns the URL to send the person's browser to, carrying the code (or access_denied).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, redirect_uri, response_type, code_challenge, code_challenge_method, approve]
+              properties:
+                client_id: { type: string }
+                redirect_uri: { type: string }
+                response_type: { type: string, enum: [code] }
+                code_challenge: { type: string }
+                code_challenge_method: { type: string, enum: [S256] }
+                scope: { type: string }
+                state: { type: string }
+                resource: { type: string }
+                approve: { type: boolean }
+                granted_scopes:
+                  type: array
+                  items: { type: string, enum: [read, write] }
+                  description: What the person allows. Must include read and stay within what was offered.
+      responses:
+        '200':
+          description: "{ redirect_to }"
+        '400':
+          description: The request or the chosen scopes are invalid
+        '401':
+          description: Needs a browser session
+  /auth/oauth/grants:
+    get:
+      summary: List the apps the current user has connected with OAuth
+      responses:
+        '200':
+          description: Active grants with client name, scope, created_at and last_used_at
+  /auth/oauth/grants/{id}:
+    delete:
+      summary: Disconnect an app, revoking all of its tokens
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Grant revoked
+        '404':
+          description: Connected app not found
   /health:
     get:
       summary: Health check

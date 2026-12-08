@@ -19,3 +19,48 @@ endpoint at `/v1/mcp` (for production, `https://api.biz.seferdesign.com/v1/mcp`)
 Send `Authorization: Bearer <API key>`; the key is forwarded to the API, so each
 client has exactly the access of its key. `biz_api_openapi` is served from the
 bundled spec, so it works in production builds too.
+
+The URL is also shown under **Settings > Account > API Keys** in the web app, with a copy button.
+
+## Signing in with OAuth
+
+MCP clients that support the MCP authorization flow (claude.ai custom connectors, ChatGPT, MCP Inspector, and others)
+need no API key. Add the URL above as a remote MCP server and the client does the rest:
+
+1. It calls `/v1/mcp` without a token, gets a `401` whose `WWW-Authenticate` header points at
+   `/.well-known/oauth-protected-resource/v1/mcp`, and from there finds the authorization server
+   (`/.well-known/oauth-authorization-server`), which is the API itself.
+2. It registers itself at `/v1/oauth/register` (open dynamic client registration; public clients only, no secret).
+3. It sends you to `https://<web host>/oauth/authorize`. You sign in if needed, then see what the app is asking for and
+   choose its **scopes**. Approve or deny.
+4. It exchanges the code at `/v1/oauth/token` using PKCE (`S256` is required) and uses the access token as
+   `Authorization: Bearer <token>` on `/v1/mcp`.
+
+### Scopes
+
+| Scope | Lets the app |
+| --- | --- |
+| `read` | Make `GET` requests: view clients, invoices, expenses, time, and reports. Always granted. |
+| `write` | Make every other request: create, edit, and delete records, and send invoices. |
+
+You can grant less than an app asks for: untick **Write** on the consent page and it can only read. The API enforces
+scopes on every request, including the ones the MCP server makes for the app, so a read-only app that tries to change
+something gets a `403` with `insufficient_scope`. If an app does not say which scopes it wants, the consent page starts
+from read only. OAuth tokens never reach the account routes (`/v1/auth/...`), the same as API keys.
+
+### Tokens and revoking
+
+Access tokens last an hour. Refresh tokens last 30 days and rotate on every use; presenting one a second time is treated
+as theft and revokes the whole connection. Tokens are stored only as SHA-256 digests. Connected apps are listed under
+**Settings > Account > API Keys > Connected apps**, where **Disconnect** revokes all of an app's tokens at once. An app can
+also revoke itself at `/v1/oauth/revoke`.
+
+### Configuration
+
+The discovery documents need the API's public address, from `PUBLIC_API_URL` (when it is unset, the address of the
+request is used), and the web app's address, from `PUBLIC_APP_URL`, which hosts the consent page. Without
+`PUBLIC_APP_URL` the discovery endpoints return `404` and OAuth is off. Redirect URIs must be `https`, loopback `http`
+(any port), or an app's own URL scheme, and must match the registered value exactly.
+
+API keys keep working as before, for clients that let you set a header (Claude Code, Cursor, scripts). They carry full
+access; use OAuth when you want to limit an app to reading.
