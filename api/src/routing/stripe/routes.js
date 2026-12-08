@@ -117,7 +117,7 @@ export default function stripeRouter(store, { stripe, appUrl, notify }) {
           lineItem(invoiceName, breakdown.amount_cents),
           ...(breakdown.fee_cents ? [lineItem(method === 'us_bank_account' ? 'ACH processing fee' : 'Card processing fee', breakdown.fee_cents)] : [])
         ],
-        payment_method_types: [method],
+        allowed_payment_method_types: [method],
         ...(method === 'us_bank_account' ? {
           payment_method_options: {
             us_bank_account: { verification_method: 'automatic', financial_connections: { permissions: ['payment_method'] } }
