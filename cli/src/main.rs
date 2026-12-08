@@ -944,7 +944,7 @@ fn clients(paths: &Paths, out: &Out, config: &Config, args: ClientsArgs) -> Resu
     }
     let clients = store::load_clients(paths)?;
     let data = json!({
-        "clients": clients.iter().map(|client| json!({ "id": client.id, "name": client.name, "rate": client.rate, "time_billable": client.time_billable })).collect::<Vec<_>>(),
+        "clients": clients.iter().map(|client| json!({ "id": client.id, "name": client.name, "rate": client.rate, "time_billable": client.time_billable, "created_at": client.created_at, "latest_invoice_at": client.latest_invoice_at })).collect::<Vec<_>>(),
     });
     if clients.is_empty() {
         out.done("No clients are saved yet. Run `biz sync` while online.", data);

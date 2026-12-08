@@ -12,7 +12,7 @@ tests that span the whole running application live here.
 | Release numbering (`scripts/next-version.mjs`) | `scripts/*.test.mjs` | `npm run test:scripts` | Nothing |
 | OpenAPI spec is valid | `api/src/openapi/openapi.yaml` | `npm run openapi:validate` | Nothing |
 | `biz` command line tool (Rust) | `#[cfg(test)]` modules in `cli/src/` | `npm run test:cli` | `cargo` |
-| Apple app (formatting, decoding, finance maths) | `apple/SeferBizTests/` | `make -C apple test` | Xcode 27; not part of `npm test` or CI |
+| Apple app (formatting, decoding, finance maths) | `apple/SeferBizTests/` | `make -C apple test` | Xcode 27; not part of `npm test` (CI runs it through `apple.yml`) |
 | **End to end** (Chrome against the running stack) | `tests/e2e/` | `npm run test:e2e` | `npm start` and a seed, Chrome |
 
 `npm test` runs the workspace suites, the script tests, the CDK tests, and the OpenAPI check. The workflows run them like this:
@@ -22,6 +22,7 @@ tests that span the whole running application live here.
 | `ci.yml` | Every pull request, and called by `deploy.yml` | Lint and the CDK type-check, and `npm test` (with a MySQL service so the store contract tests run), as parallel jobs; the `check` job summarizes both |
 | `deploy.yml` | Push to `master` | `ci.yml` and an npm audit in parallel, then the deploy, then the release (see [operations.md](../docs/operations.md#releases-and-versions)) |
 | `cli.yml` | Pull requests and pushes that touch `cli/` | `cargo test`, clippy, and shellcheck on the install script |
+| `apple.yml` | Pull requests and pushes that touch `apple/` | On the `xcode-27` runner: `make check`, the unit tests on the Mac, and a Debug build for the iOS Simulator |
 | `e2e.yml` | Nightly and on demand | Starts the Docker stack, seeds it, and runs `tests/e2e/` |
 
 ## Store contract tests
@@ -53,7 +54,11 @@ conventions. Gathering them here would break all of that for no gain; this file 
 
 `tests/e2e/smoke.test.mjs` signs in as the demo user and checks the pages that matter. It depends on the demo seed (for
 example, Alpha Holdings is the sample retainer client, so its time is unbillable), and the tests that create records delete
-them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
+them afterwards. Settings: `E2E_BASE_URL` (default `https://biz.loc:9443`), `E2E_API_URL` (default `api.` plus the base URL's host, plus `/v1`), `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`.
+
+`tests/e2e/records.test.mjs` covers what the smoke tests skip: creating, editing and deleting a vendor and an expense through the forms and the delete dialog, cancelling the dialog, editing an invoice and marking it paid, deleting an invoice, and the pages a client reaches without signing in (`/payment`, `/payments`, and an invoice link, which opens only with its access token). `tests/e2e/support.mjs` holds the sign-in and page helpers both files share.
+
+The suites run one after another (`--test-concurrency=1`), because they share the seeded data. The API limits each user to 300 requests a minute and each address to 20 sign-in and other `/v1/auth` writes every 15 minutes, and each file signs in once, so leave a minute or two between runs when you are running them repeatedly (a 429 in a failure means you hit a limit).
 
 ## API test files
 

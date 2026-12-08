@@ -124,6 +124,8 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make check` | Script syntax and whitespace |
 | `make beta-ios`, `make beta-mac`, `make beta` | Archive and upload to TestFlight (below) |
 
+CI (`.github/workflows/apple.yml`) runs `make check`, `make test-mac` and `make build-ios` on every pull request that touches `apple/`.
+
 Use a dedicated simulator for this app (`xcrun simctl create "Biz - iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4`)
 so its data stays apart from your other apps.
 

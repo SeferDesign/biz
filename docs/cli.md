@@ -164,7 +164,7 @@ What each command returns, besides `ok`:
 | `stop --discard` | `discarded`, `timer` |
 | `list` | `entries` (oldest first), `totals` (`entries`, `minutes`, `hours`, `billable_minutes`, `unbillable_minutes`) |
 | `summary` | `clients` (open and archived minutes, billable and unbillable) and `totals` |
-| `clients` | `clients` (`id`, `name`, `rate`, `time_billable`) |
+| `clients` | `clients` (`id`, `name`, `rate`, `time_billable`, `created_at`, `latest_invoice_at`; the last two are `null` when unknown, and `biz sync` fills them in) |
 | `sync` | `sent`, `added`, `updated`, `removed`, `archived`, `clients_refreshed` |
 | `status` | `entries`, `unsynced`, `last_sync`, `last_error` (`message`, `at`) or `null`, `auto_sync`, `timer` |
 | `whoami` | `email`, `url`, `key_label`, `server` (`accepted`, `rejected`, `unreachable`, or `error`) |
