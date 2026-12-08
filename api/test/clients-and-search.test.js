@@ -95,7 +95,7 @@ test('resource lists support pagination without changing unpaged responses', asy
   const vendors = await request(app).get('/v1/vendors?page=1&page_size=1');
 
   assert.deepEqual([clients.body.total, clients.body.page, clients.body.pageSize, clients.body.items.length], [2, 1, 1, 1]);
-  assert.deepEqual(invoices.body.items.map((invoice) => invoice.status), ['draft', 'sent']);
+  assert.deepEqual(invoices.body.items.map((invoice) => invoice.status), ['sent', 'draft']);
   assert.equal(invoices.body.total, 3);
   assert.equal(expenses.body.total, 2);
   assert.equal(expenses.body.items[0].vendor_name, 'Office Depot');

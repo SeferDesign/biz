@@ -162,6 +162,29 @@ test('paged invoice lists can filter recent, past, and upcoming invoices', async
   assert.ok((await ids('')).includes(upcoming.id));
 });
 
+test('paged invoice lists show unpaid invoices by date, then paid invoices by paid date, and filter by status', async () => {
+  const app = createTestApp();
+  const base = { client_id: 1, cost: 10 };
+  const make = async (fields) => (await request(app).post('/v1/invoices').send({ ...base, ...fields })).body.id;
+  // Invoice dates and paid dates deliberately disagree, so each sort has to use the right one.
+  const paidEarlyDate = await make({ date: '2025-01-05', status: 'paid', paid: true, paiddate: '2025-03-01' });
+  const paidLateDate = await make({ date: '2025-02-20', status: 'paid', paid: true, paiddate: '2025-02-25' });
+  const oldDraft = await make({ date: '2025-01-10', status: 'draft' });
+  const newSent = await make({ date: '2025-02-10', status: 'sent' });
+  const newDraft = await make({ date: '2025-02-15', status: 'draft' });
+  const ids = async (query) => (await request(app).get(`/v1/invoices?page=1&page_size=100&inactive=true&${query}`)).body.items.map((invoice) => invoice.id);
+
+  const all = await ids('');
+  const mine = [newDraft, newSent, oldDraft, paidEarlyDate, paidLateDate];
+  assert.deepEqual(all.filter((id) => mine.includes(id)), mine);
+  assert.deepEqual((await ids('status=paid')).filter((id) => mine.includes(id)), [paidEarlyDate, paidLateDate]);
+  assert.deepEqual((await ids('status=sent')).filter((id) => mine.includes(id)), [newSent]);
+  assert.deepEqual((await ids('status=draft')).filter((id) => mine.includes(id)), [newDraft, oldDraft]);
+
+  const invalid = await request(app).get('/v1/invoices?page=1&status=overdue');
+  assert.equal(invalid.status, 400);
+});
+
 test('invoice, expense, and vendor endpoints return useful responses', async () => {
   const deliveries = [];
   const app = createTestApp({ sendInvoiceEmail: async (message) => {

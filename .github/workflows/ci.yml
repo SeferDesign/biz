@@ -1,7 +1,8 @@
 name: CI
 
-# Lint and test every pull request, so a broken change is caught before it is merged and deployed. The deploy workflow
-# calls this same workflow on master. The CLI and the end-to-end suite have their own workflows.
+# Lint and test every pull request, so a broken change is caught before it is merged and deployed. Master requires this
+# check on an up-to-date branch, so it is not repeated on merge; the deploy workflow calls this same workflow only for a
+# manual run on another branch. The CLI and the end-to-end suite have their own workflows.
 on:
   pull_request:
   workflow_call:
@@ -10,8 +11,8 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels its older run. Runs for anything else (master, or the deploy workflow calling
-# this one) get a group of their own, so they are never cancelled.
+# A newer push to a pull request cancels its older run. Runs for anything else (the deploy workflow calling this one)
+# get a group of their own, so they are never cancelled.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-{0}', github.run_id) }}
   cancel-in-progress: true

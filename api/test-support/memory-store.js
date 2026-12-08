@@ -635,23 +635,25 @@ export function createMemoryStore() {
         total: clients.length
       };
     },
-    async listInvoices({ pageSize, offset, filter }) {
+    async listInvoices({ pageSize, offset, filter, status }) {
       const today = businessDate();
       const cutoff = new Date(`${today}T00:00:00Z`);
       cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
       const cutoffDate = cutoff.toISOString().slice(0, 10);
       const isPaid = (invoice) => Boolean(invoice.paid) || invoice.status === 'paid';
-      const statusOrder = { draft: 0, sent: 1, paid: 2 };
+      const statusOf = (invoice) => (isPaid(invoice) ? 'paid' : invoice.status);
+      // Drafts and sent invoices first by invoice date, then paid invoices by paid date, newest first.
+      const sortDate = (invoice) => String((isPaid(invoice) ? invoice.paiddate || invoice.date : invoice.date) || '');
       const invoices = snapshot.invoices.filter((invoice) => {
         const date = invoice.date || '';
+        if (status && statusOf(invoice) !== status) return false;
         if (filter === 'future') return date > today;
         if (filter === 'inactive') return date && date <= today;
         if (filter === 'recent') return date && date <= today && (date >= cutoffDate || !isPaid(invoice));
         return true;
       }).sort((left, right) => filter === 'future'
         ? String(left.date).localeCompare(String(right.date)) || Number(left.id) - Number(right.id)
-        : (statusOrder[left.status] ?? 3) - (statusOrder[right.status] ?? 3) ||
-          String(right.date || '').localeCompare(String(left.date || '')) || Number(right.id) - Number(left.id));
+        : Number(isPaid(left)) - Number(isPaid(right)) || sortDate(right).localeCompare(sortDate(left)) || Number(right.id) - Number(left.id));
       return { items: invoices.slice(offset, offset + pageSize), total: invoices.length };
     },
     async listExpenses({ pageSize, offset, filter }) {

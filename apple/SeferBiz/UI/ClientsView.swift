@@ -140,6 +140,13 @@ private struct ClientDetailContent: View {
                     DetailLine(label: "Archive time on invoices", value: client.archiveTimeOnInvoice?.isOn == true ? "Yes" : "No")
                 }
             }
+            let paid = InvoiceMath.paidByYear(invoices)
+            if !paid.rows.isEmpty {
+                Section("By year") {
+                    ForEach(paid.rows) { PaidYearRow(row: $0) }
+                    PaidYearRow(row: paid.total).fontWeight(.semibold)
+                }
+            }
             Section("Invoices") {
                 if invoices.isEmpty {
                     Text("No invoices yet.").foregroundStyle(.secondary)
@@ -150,5 +157,22 @@ private struct ClientDetailContent: View {
             }
         }
         .navigationTitle(client.displayName)
+    }
+}
+
+/// A year of paid invoices (or the total): the invoice count and the amount paid.
+private struct PaidYearRow: View {
+    let row: InvoiceMath.PaidYear
+
+    var body: some View {
+        LabeledContent {
+            Text(row.amounts.sorted { $0.key < $1.key }.map { Format.money($0.value, currency: $0.key) }.joined(separator: " · ")).monospacedDigit()
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.year)
+                Text(row.count == 1 ? "1 invoice" : "\(row.count) invoices").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -6,7 +6,8 @@ import NewButton from '../../../components/NewButton.js';
 import ResourceActions from '../../../components/ResourceActions.js';
 import ClientPortalLinkPanel from '../../../components/ClientPortalLinkPanel.js';
 import Notice from '../../../components/Notice.js';
-import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
+import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, paidInvoicesByYear, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../../components/ui/table.js';
 import { getApiData } from '../../../lib/api-server.js';
 import { settingOn } from '../../../lib/time-settings.js';
 import BreadcrumbLabel from '../../../components/BreadcrumbLabel.js';
@@ -47,6 +48,8 @@ export default async function ClientDetailPage({ params, searchParams }) {
   const outstandingBalance = [...outstandingByCurrency]
     .map(([currency, amount]) => formatMoney(amount, currency))
     .join(' · ') || formatMoney(0);
+  const paidByYear = paidInvoicesByYear(invoices);
+  const formatAmounts = (amounts) => amounts.map(([currency, amount]) => formatMoney(amount, currency)).join(' · ');
   const time = Array.isArray(timeResult.data) ? timeResult.data[0] : null;
   const openBillable = time?.open_billable_minutes ?? 0;
   const openUnbillable = time?.open_unbillable_minutes ?? 0;
@@ -115,6 +118,38 @@ export default async function ClientDetailPage({ params, searchParams }) {
       </div>
       <DetailGrid hideHeading={Boolean(accessToken)} sections={sections} />
       {!accessToken && <ClientPortalLinkPanel clientId={client.id} initialAccessToken={client.access_token} />}
+      {!accessToken && !invoiceResult.error && paidByYear.rows.length > 0 && (
+        <section className="detail-section">
+          <div className="section-heading"><h2>By year</h2></div>
+          <div className="table-wrap">
+            <Table className="data-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Year paid</TableHead>
+                  <TableHead className="numeric-cell">Invoices</TableHead>
+                  <TableHead className="numeric-cell">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paidByYear.rows.map((row) => (
+                  <TableRow key={row.year}>
+                    <TableCell className="primary-cell">{row.year}</TableCell>
+                    <TableCell className="numeric-cell">{row.count}</TableCell>
+                    <TableCell className="numeric-cell">{formatAmounts(row.amounts)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell className="primary-cell">Total</TableCell>
+                  <TableCell className="numeric-cell">{paidByYear.total.count}</TableCell>
+                  <TableCell className="numeric-cell">{formatAmounts(paidByYear.total.amounts)}</TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+        </section>
+      )}
       <section className="detail-section">
         <div className="section-heading"><h2>Invoices</h2></div>
         {invoiceResult.error ? <Notice>{invoiceResult.error}</Notice> : (

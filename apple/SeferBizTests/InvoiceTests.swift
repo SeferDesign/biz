@@ -17,6 +17,20 @@ struct InvoiceTests {
         #expect(InvoiceMath.hoursToBill(minutes: nil) == 0)
     }
 
+    @Test func paidInvoicesGroupByPaidYearNewestFirst() throws {
+        func invoice(_ json: String) throws -> Invoice { try APIClient.decoder.decode(Invoice.self, from: Data(json.utf8)) }
+        let invoices = [
+            try invoice(#"{"id": 1, "status": "paid", "date": "2024-12-20", "paiddate": "2025-01-03", "cost": 100.1}"#),
+            try invoice(#"{"id": 2, "status": "paid", "date": "2025-02-01", "paiddate": "2025-02-10", "cost": 200.2}"#),
+            try invoice(#"{"id": 3, "paid": 1, "date": "2023-05-01", "cost": 50}"#),
+            try invoice(#"{"id": 4, "status": "sent", "date": "2025-03-01", "cost": 999}"#)
+        ]
+        let (rows, total) = InvoiceMath.paidByYear(invoices)
+        #expect(rows.map(\.year) == ["2025", "2023"])
+        #expect(rows[0].count == 2 && rows[0].amounts == ["USD": 300.3])
+        #expect(total.count == 3 && total.amounts == ["USD": 350.3])
+    }
+
     @Test func templatesFillTheirPlaceholders() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

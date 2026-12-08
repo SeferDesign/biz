@@ -116,6 +116,33 @@ export function newestInvoicesFirst(left, right) {
   return (statusOrder[leftStatus] ?? 3) - (statusOrder[rightStatus] ?? 3) || Number(right.id) - Number(left.id);
 }
 
+// Paid invoices grouped by the year they were paid (the invoice date if no paid date was recorded), newest year first.
+// Amounts are kept per currency, since they can't be added together. `total` covers every year.
+export function paidInvoicesByYear(invoices) {
+  const addTo = (group, invoice) => {
+    const currency = invoice.currency || 'USD';
+    group.count += 1;
+    group.amounts.set(currency, Math.round(((group.amounts.get(currency) || 0) + Number(invoice.cost ?? invoice.total ?? 0)) * 100) / 100);
+  };
+  const empty = () => ({ count: 0, amounts: new Map() });
+  const years = new Map();
+  const total = empty();
+  for (const invoice of invoices) {
+    if (!(invoice.paid || invoice.status === 'paid')) continue;
+    const year = String(invoice.paiddate || invoice.date || '').slice(0, 4);
+    if (!year) continue;
+    if (!years.has(year)) years.set(year, { year, ...empty() });
+    addTo(years.get(year), invoice);
+    addTo(total, invoice);
+  }
+  const sortedAmounts = (group) => [...group.amounts].sort(([left], [right]) => left.localeCompare(right));
+  return {
+    rows: [...years.values()].sort((left, right) => right.year.localeCompare(left.year))
+      .map((group) => ({ year: group.year, count: group.count, amounts: sortedAmounts(group) })),
+    total: { count: total.count, amounts: sortedAmounts(total) }
+  };
+}
+
 export function invoicesByStatusFirst(left, right) {
   const statusOrder = { draft: 0, sent: 1, paid: 2 };
   const leftStatus = String(left.status || (left.paid ? 'paid' : 'draft')).toLowerCase();

@@ -70,6 +70,7 @@ const calls = [
   ['list_invoices', {}, 'GET', '/v1/invoices?page=1&page_size=25&recent=true'],
   ['list_invoices', { filter: 'all', page: 2 }, 'GET', '/v1/invoices?page=2&page_size=25'],
   ['list_invoices', { filter: 'future' }, 'GET', '/v1/invoices?page=1&page_size=25&future=true'],
+  ['list_invoices', { status: 'paid' }, 'GET', '/v1/invoices?page=1&page_size=25&status=paid&recent=true'],
   ['get_invoice', { id: 9 }, 'GET', '/v1/invoices/9'],
   ['get_invoice_lines', { invoice_id: 9 }, 'GET', '/v1/invoices/9/lines'],
   ['list_time_entries', { client_id: 1, from: '2026-01-01', billable: false, archived: false }, 'GET', '/v1/time-entries?client_id=1&from=2026-01-01&billable=false&archived=false&page=1&page_size=25'],
