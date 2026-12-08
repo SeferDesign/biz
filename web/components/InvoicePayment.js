@@ -20,6 +20,11 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
   const amountLabel = formatMoney(amount, currency);
   const invoiceReference = `Invoice #${displayIdNumber(invoiceId)}`;
 
+  function optionDescription(option) {
+    const fee = option.fee_cents ? `Includes an estimated Stripe processing fee of ${fromCents(option.fee_cents)}.` : 'No estimated processing fee.';
+    return option.method === 'us_bank_account' ? `Link your bank account and pay online through Stripe. ${fee}` : fee;
+  }
+
   async function copyZelleDetails() {
     setError('');
     setZelleCopied(false);
@@ -68,7 +73,7 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
                   : <Landmark className={`size-5 ${paymentIconColors.us_bank_account}`} aria-hidden="true" />}
                 <CardTitle className="text-base">{option.label}</CardTitle>
               </div>
-              <CardDescription>{option.fee_cents ? `Includes an estimated processing fee of ${fromCents(option.fee_cents)}` : 'No estimated processing fee'}</CardDescription>
+              <CardDescription>{optionDescription(option)}</CardDescription>
             </CardHeader>
             <CardContent className="mt-auto space-y-4">
               <Separator />
@@ -106,6 +111,12 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
           </CardContent>
         </Card>
       </div>
+      {methods.some((option) => option.method === 'us_bank_account') && (
+        <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+          The bank account fee above applies only to paying online through Stripe. Sending an ACH transfer directly from your own bank to ours has no fee.{' '}
+          <a className="text-foreground underline underline-offset-4" href={`mailto:${companyInfo.emailContact}?subject=${encodeURIComponent(`${invoiceReference} ACH details`)}`}>Contact us for our bank details</a>.
+        </p>
+      )}
       {error && <p className="action-error" role="alert">{error}</p>}
     </section>
   );
