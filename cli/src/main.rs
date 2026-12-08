@@ -44,7 +44,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Sign in and save an API key on this computer
+    /// Sign in on this computer, through your browser or with a code
     Login(LoginArgs),
     /// Forget the saved login (your time entries stay)
     Logout,
