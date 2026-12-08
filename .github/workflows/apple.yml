@@ -7,11 +7,6 @@ on:
     paths:
       - apple/**
       - .github/workflows/apple.yml
-  push:
-    branches: [main, master]
-    paths:
-      - apple/**
-      - .github/workflows/apple.yml
   workflow_dispatch:
 
 permissions:
