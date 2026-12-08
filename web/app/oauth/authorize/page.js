@@ -11,7 +11,8 @@ const requestFields = ['client_id', 'redirect_uri', 'response_type', 'code_chall
 function redirectDestination(value) {
   try {
     const url = new URL(value);
-    return url.host || url.protocol;
+    // An app's own address (seferbiz://...) has no host worth showing.
+    return ['http:', 'https:'].includes(url.protocol) ? url.host : `the ${url.protocol}// app`;
   } catch {
     return '';
   }

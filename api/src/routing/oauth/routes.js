@@ -147,6 +147,7 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token', deviceGrantType],
     device_authorization_endpoint: `${apiOrigin(req)}/v1/oauth/device_authorization`,
+    userinfo_endpoint: `${apiOrigin(req)}/v1/oauth/userinfo`,
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none']
   }));
@@ -180,6 +181,13 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
       response_types: ['code'],
       token_endpoint_auth_method: 'none'
     });
+  });
+
+  // Who an OAuth token belongs to, so an app can say "Signed in as ...". Any scope will do.
+  protocol.get('/userinfo', async (req, res) => {
+    const profile = req.authOAuthUserId ? await store.getUserProfile(req.authOAuthUserId) : undefined;
+    if (!profile) return res.status(401).json({ error: 'Unauthorized' });
+    return res.json({ sub: String(profile.id), email: profile.email, name: [profile.first_name, profile.last_name].filter(Boolean).join(' ') });
   });
 
   // RFC 8628: for programs with no browser (a terminal over SSH). They show the person a short code to approve elsewhere.
