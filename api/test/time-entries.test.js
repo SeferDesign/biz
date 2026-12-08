@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import supertest from 'supertest';
 import { createApp } from '../src/routing/app.js';
 import { businessDate } from '../src/date.js';
 import { createMemoryStore } from '../test-support/memory-store.js';
-import { TEST_API_ACCESS_TOKEN, request, createTestApp } from '../test-support/helpers.js';
+import { TEST_API_ACCESS_TOKEN, anonymous, request, createTestApp } from '../test-support/helpers.js';
 
 test('time entries support CRUD, validation, filtering, totals, and history', async () => {
   const app = createTestApp();
@@ -336,7 +335,7 @@ test('a client or invoice link can neither reach nor see anything about logged t
   for (const query of ['access_token=client-link-token', 'access_token=invoice-link-token', 'access_token=wrong']) {
     for (const [method, path] of routes) {
       const url = `${path}${path.includes('?') ? '&' : '?'}${query}`;
-      const response = await supertest(app)[method](url).send({ client_id: 1, minutes: 30, entries: [], name: 'x' });
+      const response = await anonymous(app)[method](url).send({ client_id: 1, minutes: 30, entries: [], name: 'x' });
       assert.equal(response.status, 401, `${method.toUpperCase()} ${url}`);
       assert.doesNotMatch(JSON.stringify(response.body), /SECRET|billable|archive/i, `${method.toUpperCase()} ${url}`);
     }
@@ -345,11 +344,11 @@ test('a client or invoice link can neither reach nor see anything about logged t
   // 2. What a link does show carries no time field and no time text, including the client's time settings.
   const timeWords = /time_?billable|archive|billable|minutes|time_entr|SECRET/i;
   const views = {
-    'client page': await supertest(app).get('/v1/clients/1?access_token=client-link-token'),
-    'client invoices': await supertest(app).get('/v1/clients/1/invoices?access_token=client-link-token'),
-    'invoice (client link)': await supertest(app).get('/v1/invoices/1?access_token=client-link-token'),
-    'invoice (invoice link)': await supertest(app).get('/v1/invoices/1?access_token=invoice-link-token'),
-    'invoice lines': await supertest(app).get('/v1/invoices/1/lines?access_token=invoice-link-token')
+    'client page': await anonymous(app).get('/v1/clients/1?access_token=client-link-token'),
+    'client invoices': await anonymous(app).get('/v1/clients/1/invoices?access_token=client-link-token'),
+    'invoice (client link)': await anonymous(app).get('/v1/invoices/1?access_token=client-link-token'),
+    'invoice (invoice link)': await anonymous(app).get('/v1/invoices/1?access_token=invoice-link-token'),
+    'invoice lines': await anonymous(app).get('/v1/invoices/1/lines?access_token=invoice-link-token')
   };
   const keysOf = (value) => (Array.isArray(value) ? value.flatMap(keysOf) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]) : []);
   for (const [name, response] of Object.entries(views)) {

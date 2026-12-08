@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import supertest from 'supertest';
-import { request, createTestApp } from '../test-support/helpers.js';
+import { anonymous, request, createTestApp } from '../test-support/helpers.js';
 
 test('backup status reports persisted host backup metadata without exposing its file path', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'biz-backup-status-'));
@@ -53,7 +52,7 @@ test('manual backup requests are authenticated, queued once, and rejected while 
     await writeFile(statusFile, JSON.stringify({ state: 'running' }));
     const app = createTestApp({ backupStatusFile: statusFile, backupTriggerFile: triggerFile });
 
-    assert.equal((await supertest(app).post('/v1/system/backup')).status, 401);
+    assert.equal((await anonymous(app).post('/v1/system/backup')).status, 401);
     assert.equal((await request(app).post('/v1/system/backup')).status, 409);
 
     await writeFile(statusFile, JSON.stringify({ state: 'success' }));
