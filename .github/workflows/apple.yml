@@ -1,0 +1,49 @@
+name: Apple
+
+# The Sefer Biz app (apple/) is not part of the npm workspaces or the deploy, so it has its own checks. It reads the same API
+# as the web app, so a change to a response the app decodes is easiest to catch here, on the pull request.
+on:
+  pull_request:
+    paths:
+      - apple/**
+      - .github/workflows/apple.yml
+  push:
+    branches: [main, master]
+    paths:
+      - apple/**
+      - .github/workflows/apple.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('apple-{0}', github.ref) || format('apple-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # The app targets iOS 27 and macOS 27, so it needs the Xcode 27 image (macos-26 stops at Xcode 26).
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # Match the Xcode the project is developed with. The image's default is 27.1.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v7
+
+      # Script syntax and whitespace (`make check`).
+      - name: Check
+        run: make check
+
+      # The Swift Testing suite, run on the Mac without signing.
+      - name: Test
+        run: make test-mac
+
+      # The tests build the macOS app only; this compiles the iPhone and iPad build too, so an iOS-only mistake fails the pull
+      # request instead of the next install.
+      - name: Build for iOS
+        run: make build-ios
