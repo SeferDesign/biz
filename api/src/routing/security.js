@@ -1,6 +1,6 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 const bearerPattern = /^Bearer\s+\S+$/i;
-const oauthPublicPattern = /^\/oauth\/(?:token|register|revoke)$/;
+const oauthPublicPattern = /^\/oauth\/(?:token|register|revoke|device_authorization)$/;
 const sessionCookiePattern = /(?:^|;\s*)biz_session=/;
 
 function createLimiter(identifier, defaults, options) {

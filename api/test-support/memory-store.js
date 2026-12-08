@@ -54,12 +54,14 @@ export function createMemoryStore() {
   const oauthCodes = [];
   const oauthGrants = [];
   const oauthTokens = [];
+  const oauthDeviceCodes = [];
   const passkeys = [];
   const passkeyChallenges = new Map();
   return {
     users,
     userSessions,
     oauthTokens,
+    oauthDeviceCodes,
     invoicePayments,
     recurringExpenseRules,
     recurringInvoiceRules,
@@ -382,6 +384,7 @@ export function createMemoryStore() {
         client_id: grant.client_id,
         scope: grant.scope,
         used_at: token.used_at,
+        used_seconds_ago: token.used_at ? Math.floor((Date.now() - Date.parse(token.used_at)) / 1000) : null,
         revoked_at: grant.revoked_at
       };
     },
@@ -419,6 +422,37 @@ export function createMemoryStore() {
     async revokeOAuthGrantByToken(tokenHash) {
       const token = oauthTokens.find((item) => item.token_hash === tokenHash);
       return token ? this.revokeOAuthGrantById(token.grant_id) : false;
+    },
+    async createOAuthDeviceCode({ ttlSeconds, ...code }) {
+      if (oauthDeviceCodes.some((item) => item.user_code === code.user_code)) {
+        const error = new Error('Duplicate entry');
+        error.code = 'ER_DUP_ENTRY';
+        throw error;
+      }
+      oauthDeviceCodes.push({ ...code, status: 'pending', user_id: null, granted_scope: null, expires_at: Date.now() + ttlSeconds * 1000, last_polled_at: null });
+    },
+    async getOAuthDeviceCodeByUserCode(userCode) {
+      const code = oauthDeviceCodes.find((item) => item.user_code === userCode && item.expires_at > Date.now());
+      return code && { user_code: code.user_code, client_id: code.client_id, scope: code.scope, status: code.status };
+    },
+    async decideOAuthDeviceCode(userCode, { user_id, approved, granted_scope }) {
+      const code = oauthDeviceCodes.find((item) => item.user_code === userCode && item.status === 'pending' && item.expires_at > Date.now());
+      if (!code) return false;
+      Object.assign(code, { status: approved ? 'approved' : 'denied', user_id, granted_scope: approved ? granted_scope : null });
+      return true;
+    },
+    async pollOAuthDeviceCode(deviceCodeHash) {
+      const code = oauthDeviceCodes.find((item) => item.device_code_hash === deviceCodeHash && item.expires_at > Date.now());
+      if (!code) return undefined;
+      const secondsSincePoll = code.last_polled_at === null ? null : Math.floor((Date.now() - code.last_polled_at) / 1000);
+      code.last_polled_at = Date.now();
+      return { client_id: code.client_id, status: code.status, user_id: code.user_id, granted_scope: code.granted_scope, seconds_since_poll: secondsSincePoll };
+    },
+    async consumeOAuthDeviceCode(deviceCodeHash) {
+      const index = oauthDeviceCodes.findIndex((item) => item.device_code_hash === deviceCodeHash && item.status !== 'pending');
+      if (index < 0) return false;
+      oauthDeviceCodes.splice(index, 1);
+      return true;
     },
     async getSnapshot(selection) {
       const records = {
