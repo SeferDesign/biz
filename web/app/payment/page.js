@@ -45,7 +45,7 @@ export default function PaymentPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <Separator />
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Use the secure payment link in your invoice email. Your invoice displays any applicable processing fee and the full total before payment is submitted.</p>
+          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Use the secure payment link in your invoice email. Card and “Pay with your bank account” payments are processed online by Stripe, which charges a processing fee. Your invoice shows the fee and the full total before payment is submitted. To avoid the fee, pay by direct ACH transfer, Zelle, or check below.</p>
         </CardContent>
       </Card>
 
@@ -62,6 +62,7 @@ export default function PaymentPage() {
           </PaymentMethodRow>
           <Separator />
           <PaymentMethodRow icon={Landmark} iconColor={paymentIconColors.us_bank_account} title="ACH transfer">
+            <p>Send an ACH transfer directly from your own bank. There is no fee from us for this.</p>
             <p>Please <a className="text-foreground underline underline-offset-4" href={`mailto:${companyInfo.emailContact}`}>contact us</a> for bank account information.</p>
           </PaymentMethodRow>
           <Separator />

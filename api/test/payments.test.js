@@ -90,7 +90,7 @@ test('Stripe embedded checkout charges card fees, confirms payment, and accepts 
   assert.deepEqual(stripe.expired, ['cs_test_1']);
   assert.deepEqual(stripe.created[1].line_items.map((item) => [item.price_data.product_data.name, item.price_data.unit_amount]), [
     ['Invoice acmeinc-100001', 120000],
-    ['ACH processing fee', 500]
+    ['Bank account payment processing fee', 500]
   ]);
   assert.equal((await store.getInvoice(1)).stripe_session_id, 'cs_test_2');
 
