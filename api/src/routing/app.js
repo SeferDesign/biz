@@ -88,6 +88,7 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
       if (oauthToken) {
         req.authSource = 'oauth';
         req.authScopes = oauthToken.scope.split(' ');
+        req.authOAuthUserId = oauthToken.user_id;
         req.authRateLimitKey = `oauth:${oauthToken.grant_id}`;
         return next();
       }

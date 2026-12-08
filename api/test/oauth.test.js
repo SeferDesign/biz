@@ -420,3 +420,16 @@ test('device authorization is in the discovery document and is open to any origi
   assert.equal(started.status, 200);
   assert.equal(started.headers['access-control-allow-origin'], '*');
 });
+
+test('an OAuth token can ask who it belongs to, and nothing else can', async () => {
+  const { app, connect, bearer } = await setup();
+  const { access_token: accessToken } = (await connect()).tokens;
+  const info = await anonymous(app).get('/v1/oauth/userinfo').set(bearer(accessToken));
+  assert.equal(info.status, 200);
+  assert.deepEqual(info.body, { sub: '1', email: 'owner@example.test', name: '' });
+  assert.equal((await anonymous(app).get('/v1/oauth/userinfo')).status, 401);
+  // Neither the static token nor an API key belongs to a person, so they get nothing here.
+  assert.equal((await anonymous(app).get('/v1/oauth/userinfo').set(bearer(TEST_API_ACCESS_TOKEN))).status, 401);
+  const server = await anonymous(app).get('/.well-known/oauth-authorization-server');
+  assert.equal(server.body.userinfo_endpoint, `${api}/v1/oauth/userinfo`);
+});

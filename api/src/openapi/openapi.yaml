@@ -361,6 +361,15 @@ paths:
           description: invalid_grant or unsupported_grant_type
         '401':
           description: invalid_client
+  /oauth/userinfo:
+    get:
+      summary: Identify the person an OAuth access token belongs to
+      description: Needs an OAuth access token (any scope). API keys and the static token get 401.
+      responses:
+        '200':
+          description: "{ sub, email, name }"
+        '401':
+          description: Not an OAuth access token
   /oauth/device_authorization:
     post:
       summary: Start a device authorization (RFC 8628)
