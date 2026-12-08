@@ -6,8 +6,9 @@ log shows up in the web app, and anything logged there or on another computer sh
 
 ## Install
 
-Two ways, and both build `biz` from source, so you need Rust (`cargo`, version 1.89 or newer). Either way `biz` lands in
-`~/.cargo/bin`, so make sure that directory is on your `PATH`.
+Two ways. Either way `biz` lands in `~/.cargo/bin`, so make sure that directory is on your `PATH`. A checkout builds it
+from source, so that needs Rust (`cargo`, version 1.89 or newer); the install script downloads a prebuilt release when there
+is one, and needs Rust only when there isn't.
 
 ### Option 1: from a checkout of the repository
 
@@ -23,8 +24,10 @@ installs just `biz`; both stamp it with the same version as the app (the release
 
 ### Option 2: the raw install script (no checkout needed)
 
-`cli/install.sh` in the repository installs or updates `biz` by itself. It only needs git and Rust. It fetches just the
-`cli/` folder, builds it, and installs it. This is the way to set up a new computer:
+`cli/install.sh` in the repository installs or updates `biz` by itself. It needs git, plus curl and tar. It finds the latest
+release and downloads the prebuilt `biz` the Deploy workflow attached to it (macOS and Linux, Intel and ARM; see
+[Releases](operations.md#releases-and-versions)), checks its checksum, and installs it. This is the way to set up a new
+computer, and it needs no Rust:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SeferDesign/biz/master/cli/install.sh | bash
@@ -44,7 +47,11 @@ To install another branch or tag, put its name in both the URL and `BIZ_REF`:
 curl -fsSL https://raw.githubusercontent.com/SeferDesign/biz/my-branch/cli/install.sh | BIZ_REF=my-branch bash
 ```
 
-`BIZ_GIT_URL` (the repository to fetch from) and `CARGO_INSTALL_ROOT` (where `biz` is installed) can be set the same way.
+When there is no prebuilt binary (a branch, a platform not built, a release whose files are not attached yet, a failed
+checksum, or `BIZ_FROM_SOURCE=1`), it falls back to fetching just the `cli/` folder at that tag or branch and building it,
+which does need Rust.
+
+`BIZ_GIT_URL` (the repository to fetch from), `BIZ_FROM_SOURCE` and `CARGO_INSTALL_ROOT` (where `biz` is installed) can be set the same way.
 `biz update`, below, downloads and runs this same script for you.
 
 ### Update
@@ -54,18 +61,21 @@ biz update
 ```
 
 This downloads `cli/install.sh` from the repository (the copy on `master`), shows where it came from, asks before
-running it, and then the script finds the **latest release**, clones just the `cli/` folder at that tag, rebuilds, and
-replaces the installed `biz`. Add `--yes` to skip the question, or `--show` to read the script without running it. It
-needs no saved login, so it still works if something else is broken. The first build takes a minute; later ones reuse a
-build cache in `~/.cache/biz-cli` and take a few seconds. If the script fails, the installed copy is left as it was.
+running it, and then the script finds the **latest release**, downloads the prebuilt `biz` for this computer, and replaces
+the installed copy (a few seconds). Add `--yes` to skip the question, or `--show` to read the script without running it. It
+needs no saved login, so it still works if something else is broken. If there is no prebuilt binary it clones just the
+`cli/` folder at that tag and builds it instead: the first build takes a minute; later ones reuse a build cache in
+`~/.cache/biz-cli`. If the script fails, the installed copy is left as it was.
 
 Things to know:
 
 - `biz --version` prints the release it was built from, for example `biz 2026.12.001`. Releases are numbered
-  `YYYY.MM.NNN` (see [Releases](operations.md#releases-and-versions)). The install script passes the number to the build,
-  and also stamps it on its throwaway copy as `0.0.0+2026.12.001`, so even Cargo's "Compiling biz-cli v..." line shows the
-  real release. `Cargo.toml` keeps the placeholder `0.0.0` and never needs bumping.
-- Until the first release exists, and for `--branch NAME` (a branch or a tag), it builds that branch instead. A build from
+  `YYYY.MM.NNN` (see [Releases](operations.md#releases-and-versions)). The release workflow passes the number to the
+  build of each prebuilt binary, and a source build by the install script gets it the same way (and is also stamped on its
+  throwaway copy as `0.0.0+2026.12.001`, so even Cargo's "Compiling biz-cli v..." line shows the real release).
+  `Cargo.toml` keeps the placeholder `0.0.0` and never needs bumping.
+- Until the first release exists, and for `--branch NAME` (a branch), it builds that branch from source instead (a tag with
+  attached binaries installs the binary). A build from
   a branch reports `dev-<commit>`, and a plain `cargo build` or `npm run cli:install` reports `dev`.
 - `BIZ_REF`, `BIZ_GIT_URL`, and `CARGO_INSTALL_ROOT` change which branch or tag, repository, and install folder the script
   uses. If you change a dependency in `cli/Cargo.toml`, commit the updated `cli/Cargo.lock` too, because the script

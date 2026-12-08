@@ -64,14 +64,17 @@ Every deploy of the default branch is a release, numbered **`YYYY.MM.NNN`**: the
 releases made that month, zero-padded to three digits (`2026.12.001`, `2026.12.002`, and `2027.01.001` for the next
 month). `scripts/next-version.mjs` picks the number: one more than the highest tag already made for the month.
 
-The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in four steps:
+The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in five steps:
 
 1. `verify` (the CI workflow: lint, the CDK type-check, and every test, including the MySQL store tests) and `audit` run
    side by side.
 2. `deploy` works out the version, passes it to the image build as `APP_VERSION`, and deploys.
 3. `release` runs only if the deploy succeeded. It creates the tag and a GitHub Release with generated notes, pointing at
    the commit that was deployed.
-4. A manual run of the workflow from another branch deploys as `dev-<commit>` and does not tag anything.
+4. `cli-binaries` builds `biz` for macOS and Linux (Intel and ARM) stamped with the release number and attaches
+   `biz-<release>-<target>.tar.gz` and its `.sha256` to the GitHub Release. `cli/install.sh` and `biz update` install those
+   and fall back to building from source until they are attached.
+5. A manual run of the workflow from another branch deploys as `dev-<commit>` and does not tag anything.
 
 Where the version shows up:
 
@@ -80,7 +83,7 @@ Where the version shows up:
 | API | `GET /v1/health` (`version`) and the OpenAPI document (`info.version`) |
 | Web app | `GET /healthz` (`version`) and the account menu in the sidebar (**Version ...**) |
 | MCP server | the server version it reports when a client connects |
-| `biz` command line tool | `biz --version`, and a reminder in a terminal when it is behind; `biz update` installs the latest release (see [cli.md](cli.md)) |
+| `biz` command line tool | `biz --version`, and a reminder in a terminal when it is behind; `biz update` installs the latest release's prebuilt binary (see [cli.md](cli.md)) |
 | Apple app | Settings › About; the install and TestFlight scripts stamp the newest release when the checkout is exactly that release, otherwise `dev-<commit>` (see [apple.md](apple.md#version)) |
 
 Locally and in tests the version is `dev`. The `package.json` and `Cargo.toml` versions are placeholders, not the release
