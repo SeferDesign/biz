@@ -47,6 +47,13 @@ pub struct Client {
     pub rate: Option<f64>,
     /// Whether time logged for this client is billable unless an entry says otherwise.
     pub time_billable: bool,
+    /// When the client was added, as the server writes it (ISO 8601). `None` in a list saved before the CLI kept this.
+    #[serde(default)]
+    pub created_at: Option<String>,
+    /// When the client's newest invoice was created, as the server writes it. `None` if it has none, or the invoices
+    /// couldn't be read.
+    #[serde(default)]
+    pub latest_invoice_at: Option<String>,
 }
 
 /// What the timer remembers between `biz start` and `biz stop`.
