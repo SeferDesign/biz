@@ -75,15 +75,33 @@ xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
 
 ## Signing in
 
-Sign in with your email, password, and a two-factor code if the account uses one. As the `biz` command does, the app
-exchanges the password for a long-lived **API key** ("Sefer Biz app on …", listed under Settings › API keys on the web),
-keeps it in the Keychain, and drops the short session. Revoke the key there to sign a device out remotely; the next
-request shows the sign-in screen again. The password is never stored.
+**Sign In** opens the Biz sign-in page in the system's web sign-in sheet (`ASWebAuthenticationSession`: a sheet on the
+iPhone and iPad, a window on the Mac). The page is the web app's own, so saved passwords, passkeys and two-factor codes
+work as they do in Safari, and the app never sees your password. It is OAuth with PKCE against the API (see
+[Signing in apps with OAuth](authentication.md#signing-in-apps-with-oauth)):
+
+1. The app finds the endpoints in the server's discovery document and registers this install as a client
+   ("Sefer Biz app on …"), with `seferbiz://oauth/callback` as its redirect address.
+2. The sheet opens `/oauth/authorize`. You sign in if needed and approve; the consent page offers **Read** (always) and
+   **Write**, and the app asks for both.
+3. The page sends the sheet back to `seferbiz://oauth/callback`, and the app trades the code for an access token (an hour)
+   and a refresh token (30 days, renewed on every use), keeping both in the Keychain.
+
+`APIClient` gets its token from `Credentials`, which refreshes it shortly before it expires and once more if the server
+turns a request away with 401. Several requests that find the token expired together share one refresh, because a refresh
+token works once. A refresh that fails because the server refused it (the device was disconnected) shows the sign-in
+screen; a refresh that fails because you are offline does not.
+
+Each device shows up under **Settings › Account › API Keys › Connected apps** on the web, where **Disconnect** signs it out
+remotely. **Sign Out** in the app also revokes the connection on the server (best effort, so it works offline).
+
+Installs from before this change hold an **API key** instead; it keeps working until you sign out, and signing in again
+replaces it with OAuth tokens.
 
 ### Saved logins (1Password, iCloud Keychain)
 
-The sign-in fields are marked as username and password, and the app is associated with the web app's domain so iOS offers
-the saved `biz.seferdesign.com` login (1Password fills through the same Password AutoFill). Two halves make that work:
+The web sign-in sheet is Safari-backed, so iOS offers the saved `biz.seferdesign.com` login there (1Password fills through the same
+Password AutoFill), and passkeys work. The app keeps its association with the web app's domain, which Password AutoFill and passkeys rely on. Two halves make that work:
 
 - The app declares `webcredentials:biz.seferdesign.com` (`apple/SeferBiz/SeferBiz.entitlements`). Automatic signing adds the
   Associated Domains capability to the Apple developer account on the first signed build.
@@ -136,7 +154,10 @@ The Mac trusts the certificate through mkcert. `make install-simulator` adds the
 (when `mkcert` is installed), and the simulator shares the Mac's `/etc/hosts`. A physical iPhone cannot reach
 `api.biz.loc`; use the production address there.
 
-In Debug builds only, the sign-in screen is prefilled from the launch environment, which saves typing in the simulator:
+The web sign-in sheet needs the web app to keep its session in Safari, which the local `.loc` hostnames do not do in the
+simulator (in testing, Safari there did not keep the session cookie the API sets for `biz.loc`, in the sheet or in Safari itself). In Debug builds only, the sign-in screen
+therefore also has a **Sign in with a password** section that saves an API key, as older versions did, and is prefilled
+from the launch environment, which saves typing:
 
 ```bash
 SIMCTL_CHILD_SEFERBIZ_SERVER=https://api.biz.loc:9443 \
@@ -169,8 +190,8 @@ Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the s
 
 ## Code map
 
-- `apple/SeferBiz/Core/`: `APIClient` (reads, writes, and the sign-in calls), `AppSession` (sign-in, server address),
-  `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
+- `apple/SeferBiz/Core/`: `APIClient` (reads and writes), `AppSession` (sign-in, server address), `OAuth` (the sign-in
+  requests and parsing), `Credentials` (the token, refreshed as needed), `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
   `Finance` and `TimeStats` (the run-rate, tax-estimate and time-chart maths ported from `web/lib/chart-data.js` and
   `web/lib/time-chart-data.js`).
 - `apple/SeferBiz/UI/`: one file per section, `Navigation.swift` (the `Route` every screen can link to, and

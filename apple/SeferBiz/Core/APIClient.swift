@@ -18,10 +18,11 @@ nonisolated enum APIError: LocalizedError, Sendable {
     }
 }
 
-/// A thin client for the biz API (`<server>/v1/...`). Mostly reads; `write` and `action` are for the few saves the app makes, and `post` is for signing in.
+/// A thin client for the biz API (`<server>/v1/...`). Mostly reads; `write` and `action` are for the few saves the app makes, and `post` is for the
+/// debug password sign-in. Requests carry the bearer token from `credentials`, which refreshes OAuth tokens as they expire.
 nonisolated struct APIClient: Sendable {
     let baseURL: URL
-    var apiKey: String?
+    var credentials: Credentials?
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -84,10 +85,29 @@ nonisolated struct APIClient: Sendable {
             components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         }
         guard let url = components.url else { throw APIError.badURL }
+
+        var token: String?
+        if let bearer { token = bearer } else if let credentials { token = try await credentials.bearer() }
+        var (data, http) = try await transfer(url: url, method: method, body: body, token: token)
+        // The server can turn away a token the clock says is still good (it was revoked, or the clocks differ). Refresh once and retry.
+        if http.statusCode == 401, bearer == nil, let credentials, let rejected = token,
+           let fresh = try await credentials.refresh(rejecting: rejected) {
+            (data, http) = try await transfer(url: url, method: method, body: body, token: fresh)
+        }
+        switch http.statusCode {
+        case 200..<300: return data
+        case 401: throw APIError.unauthorized
+        default:
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            throw APIError.server(status: http.statusCode, message: message ?? "The server answered \(http.statusCode).")
+        }
+    }
+
+    private func transfer(url: URL, method: String, body: Data?, token: String?) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token = bearer ?? apiKey {
+        if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
@@ -107,13 +127,7 @@ nonisolated struct APIClient: Sendable {
             throw APIError.transport(Self.describe(transport: error, host: baseURL.host()))
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.transport("No response from the server.") }
-        switch http.statusCode {
-        case 200..<300: return data
-        case 401: throw APIError.unauthorized
-        default:
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
-            throw APIError.server(status: http.statusCode, message: message ?? "The server answered \(http.statusCode).")
-        }
+        return (data, http)
     }
 
     private static func describe(transport error: Error, host: String?) -> String {
