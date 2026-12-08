@@ -1,5 +1,6 @@
 //! The only code that talks to the network: a few calls to the Biz API with ureq.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -123,24 +124,13 @@ impl Api {
             return Err(Self::fail(status, &response, "could not load clients"));
         }
         let rows = response.as_array().context("the clients response was not a list")?;
-        let flag = |row: &Value, key: &str| match row.get(key) {
-            Some(Value::Bool(value)) => *value,
-            Some(Value::Number(number)) => number.as_i64() != Some(0),
-            _ => true,
+        // Invoice dates are a nice-to-have (they tell which clients are still active), so a failure here must not
+        // stop the client list from refreshing.
+        let invoices = match self.call("GET", "/invoices", None, None) {
+            Ok((200, Value::Array(invoices))) => invoices,
+            _ => Vec::new(),
         };
-        let mut clients: Vec<Client> = rows
-            .iter()
-            .filter_map(|row| {
-                Some(Client {
-                    id: row.get("id")?.as_u64()?,
-                    name: row.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
-                    rate: row.get("currentrate").and_then(Value::as_f64),
-                    time_billable: flag(row, "time_billable"),
-                })
-            })
-            .collect();
-        clients.sort_by_key(|client| client.name.to_lowercase());
-        Ok(clients)
+        Ok(parse_clients(rows, &invoices))
     }
 
     /// One push-and-pull round trip. `entries` may be empty to only pull.
@@ -188,9 +178,80 @@ pub fn get_json_quickly(url: &str, seconds: u64) -> Option<String> {
     response.body_mut().read_to_string().ok()
 }
 
+/// Turns the server's client and invoice lists into the clients the CLI keeps, sorted by name.
+fn parse_clients(rows: &[Value], invoices: &[Value]) -> Vec<Client> {
+    let flag = |row: &Value, key: &str| match row.get(key) {
+        Some(Value::Bool(value)) => *value,
+        Some(Value::Number(number)) => number.as_i64() != Some(0),
+        _ => true,
+    };
+    let text = |row: &Value, key: &str| row.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(String::from);
+    // The server writes every timestamp the same way, so comparing them as text finds the newest.
+    let mut latest_invoice: HashMap<u64, String> = HashMap::new();
+    for invoice in invoices {
+        let (Some(client_id), Some(created_at)) = (invoice.get("client_id").and_then(client_id), text(invoice, "created_at")) else {
+            continue;
+        };
+        let newest = latest_invoice.entry(client_id).or_default();
+        if created_at > *newest {
+            *newest = created_at;
+        }
+    }
+    let mut clients: Vec<Client> = rows
+        .iter()
+        .filter_map(|row| {
+            let id = row.get("id")?.as_u64()?;
+            Some(Client {
+                id,
+                name: row.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                rate: row.get("currentrate").and_then(Value::as_f64),
+                time_billable: flag(row, "time_billable"),
+                created_at: text(row, "created_at"),
+                latest_invoice_at: latest_invoice.get(&id).cloned(),
+            })
+        })
+        .collect();
+    clients.sort_by_key(|client| client.name.to_lowercase());
+    clients
+}
+
+/// A client id as the server sends it: a number, or a string of digits.
+fn client_id(value: &Value) -> Option<u64> {
+    value.as_u64().or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::normalize_url;
+    use super::{normalize_url, parse_clients};
+    use serde_json::json;
+
+    #[test]
+    fn clients_carry_their_creation_date_and_newest_invoice() {
+        let clients = parse_clients(
+            &[
+                json!({ "id": 2, "name": "beta", "currentrate": 90.0, "created_at": "2023-01-02T03:04:05.000Z" }),
+                json!({ "id": 1, "name": "Alpha", "time_billable": false }),
+            ],
+            &[
+                json!({ "client_id": 2, "created_at": "2024-03-01T00:00:00.000Z" }),
+                json!({ "client_id": "2", "created_at": "2025-06-01T00:00:00.000Z" }),
+                json!({ "client_id": 2, "created_at": "2024-12-01T00:00:00.000Z" }),
+                json!({ "client_id": 9, "created_at": "2025-12-01T00:00:00.000Z" }),
+                json!({ "client_id": 2 }),
+            ],
+        );
+        assert_eq!(clients.iter().map(|client| client.name.as_str()).collect::<Vec<_>>(), ["Alpha", "beta"]);
+        assert_eq!((clients[0].created_at.clone(), clients[0].latest_invoice_at.clone()), (None, None));
+        assert!(!clients[0].time_billable);
+        assert_eq!(clients[1].created_at.as_deref(), Some("2023-01-02T03:04:05.000Z"));
+        assert_eq!(clients[1].latest_invoice_at.as_deref(), Some("2025-06-01T00:00:00.000Z"));
+    }
+
+    #[test]
+    fn a_list_saved_by_an_older_biz_still_loads() {
+        let client: crate::model::Client = serde_json::from_str(r#"{"id":1,"name":"A","rate":null,"time_billable":true}"#).unwrap();
+        assert_eq!((client.created_at, client.latest_invoice_at), (None, None));
+    }
 
     #[test]
     fn urls_are_reduced_to_the_site() {
