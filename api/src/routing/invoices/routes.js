@@ -62,7 +62,9 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     if (pagination) {
       const filter = req.query.future === 'true' ? 'future' : req.query.inactive === 'true' ? 'inactive'
         : req.query.recent === 'true' ? 'recent' : 'all';
-      const result = await store.listInvoices({ ...pagination, filter });
+      const status = req.query.status;
+      if (status !== undefined && !invoiceStatuses.has(status)) return res.status(400).json({ error: 'Status filter must be draft, sent, or paid' });
+      const result = await store.listInvoices({ ...pagination, filter, status });
       const items = result.items.map((invoice) => withInvoiceDisplayIds(invoice, invoice.client_name));
       return res.json({ items, total: result.total, page: pagination.page, pageSize: pagination.pageSize });
     }

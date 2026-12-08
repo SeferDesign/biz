@@ -55,20 +55,27 @@ export const listingsMethods = {
     return { items: rows, total: Number(countRows[0].total) };
   },
 
-  async listInvoices({ pageSize, offset, filter }) {
+  // status narrows to one of draft, sent or paid (paid is the paid flag or the paid status), on top of the date filter.
+  async listInvoices({ pageSize, offset, filter, status }) {
     const today = businessDate();
     const cutoff = new Date(`${today}T00:00:00Z`);
     cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
-    const unpaidSql = "NOT (invoices.paid OR invoices.status = 'paid')";
-    const [where, values] = filter === 'future' ? ['WHERE invoices.date > ?', [today]]
-      : filter === 'inactive' ? ['WHERE invoices.date <= ?', [today]]
+    const paidSql = "(invoices.paid OR invoices.status = 'paid')";
+    const unpaidSql = `NOT ${paidSql}`;
+    const [dateWhere, dateValues] = filter === 'future' ? ['invoices.date > ?', [today]]
+      : filter === 'inactive' ? ['invoices.date <= ?', [today]]
         : filter === 'recent'
-          ? [`WHERE invoices.date <= ? AND (invoices.date >= ? OR ${unpaidSql})`, [today, cutoff.toISOString().slice(0, 10)]]
+          ? [`invoices.date <= ? AND (invoices.date >= ? OR ${unpaidSql})`, [today, cutoff.toISOString().slice(0, 10)]]
           : ['', []];
+    const statusWhere = { paid: paidSql, sent: `${unpaidSql} AND invoices.status = 'sent'`, draft: `${unpaidSql} AND invoices.status = 'draft'` }[status] || '';
+    const conditions = [dateWhere, statusWhere].filter(Boolean);
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const values = dateWhere ? dateValues : [];
+    // Drafts and sent invoices come first, newest invoice date first; paid invoices follow, most recently paid first.
     const order = filter === 'future'
       ? 'invoices.date ASC, invoices.id ASC'
-      : `CASE WHEN invoices.paid OR invoices.status = 'paid' THEN 2 WHEN invoices.status = 'sent' THEN 1 ELSE 0 END,
-          invoices.date DESC, invoices.id DESC`;
+      : `CASE WHEN ${paidSql} THEN 1 ELSE 0 END,
+          CASE WHEN ${paidSql} THEN COALESCE(invoices.paiddate, invoices.date) ELSE invoices.date END DESC, invoices.id DESC`;
     const [[countRows], [rows]] = await Promise.all([
       this.database.execute(`SELECT COUNT(*) AS total FROM invoices ${where}`, values),
       this.database.execute(`SELECT invoices.*, invoices.cost AS total,

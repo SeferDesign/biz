@@ -10,10 +10,26 @@ import { getApiData } from '../../lib/api-server.js';
 export const metadata = { title: 'Invoices' };
 
 const filters = {
-  recent: { label: 'Recent', href: '/invoices', query: 'recent=true' },
-  inactive: { label: 'Past', href: '/invoices?inactive=true', query: 'inactive=true' },
-  future: { label: 'Upcoming', href: '/invoices?future=true', query: 'future=true' }
+  recent: { label: 'Recent', query: 'recent=true' },
+  inactive: { label: 'Past', query: 'inactive=true', param: 'inactive' },
+  future: { label: 'Upcoming', query: 'future=true', param: 'future' }
 };
+
+const statuses = {
+  all: { label: 'All statuses' },
+  draft: { label: 'Draft' },
+  sent: { label: 'Sent' },
+  paid: { label: 'Paid' }
+};
+
+// The date filter and the status filter combine, so each link keeps the other one.
+function invoicesHref(filterKey, statusKey) {
+  const params = new URLSearchParams();
+  if (filters[filterKey].param) params.set(filters[filterKey].param, 'true');
+  if (statusKey !== 'all') params.set('status', statusKey);
+  const query = params.toString();
+  return query ? `/invoices?${query}` : '/invoices';
+}
 
 // Estimated amount of an invoice a rule will create; blank rates use the client's rate.
 function scheduledAmount(rule, client) {
@@ -35,25 +51,34 @@ async function getScheduledRules() {
 export default async function InvoicesPage({ searchParams }) {
   const params = await searchParams;
   const filterKey = ['inactive', 'future'].find((key) => params?.[key] === 'true') || 'recent';
+  const statusKey = Object.keys(statuses).includes(params?.status) ? params.status : 'all';
   const filter = filters[filterKey];
   const page = parsePage(params?.page);
   const [invoiceResult, scheduled] = await Promise.all([
-    getApiData(`/invoices?page=${page}&${filter.query}`),
-    filterKey === 'future' ? getScheduledRules() : null
+    getApiData(`/invoices?page=${page}&${filter.query}${statusKey === 'all' ? '' : `&status=${statusKey}`}`),
+    // Rules are scheduled invoices of mixed status, so they only belong in the unfiltered view.
+    filterKey === 'future' && statusKey === 'all' ? getScheduledRules() : null
   ]);
   const clientsById = new Map((scheduled?.clients || []).map((client) => [Number(client.id), client]));
   const showScheduled = Boolean(scheduled && (scheduled.error || scheduled.rules.length));
 
   return (
     <>
-      <nav className="filter-row" aria-label="Invoice date filter">
-        <ButtonGroup aria-label="Invoice filters">
+      <nav className="filter-row" aria-label="Invoice filters">
+        <ButtonGroup aria-label="Invoice date filters">
           {Object.entries(filters).map(([key, item]) => (
             <Button asChild size="sm" variant={filterKey === key ? 'default' : 'outline'} key={key}>
-              <Link href={item.href} aria-current={filterKey === key ? 'page' : undefined}>{item.label}</Link>
+              <Link href={invoicesHref(key, statusKey)} aria-current={filterKey === key ? 'page' : undefined}>{item.label}</Link>
             </Button>
           ))}
           <Button asChild size="sm" variant="outline"><Link href="/invoices/recurring">Recurring</Link></Button>
+        </ButtonGroup>
+        <ButtonGroup aria-label="Invoice status filters">
+          {Object.entries(statuses).map(([key, item]) => (
+            <Button asChild size="sm" variant={statusKey === key ? 'default' : 'outline'} key={key}>
+              <Link href={invoicesHref(filterKey, key)} aria-current={statusKey === key ? 'page' : undefined}>{item.label}</Link>
+            </Button>
+          ))}
         </ButtonGroup>
       </nav>
       {showScheduled && (
@@ -86,7 +111,7 @@ export default async function InvoicesPage({ searchParams }) {
         countLabel="invoices"
         actionHref="/invoices/new"
         actionLabel="New Invoice"
-        pageHref={filterKey === 'recent' ? '/invoices' : filter.href}
+        pageHref={invoicesHref(filterKey, statusKey)}
         page={page}
         columns={[
           { key: 'date', label: 'Invoice Date', className: 'date-cell', render: (invoice) => <Link className="table-link" href={`/invoices/${invoice.id}`}>{formatTableDate(invoice.date)}</Link> },

@@ -14,6 +14,14 @@ enum InvoiceFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum InvoiceStatusFilter: String, CaseIterable, Identifiable {
+    case all = "All statuses", draft = "Draft", sent = "Sent", paid = "Paid"
+    var id: String { rawValue }
+
+    /// Combined with the date filter's query.
+    var query: [String: String] { self == .all ? [:] : ["status": rawValue.lowercased()] }
+}
+
 struct InvoiceRow: View {
     let invoice: Invoice
     var showClient = true
@@ -31,11 +39,12 @@ struct InvoiceRow: View {
 
 struct InvoicesView: View {
     @State private var filter = InvoiceFilter.recent
+    @State private var statusFilter = InvoiceStatusFilter.all
     @State private var creating: FormTarget<InvoiceEditing>?
 
     var body: some View {
         MasterDetail(emptyTitle: "Select an invoice", emptyImage: "doc.text") { selection in
-            PagedList<Invoice, _, _>(path: "/invoices", query: filter.query, emptyTitle: "No \(filter.rawValue.lowercased()) invoices", selection: selection, header: { _ in
+            PagedList<Invoice, _, _>(path: "/invoices", query: filter.query.merging(statusFilter.query) { $1 }, emptyTitle: "No \(statusFilter == .all ? "" : statusFilter.rawValue.lowercased() + " ")\(filter.rawValue.lowercased()) invoices", selection: selection, header: { _ in
                 Section {
                     Button { creating = FormTarget() } label: { Label("New Invoice", systemImage: "plus.circle.fill") }
                     Picker("Show", selection: $filter) {
@@ -43,7 +52,12 @@ struct InvoicesView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    if filter == .upcoming { ScheduledRulesSection() }
+                    Picker("Status", selection: $statusFilter) {
+                        ForEach(InvoiceStatusFilter.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    if filter == .upcoming && statusFilter == .all { ScheduledRulesSection() }
                 }
             }) { invoice in
                 NavigationLink(value: Route.invoice(invoice.id)) { InvoiceRow(invoice: invoice) }
