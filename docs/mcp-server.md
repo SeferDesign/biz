@@ -62,5 +62,6 @@ request is used), and the web app's address, from `PUBLIC_APP_URL`, which hosts 
 `PUBLIC_APP_URL` the discovery endpoints return `404` and OAuth is off. Redirect URIs must be `https`, loopback `http`
 (any port), or an app's own URL scheme, and must match the registered value exactly.
 
-API keys keep working as before, for clients that let you set a header (Claude Code, Cursor, scripts). They carry full
-access; use OAuth when you want to limit an app to reading.
+API keys keep working as before, for clients that let you set a header (Claude Code, Cursor, scripts). Each key has the
+same two levels as the scopes above, so create a **Read only** key to limit a client to reading. Keys made before access
+levels existed keep full access.
