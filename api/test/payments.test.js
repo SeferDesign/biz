@@ -81,6 +81,8 @@ test('Stripe embedded checkout charges card fees, confirms payment, and accepts 
   assert.equal(card.body.url, 'https://checkout.stripe.com/c/pay/cs_test_1');
   assert.equal(stripe.created[0].ui_mode, undefined);
   assert.equal(stripe.created[0].customer, 'cus_test');
+  assert.deepEqual(stripe.created[0].allowed_payment_method_types, ['card']);
+  assert.equal('payment_method_types' in stripe.created[0], false);
   assert.deepEqual(stripe.created[0].line_items.map((item) => item.price_data.unit_amount), [120000, 3615]);
   assert.match(stripe.created[0].success_url, /^https:\/\/biz\.example\.test\/invoices\/1\?access_token=invoice-link-token&checkout_session_id=\{CHECKOUT_SESSION_ID\}$/);
   assert.equal(stripe.created[0].cancel_url, 'https://biz.example.test/invoices/1?access_token=invoice-link-token&checkout=canceled');
@@ -88,6 +90,8 @@ test('Stripe embedded checkout charges card fees, confirms payment, and accepts 
   const bank = await anonymous(app).post('/v1/invoices/1/checkout?access_token=invoice-link-token').send({ method: 'us_bank_account' });
   assert.equal(bank.status, 201);
   assert.deepEqual(stripe.expired, ['cs_test_1']);
+  assert.deepEqual(stripe.created[1].allowed_payment_method_types, ['us_bank_account']);
+  assert.equal('payment_method_types' in stripe.created[1], false);
   assert.deepEqual(stripe.created[1].line_items.map((item) => [item.price_data.product_data.name, item.price_data.unit_amount]), [
     ['Invoice acmeinc-100001', 120000],
     ['Bank account payment processing fee', 500]
