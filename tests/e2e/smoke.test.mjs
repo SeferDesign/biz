@@ -248,3 +248,36 @@ describe('OAuth for MCP clients', () => {
     }
   });
 });
+
+describe('API key scopes', () => {
+  test('a read-only key can be created, can read, cannot write, and can be deleted', async () => {
+    const { context, page } = await openSignedIn('/settings/account/api-keys');
+    try {
+      const key = `e2e_${randomBytes(12).toString('hex')}`;
+      await page.getByLabel('Label', { exact: true }).fill('E2E read-only key');
+      await page.getByLabel('Key', { exact: true }).fill(key);
+      await page.locator('select[name="scope"]').selectOption('read');
+      const created = page.waitForResponse(isApiResponse('POST', /\/auth\/api-keys$/));
+      await page.getByRole('button', { name: 'Create key' }).click();
+      const response = await created;
+      assert.equal(response.status(), 201);
+      assert.equal((await response.json()).scope, 'read');
+
+      const statuses = await page.evaluate(async ({ url, token }) => {
+        const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+        const read = await fetch(`${url}/clients`, { headers });
+        const write = await fetch(`${url}/clients`, { method: 'POST', headers, body: JSON.stringify({ name: 'Should not exist' }) });
+        return { read: read.status, write: write.status, code: (await write.json()).code };
+      }, { url: apiUrl, token: key });
+      assert.deepEqual(statuses, { read: 200, write: 403, code: 'insufficient_scope' });
+
+      const row = page.getByRole('row').filter({ has: page.locator(`input[value="${key}"]`) });
+      assert.equal(await row.getByLabel(/^Access for API key/).inputValue(), 'read');
+      const removed = page.waitForResponse(isApiResponse('DELETE', /\/auth\/api-keys\/\d+$/));
+      await row.getByRole('button', { name: 'Delete' }).click();
+      assert.equal((await removed).status(), 204);
+    } finally {
+      await context.close();
+    }
+  });
+});

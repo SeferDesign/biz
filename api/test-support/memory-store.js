@@ -295,6 +295,7 @@ export function createMemoryStore() {
         user_id: Number(userId),
         label: input.label,
         key: input.key,
+        scope: input.scope ?? 'read write',
         last_used_at: null,
         created_at: now,
         updated_at: now
@@ -314,6 +315,7 @@ export function createMemoryStore() {
       Object.assign(apiKey, {
         ...(updates.label === undefined ? {} : { label: updates.label }),
         ...(updates.key === undefined ? {} : { key: updates.key }),
+        ...(updates.scope === undefined ? {} : { scope: updates.scope }),
         updated_at: new Date().toISOString()
       });
       return apiKey;
@@ -326,10 +328,10 @@ export function createMemoryStore() {
     },
     async touchApiKeyLastUsed(key) {
       const apiKey = apiKeys.find((item) => item.key === key);
-      if (!apiKey) return false;
+      if (!apiKey) return undefined;
       apiKey.last_used_at = new Date().toISOString();
       apiKey.updated_at = new Date().toISOString();
-      return true;
+      return { scope: apiKey.scope };
     },
     async createOAuthClient(input) {
       const client = { ...input, created_at: new Date().toISOString() };

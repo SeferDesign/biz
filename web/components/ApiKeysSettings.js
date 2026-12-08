@@ -26,6 +26,22 @@ function formatDateTime(value) {
   }).format(date);
 }
 
+const accessOptions = [
+  { value: 'read write', label: 'Read and write' },
+  { value: 'read', label: 'Read only' }
+];
+
+function AccessSelect({ className = '', ...props }) {
+  return (
+    <select
+      className={`h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      {...props}
+    >
+      {accessOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  );
+}
+
 function generateApiKeyValue() {
   const bytes = new Uint8Array(24);
   if (globalThis.crypto?.getRandomValues) {
@@ -69,6 +85,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
   const [grants, setGrants] = useState(Array.isArray(initialGrants) ? initialGrants : []);
   const [newLabel, setNewLabel] = useState('');
   const [newKey, setNewKey] = useState('');
+  const [newScope, setNewScope] = useState('read write');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -87,11 +104,12 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     try {
       const created = await requestJson(`${browserApiBaseUrl}/auth/api-keys`, {
         method: 'POST',
-        body: JSON.stringify({ label: newLabel, key: newKey })
+        body: JSON.stringify({ label: newLabel, key: newKey, scope: newScope })
       });
       setKeys((previous) => [created, ...previous]);
       setNewLabel('');
       setNewKey('');
+      setNewScope('read write');
       toast.success('API key created.');
     } catch (cause) {
       setError(cause.message);
@@ -100,14 +118,14 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     }
   }
 
-  async function updateKey(id, label, key) {
+  async function updateKey(id, label, key, scope) {
     setBusy(`save:${id}`);
     setError('');
     setMessage('');
     try {
       const updated = await requestJson(`${browserApiBaseUrl}/auth/api-keys/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ label, key })
+        body: JSON.stringify({ label, key, scope })
       });
       setKeys((previous) => previous.map((entry) => (entry.id === id ? updated : entry)));
       toast.success('API key updated.');
@@ -161,7 +179,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
       <Card>
         <CardHeader>
           <CardTitle>Create API key</CardTitle>
-          <CardDescription>Create a bearer key for scripts and integrations.</CardDescription>
+          <CardDescription>Create a bearer key for scripts and integrations, with full or read-only access.</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="grid gap-4" onSubmit={createKey}>
@@ -186,6 +204,11 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
                 onChange={(event) => setNewKey(event.target.value)}
                 required
               />
+            </label>
+            <label className="form-field">
+              <span className="form-label">Access</span>
+              <AccessSelect name="scope" value={newScope} onChange={(event) => setNewScope(event.target.value)} />
+              <span className="text-sm text-muted-foreground">Read only keys can view records but cannot create, change, delete or send anything.</span>
             </label>
             {message && <Alert role="status" variant="info"><AlertDescription>{message}</AlertDescription></Alert>}
             <div className="flex flex-wrap gap-2">
@@ -256,7 +279,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
         <Card>
           <CardHeader>
             <CardTitle>Existing API keys</CardTitle>
-            <CardDescription>Rename, rotate, or remove keys used by your integrations.</CardDescription>
+            <CardDescription>Rename, rotate, change the access of, or remove keys used by your integrations.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="table-wrap">
@@ -265,6 +288,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
                   <TableRow>
                     <TableHead>Label</TableHead>
                     <TableHead>Key</TableHead>
+                    <TableHead>Access</TableHead>
                     <TableHead>Last used</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -292,6 +316,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
 function ApiKeyRow({ entry, onSave, onDelete, busy }) {
   const [label, setLabel] = useState(entry.label || '');
   const [key, setKey] = useState(entry.key || '');
+  const [scope, setScope] = useState(entry.scope || 'read write');
 
   return (
     <TableRow>
@@ -301,10 +326,13 @@ function ApiKeyRow({ entry, onSave, onDelete, busy }) {
       <TableCell>
         <Input value={key} maxLength={255} onChange={(event) => setKey(event.target.value)} aria-label={`Key value for API key ${entry.id}`} />
       </TableCell>
+      <TableCell>
+        <AccessSelect value={scope} onChange={(event) => setScope(event.target.value)} aria-label={`Access for API key ${entry.id}`} />
+      </TableCell>
       <TableCell>{formatDateTime(entry.last_used_at)}</TableCell>
       <TableCell>
         <div className="resource-actions">
-          <Button size="sm" type="button" disabled={Boolean(busy)} aria-busy={busy === `save:${entry.id}`} onClick={() => onSave(entry.id, label, key)}>{busy === `save:${entry.id}` ? <Spinner /> : <Save className="size-4" aria-hidden="true" />}Save</Button>
+          <Button size="sm" type="button" disabled={Boolean(busy)} aria-busy={busy === `save:${entry.id}`} onClick={() => onSave(entry.id, label, key, scope)}>{busy === `save:${entry.id}` ? <Spinner /> : <Save className="size-4" aria-hidden="true" />}Save</Button>
           <Button size="sm" variant="destructive" type="button" disabled={Boolean(busy)} aria-busy={busy === `delete:${entry.id}`} onClick={() => onDelete(entry.id)}>{busy === `delete:${entry.id}` ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}Delete</Button>
         </div>
       </TableCell>

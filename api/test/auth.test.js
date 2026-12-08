@@ -419,3 +419,41 @@ test('signed-in users can view and update first and last name with blank default
   assert.equal(blanked.body.user.first_name, '');
   assert.equal(blanked.body.user.last_name, '');
 });
+
+test('API keys carry a scope: read-only keys can read but not change anything, and new keys default to full access', async () => {
+  const store = createMemoryStore();
+  const user = { id: 72, email: 'scoped-keys@example.test', encrypted_password: await bcrypt.hash('example123', 4), otp_required_for_login: false };
+  store.users.push(user);
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN });
+  const login = await anonymous(app).post('/v1/auth/login').send({ email: user.email, password: 'example123' });
+  const session = { Authorization: `Bearer ${login.body.access_token}` };
+  const createKey = (body) => anonymous(app).post('/v1/auth/api-keys').set(session).send({ label: 'Key', ...body });
+  const withKey = (key) => ({ Authorization: `Bearer ${key}` });
+
+  assert.equal((await createKey({ key: 'default-key' })).body.scope, 'read write');
+  assert.equal((await createKey({ key: 'read-key', scope: 'read' })).body.scope, 'read');
+  assert.equal((await createKey({ key: 'write-only-key', scope: 'write' })).body.scope, 'read write');
+  const invalid = await createKey({ key: 'bad-key', scope: 'admin' });
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.body.error, /scope/);
+
+  assert.equal((await anonymous(app).get('/v1/clients').set(withKey('read-key'))).status, 200);
+  const blocked = await anonymous(app).post('/v1/clients').set(withKey('read-key')).send({ name: 'Nope Inc.' });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.code, 'insufficient_scope');
+  assert.equal((await anonymous(app).post('/v1/clients').set(withKey('default-key')).send({ name: 'Yes Inc.' })).status, 201);
+
+  // Changing a key's scope takes effect straight away, in both directions.
+  const [readKey] = (await anonymous(app).get('/v1/auth/api-keys').set(session)).body.filter((entry) => entry.key === 'read-key');
+  assert.equal(readKey.scope, 'read');
+  const widened = await anonymous(app).patch(`/v1/auth/api-keys/${readKey.id}`).set(session).send({ scope: 'read write' });
+  assert.equal(widened.body.scope, 'read write');
+  assert.equal((await anonymous(app).post('/v1/clients').set(withKey('read-key')).send({ name: 'Now allowed' })).status, 201);
+  const narrowed = await anonymous(app).patch(`/v1/auth/api-keys/${readKey.id}`).set(session).send({ scope: 'read' });
+  assert.equal(narrowed.body.scope, 'read');
+  assert.equal((await anonymous(app).post('/v1/clients').set(withKey('read-key')).send({ name: 'Blocked again' })).status, 403);
+  assert.equal((await anonymous(app).patch(`/v1/auth/api-keys/${readKey.id}`).set(session).send({ scope: 'nope' })).status, 400);
+
+  // Like any API key, a read-only one still cannot reach the account routes.
+  assert.equal((await anonymous(app).get('/v1/auth/api-keys').set(withKey('default-key'))).status, 401);
+});
