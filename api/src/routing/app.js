@@ -88,6 +88,7 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
       if (oauthToken) {
         req.authSource = 'oauth';
         req.authScopes = oauthToken.scope.split(' ');
+        req.authOAuthUserId = oauthToken.user_id;
         req.authRateLimitKey = `oauth:${oauthToken.grant_id}`;
         return next();
       }
@@ -198,7 +199,7 @@ export function createApp({
   const limiters = createRateLimiters(rateLimits);
   app.use('/v1', createOriginProtection(corsAllowedOrigins));
   app.use('/v1/auth', limiters.auth);
-  app.use('/v1/oauth/register', limiters.register);
+  app.use(['/v1/oauth/register', '/v1/oauth/device_authorization'], limiters.register);
   app.use('/v1/auth/password-reset', limiters.reset);
   app.use(express.json({ limit: '100kb' }));
 
@@ -222,7 +223,7 @@ export function createApp({
     if (req.method === 'POST' && [
       '/auth/login', '/auth/password-reset', '/auth/password-reset/confirm',
       '/auth/passkeys/authentication/options', '/auth/passkeys/authentication/verify',
-      '/oauth/register', '/oauth/token', '/oauth/revoke'
+      '/oauth/register', '/oauth/token', '/oauth/revoke', '/oauth/device_authorization'
     ].includes(req.path)) return next();
     req.authenticationRequired = true;
     return authenticationMiddleware(req, res, next);

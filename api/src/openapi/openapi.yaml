@@ -331,7 +331,7 @@ paths:
   /oauth/token:
     post:
       summary: Exchange an authorization code or refresh token for tokens
-      description: Send application/x-www-form-urlencoded. An authorization_code grant needs client_id, code, redirect_uri and the PKCE code_verifier. A refresh_token grant needs client_id and refresh_token; refresh tokens rotate, and reusing a spent one revokes the grant. Access tokens last one hour and carry the scopes the person approved.
+      description: Send application/x-www-form-urlencoded. An authorization_code grant needs client_id, code, redirect_uri and the PKCE code_verifier. A refresh_token grant needs client_id and refresh_token; refresh tokens rotate, and reusing a spent one revokes the grant. Access tokens last one hour and carry the scopes the person approved. A refresh token that was just used can be presented again for 30 seconds (for a retry or a second process); each answer is a working pair.
       security: []
       requestBody:
         required: true
@@ -359,6 +359,40 @@ paths:
           description: access_token, token_type, expires_in, refresh_token and the granted scope
         '400':
           description: invalid_grant or unsupported_grant_type
+        '401':
+          description: invalid_client
+  /oauth/userinfo:
+    get:
+      summary: Identify the person an OAuth access token belongs to
+      description: Needs an OAuth access token (any scope). API keys and the static token get 401.
+      responses:
+        '200':
+          description: "{ sub, email, name }"
+        '401':
+          description: Not an OAuth access token
+  /oauth/device_authorization:
+    post:
+      summary: Start a device authorization (RFC 8628)
+      description: For programs with no browser, such as a terminal over SSH. Returns a short user_code and a verification_uri for the person to open on another device, and a device_code to poll /oauth/token with (grant_type urn:ietf:params:oauth:grant-type:device_code). Polling answers authorization_pending until the person decides, slow_down if too frequent, then tokens, access_denied or expired_token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [client_id]
+              properties:
+                client_id:
+                  type: string
+                scope:
+                  type: string
+                  description: 'Space-separated: read, write.'
+      responses:
+        '200':
+          description: device_code, user_code, verification_uri, verification_uri_complete, expires_in and interval
+        '400':
+          description: invalid_scope
         '401':
           description: invalid_client
   /oauth/revoke:
@@ -429,6 +463,42 @@ paths:
           description: The request or the chosen scopes are invalid
         '401':
           description: Needs a browser session
+  /auth/oauth/device:
+    get:
+      summary: Describe a device authorization for the verification page
+      description: Needs a browser session. The code may be typed in any case, with or without the dash.
+      parameters:
+        - { name: user_code, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The client's name and the scopes the person can choose from
+        '404':
+          description: The code is invalid, expired, or already answered
+        '401':
+          description: Needs a browser session
+    post:
+      summary: Approve or deny a device authorization
+      description: Needs a browser session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_code, approve]
+              properties:
+                user_code: { type: string }
+                approve: { type: boolean }
+                granted_scopes:
+                  type: array
+                  items: { type: string, enum: [read, write] }
+      responses:
+        '200':
+          description: "{ approved }"
+        '400':
+          description: The chosen scopes are invalid
+        '404':
+          description: The code is invalid, expired, or already answered
   /auth/oauth/grants:
     get:
       summary: List the apps the current user has connected with OAuth

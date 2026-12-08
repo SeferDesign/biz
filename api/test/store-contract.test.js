@@ -92,6 +92,7 @@ for (const backend of backends) {
       assert.equal(await store.useOAuthRefreshToken('2'.repeat(64)), true);
       assert.equal(await store.useOAuthRefreshToken('2'.repeat(64)), false);
       assert.ok((await store.getOAuthRefreshToken('2'.repeat(64))).used_at);
+      assert.ok((await store.getOAuthRefreshToken('2'.repeat(64))).used_seconds_ago < 5);
 
       const grants = await store.getOAuthGrantsByUser(user.id);
       assert.equal(grants.find((grant) => grant.id === grantId).client_name, 'Contract client');
@@ -101,6 +102,38 @@ for (const backend of backends) {
       assert.equal(await store.getOAuthAccessToken('1'.repeat(64)), undefined);
       assert.equal((await store.getOAuthRefreshToken('2'.repeat(64))).revoked_at !== null, true);
       assert.equal((await store.getOAuthGrantsByUser(user.id)).some((grant) => grant.id === grantId), false);
+    });
+
+    test('device codes are polled, answered once, and consumed', async () => {
+      const email = `device-${randomUUID()}@example.test`;
+      if (store.users) store.users.push({ id: Math.max(0, ...store.users.map((item) => item.id)) + 1, email });
+      else await store.database.execute("INSERT INTO users (email, encrypted_password) VALUES (?, 'unused')", [email]);
+      const user = await store.getUserByEmail(email);
+      const clientId = `sbc_${randomUUID().replaceAll('-', '')}`;
+      await store.createOAuthClient({ client_id: clientId, client_name: 'Device client', redirect_uris: ['https://client.example.test/cb'] });
+      const hash = randomUUID().replaceAll('-', '').padEnd(64, 'd');
+      const userCode = 'BCDF-GHJK';
+      await store.createOAuthDeviceCode({ device_code_hash: hash, user_code: userCode, client_id: clientId, scope: 'read write', ttlSeconds: 600 });
+      await assert.rejects(store.createOAuthDeviceCode({ device_code_hash: 'e'.repeat(64), user_code: userCode, client_id: clientId, scope: 'read', ttlSeconds: 600 }), (error) => error.code === 'ER_DUP_ENTRY');
+
+      assert.equal((await store.getOAuthDeviceCodeByUserCode(userCode)).status, 'pending');
+      const first = await store.pollOAuthDeviceCode(hash);
+      assert.equal(first.status, 'pending');
+      assert.equal(first.seconds_since_poll ?? null, null);
+      assert.ok((await store.pollOAuthDeviceCode(hash)).seconds_since_poll < 3);
+      assert.equal(await store.consumeOAuthDeviceCode(hash), false);
+
+      assert.equal(await store.decideOAuthDeviceCode(userCode, { user_id: user.id, approved: true, granted_scope: 'read' }), true);
+      assert.equal(await store.decideOAuthDeviceCode(userCode, { user_id: user.id, approved: false }), false);
+      const approved = await store.pollOAuthDeviceCode(hash);
+      assert.deepEqual([approved.status, approved.user_id, approved.granted_scope], ['approved', user.id, 'read']);
+      assert.equal(await store.consumeOAuthDeviceCode(hash), true);
+      assert.equal(await store.consumeOAuthDeviceCode(hash), false);
+      assert.equal(await store.pollOAuthDeviceCode(hash), undefined);
+
+      await store.createOAuthDeviceCode({ device_code_hash: 'f'.repeat(64), user_code: 'WXZB-CDFG', client_id: clientId, scope: 'read', ttlSeconds: -1 });
+      assert.equal(await store.getOAuthDeviceCodeByUserCode('WXZB-CDFG'), undefined);
+      assert.equal(await store.pollOAuthDeviceCode('f'.repeat(64)), undefined);
     });
 
     test('API keys store a scope, default to full access, and report it when used', async () => {

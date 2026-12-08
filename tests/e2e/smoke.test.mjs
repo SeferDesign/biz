@@ -249,6 +249,49 @@ describe('OAuth for MCP clients', () => {
   });
 });
 
+describe('device code sign-in', () => {
+  test('a code from a program with no browser can be entered, checked, and approved on the web', async () => {
+    const { context, page } = await openSignedIn('/oauth/device');
+    try {
+      const started = await page.evaluate(async (url) => {
+        const registered = await (await fetch(`${url}/oauth/register`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_name: 'E2E terminal', redirect_uris: ['http://127.0.0.1/callback'] })
+        })).json();
+        const device = await (await fetch(`${url}/oauth/device_authorization`, { method: 'POST', body: new URLSearchParams({ client_id: registered.client_id, scope: 'read write' }) })).json();
+        return { clientId: registered.client_id, device };
+      }, apiUrl);
+
+      await page.getByLabel('Code').fill(started.device.user_code.toLowerCase());
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.getByText('Connect E2E terminal?').waitFor();
+      assert.ok(await page.getByText(started.device.user_code).first().isVisible(), 'the code is shown back for checking');
+      await page.locator('input[name="write"]').uncheck();
+      await page.getByRole('button', { name: 'Allow' }).click();
+      await page.getByText('E2E terminal is connected').waitFor();
+
+      const issued = await page.evaluate(async ({ url, clientId, deviceCode }) => {
+        const response = await fetch(`${url}/oauth/token`, {
+          method: 'POST',
+          body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: clientId, device_code: deviceCode })
+        });
+        return { status: response.status, body: await response.json() };
+      }, { url: apiUrl, clientId: started.clientId, deviceCode: started.device.device_code });
+      assert.equal(issued.status, 200);
+      assert.equal(issued.body.scope, 'read');
+
+      await goTo(page, '/oauth/device?user_code=BBBB-BBBB');
+      assert.ok(await page.getByText("This code can't be used").isVisible());
+      await goTo(page, '/settings/account/api-keys');
+      const removed = page.waitForResponse(isApiResponse('DELETE', /\/auth\/oauth\/grants\/\d+$/));
+      await page.getByRole('row').filter({ hasText: 'E2E terminal' }).getByRole('button', { name: 'Disconnect' }).click();
+      assert.equal((await removed).status(), 204);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('API key scopes', () => {
   test('a read-only key can be created, can read, cannot write, and can be deleted', async () => {
     const { context, page } = await openSignedIn('/settings/account/api-keys');

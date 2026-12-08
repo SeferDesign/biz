@@ -6,6 +6,7 @@
 mod api;
 mod duration;
 mod model;
+mod oauth;
 mod out;
 mod release;
 mod store;
@@ -43,7 +44,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Sign in and save an API key on this computer
+    /// Sign in on this computer, through your browser or with a code
     Login(LoginArgs),
     /// Forget the saved login (your time entries stay)
     Logout,
@@ -90,12 +91,18 @@ struct LoginArgs {
     /// The API address, such as https://api.biz.loc:9443 (BIZ_API_URL also works)
     #[arg(long)]
     url: Option<String>,
-    /// Your email (BIZ_EMAIL also works)
+    /// Your email, for --password (BIZ_EMAIL also works)
     #[arg(long)]
     email: Option<String>,
-    /// A two-factor code, if you use one
+    /// A two-factor code, if you use one (only with --password)
     #[arg(long)]
     otp: Option<String>,
+    /// Sign in with a code you enter on any device, for a terminal that cannot open a browser (chosen for you over SSH)
+    #[arg(long, conflicts_with = "password")]
+    device: bool,
+    /// Sign in with your email and password and save an API key, for scripts (BIZ_PASSWORD does this too)
+    #[arg(long)]
+    password: bool,
 }
 
 #[derive(Args)]
@@ -282,7 +289,7 @@ fn run(cli: Cli, out: &Out) -> Result<()> {
     match cli.command {
         Cmd::Login(_) | Cmd::Update(_) => unreachable!(),
         Cmd::Logout => logout(&paths, out, &config),
-        Cmd::Whoami => whoami(out, &config),
+        Cmd::Whoami => whoami(&paths, out, &config),
         Cmd::Status => status(&paths, out, &config),
         Cmd::Log(args) => log_time(&paths, out, &config, args),
         Cmd::Start(args) => start_timer(&paths, out, args),
@@ -511,11 +518,30 @@ fn billing_label(billable: bool) -> &'static str {
 
 // ------------------------------------------------------------------------------------------------------------- login
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum LoginMethod {
+    Browser,
+    Device,
+    Password,
+}
+
+/// Picks how to sign in. A password in the environment keeps working for scripts; otherwise the browser, or a code when there is
+/// no browser to open.
+fn choose_login_method(args: &LoginArgs, env: &dyn Fn(&str) -> Option<String>) -> LoginMethod {
+    if args.password || env("BIZ_PASSWORD").is_some() {
+        LoginMethod::Password
+    } else if args.device || oauth::looks_headless(env) {
+        LoginMethod::Device
+    } else {
+        LoginMethod::Browser
+    }
+}
+
 fn login(paths: &Paths, out: &Out, args: LoginArgs) -> Result<()> {
     let existing = store::load_config(paths)?;
     let env = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     // With --json nothing may ask a question, so everything must come from flags, the environment, or the last login.
-    let url = match args.url.or_else(|| env("BIZ_API_URL")).or_else(|| existing.as_ref().map(|config| config.url.clone())) {
+    let url = match args.url.clone().or_else(|| env("BIZ_API_URL")).or_else(|| existing.as_ref().map(|config| config.url.clone())) {
         Some(url) => url,
         None if out.json => return Err(invalid("pass --url (or set BIZ_API_URL): --json never asks questions")),
         None => prompt("API address (https://api.biz.loc:9443 for the local stack)", Some("https://api.biz.seferdesign.com"))?,
@@ -523,7 +549,65 @@ fn login(paths: &Paths, out: &Out, args: LoginArgs) -> Result<()> {
     let url = api::normalize_url(&url);
     // Always say which server this is for, since it may have come from a flag, the environment, or an earlier login.
     out.say(format!("Signing in to {url}"));
-    let email = match args.email.or_else(|| env("BIZ_EMAIL")).or_else(|| existing.as_ref().map(|config| config.email.clone())) {
+    let auto_sync = existing.as_ref().is_none_or(|config| config.auto_sync);
+    let method = choose_login_method(&args, &env);
+    let config = match method {
+        LoginMethod::Password => login_with_password(out, &args, existing.as_ref(), &url, auto_sync, &env)?,
+        LoginMethod::Browser | LoginMethod::Device => login_with_oauth(out, &url, auto_sync, method == LoginMethod::Device, &env)?,
+    };
+    store::save_config(paths, &config)?;
+    // A login made before this one may have been an OAuth one; end it on the server now that it is replaced.
+    if let Some(old) = existing.as_ref().filter(|old| old.oauth.is_some() && old.oauth != config.oauth) {
+        oauth::revoke(old);
+    }
+    out.say(format!("Signed in as {}.", config.email));
+    let kind = if config.oauth.is_some() { "connection" } else { "API key" };
+    out.say(format!("Saved this computer's {kind} (\"{}\") in {}. Disconnect it any time under Settings > Account > API Keys.", config.label, paths.config().display()));
+    out.say(format!("Your time file is {}.\n", paths.csv().display()));
+
+    let first_sync = sync_now(paths, &config, SyncMode::Manual);
+    match &first_sync {
+        Ok(Some(report)) => out.say(sync_message(report)),
+        Ok(None) => {}
+        Err(error) => out.warn(format!("biz: signed in, but the first sync failed: {error:#}\nRun `biz sync` to try again.")),
+    }
+    out.done(
+        "",
+        json!({
+            "email": config.email, "url": url, "key_label": config.label, "method": match method { LoginMethod::Browser => "browser", LoginMethod::Device => "device", LoginMethod::Password => "password" },
+            "time_file": paths.csv(), "config": paths.config(),
+            "sync": first_sync.as_ref().ok().and_then(|report| report.as_ref()).map(sync_json),
+            "sync_error": first_sync.as_ref().err().map(|error| format!("{error:#}")),
+        }),
+    );
+    Ok(())
+}
+
+/// Signs in through the web page, in the browser or with a code, and keeps short-lived tokens that refresh themselves.
+fn login_with_oauth(out: &Out, url: &str, auto_sync: bool, device: bool, env: &dyn Fn(&str) -> Option<String>) -> Result<Config> {
+    let api = Api::new(url, None);
+    let endpoints = oauth::discover(&api)?;
+    let label = format!("biz CLI on {}", hostname());
+    let client_id = oauth::register(&api, &endpoints, &label)?;
+    let tokens = if device {
+        let start = oauth::device_start(&api, &endpoints, &client_id)?;
+        // These lines are the instructions, so they go to stderr even with --json, which keeps stdout for the result.
+        eprintln!("To sign in, open this page on any device:\n\n  {}\n\nand enter the code:\n\n  {}\n", start.verification_uri, start.user_code);
+        if let Some(complete) = &start.verification_uri_complete {
+            eprintln!("(Or open {complete} directly.) Waiting for you to approve...");
+        }
+        oauth::device_wait(&api, &endpoints, &client_id, &start)?
+    } else {
+        oauth::browser_login(&api, &endpoints, &client_id, env("BIZ_NO_BROWSER").is_none())?
+    };
+    let email = oauth::email_for(&api, &endpoints, &tokens.access_token).unwrap_or_else(|| "your account".to_string());
+    out.say("Approved.");
+    Ok(Config { url: url.to_string(), api_key: String::new(), oauth: Some(oauth::login_from(&endpoints, &client_id, tokens)), email, label, auto_sync })
+}
+
+/// The older sign-in, still there for scripts: trade an email and password for an API key that does not expire.
+fn login_with_password(out: &Out, args: &LoginArgs, existing: Option<&Config>, url: &str, auto_sync: bool, env: &dyn Fn(&str) -> Option<String>) -> Result<Config> {
+    let email = match args.email.clone().or_else(|| env("BIZ_EMAIL")).or_else(|| existing.map(|config| config.email.clone())) {
         Some(email) if !email.is_empty() => email,
         _ if out.json => return Err(invalid("pass --email (or set BIZ_EMAIL): --json never asks questions")),
         _ => prompt("Email", None)?,
@@ -534,8 +618,8 @@ fn login(paths: &Paths, out: &Out, args: LoginArgs) -> Result<()> {
         None => rpassword::prompt_password("Password: ").context("could not read the password")?,
     };
 
-    let api = Api::new(&url, None);
-    let mut otp = args.otp;
+    let api = Api::new(url, None);
+    let mut otp = args.otp.clone();
     let session = loop {
         match api.login(&email, &password, otp.as_deref())? {
             Some(token) => break token,
@@ -560,52 +644,40 @@ fn login(paths: &Paths, out: &Out, args: LoginArgs) -> Result<()> {
     let key = format!("biz_{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
     api.register_key(&session, &label, &key)?;
     api.end_session(&session);
-    let config = Config { url: url.clone(), api_key: key, email: email.clone(), label: label.clone(), auto_sync: existing.as_ref().is_none_or(|config| config.auto_sync) };
-    store::save_config(paths, &config)?;
-    out.say(format!("Signed in as {email}."));
-    out.say(format!("Saved an API key named \"{label}\" in {}. Revoke it any time under Settings > API keys.", paths.config().display()));
-    out.say(format!("Your time file is {}.\n", paths.csv().display()));
-
-    let first_sync = sync_now(paths, &config, SyncMode::Manual);
-    match &first_sync {
-        Ok(Some(report)) => out.say(sync_message(report)),
-        Ok(None) => {}
-        Err(error) => out.warn(format!("biz: signed in, but the first sync failed: {error:#}\nRun `biz sync` to try again.")),
-    }
-    out.done(
-        "",
-        json!({
-            "email": email, "url": url, "key_label": label, "time_file": paths.csv(), "config": paths.config(),
-            "sync": first_sync.as_ref().ok().and_then(|report| report.as_ref()).map(sync_json),
-            "sync_error": first_sync.as_ref().err().map(|error| format!("{error:#}")),
-        }),
-    );
-    Ok(())
+    Ok(Config { url: url.to_string(), api_key: key, oauth: None, email, label, auto_sync })
 }
 
 fn logout(paths: &Paths, out: &Out, config: &Config) -> Result<()> {
     std::fs::remove_file(paths.config()).context("could not remove the saved login")?;
+    // An OAuth login can be ended on the server, so signing out really disconnects this computer. An API key cannot.
+    oauth::revoke(config);
+    let ended = if config.oauth.is_some() {
+        "This computer was disconnected from your account.".to_string()
+    } else {
+        format!("The API key \"{}\" still works until you revoke it under Settings > Account > API Keys.", config.label)
+    };
     out.done(
-        format!(
-            "Signed out. Your time entries are still in {}.\nThe API key \"{}\" still works until you revoke it under Settings > API keys.",
-            paths.csv().display(),
-            config.label
-        ),
-        json!({ "time_file": paths.csv(), "key_label": config.label }),
+        format!("Signed out. Your time entries are still in {}.\n{ended}", paths.csv().display()),
+        json!({ "time_file": paths.csv(), "key_label": config.label, "disconnected": config.oauth.is_some() }),
     );
     Ok(())
 }
 
-fn whoami(out: &Out, config: &Config) -> Result<()> {
-    let (server, http_status, detail, text) = match Api::new(&config.url, Some(&config.api_key)).check() {
-        Ok(200) => ("accepted", Some(200), None, "The server accepts this key.".to_string()),
-        Ok(401) => ("rejected", Some(401), None, "The server rejected this key (it may have been revoked). Run `biz login`.".to_string()),
+fn whoami(paths: &Paths, out: &Out, config: &Config) -> Result<()> {
+    let what = if config.oauth.is_some() { "connection" } else { "key" };
+    let checked = oauth::bearer(paths, config).and_then(|token| Api::new(&config.url, Some(&token)).check());
+    let (server, http_status, detail, text) = match checked {
+        Ok(200) => ("accepted", Some(200), None, format!("The server accepts this {what}.")),
+        Ok(401) => ("rejected", Some(401), None, format!("The server rejected this {what} (it may have been revoked). Run `biz login`.")),
         Ok(status) => ("error", Some(status), None, format!("The server answered HTTP {status}.")),
         Err(error) => ("unreachable", None, Some(format!("{error:#}")), format!("Offline or unreachable ({error:#}). Everything except `biz sync` still works.")),
     };
     out.done(
-        format!("{} at {}\nAPI key: {}\n{text}", config.email, config.url, config.label),
-        json!({ "email": config.email, "url": config.url, "key_label": config.label, "server": server, "http_status": http_status, "detail": detail }),
+        format!("{} at {}\n{}: {}\n{text}", config.email, config.url, if config.oauth.is_some() { "Connection" } else { "API key" }, config.label),
+        json!({
+            "email": config.email, "url": config.url, "key_label": config.label, "server": server, "http_status": http_status, "detail": detail,
+            "sign_in": if config.oauth.is_some() { "oauth" } else { "api_key" }, "scope": config.oauth.as_ref().map(|login| login.scope.clone()),
+        }),
     );
     Ok(())
 }
@@ -939,7 +1011,7 @@ fn summary(paths: &Paths, out: &Out) -> Result<()> {
 
 fn clients(paths: &Paths, out: &Out, config: &Config, args: ClientsArgs) -> Result<()> {
     if args.refresh {
-        let fetched = Api::new(&config.url, Some(&config.api_key)).clients()?;
+        let fetched = Api::new(&config.url, Some(&oauth::bearer(paths, config)?)).clients()?;
         store::save_clients(paths, &fetched)?;
     }
     let clients = store::load_clients(paths)?;
@@ -1169,7 +1241,8 @@ fn sync_now(paths: &Paths, config: &Config, mode: SyncMode) -> Result<Option<Syn
 }
 
 fn sync_locked(paths: &Paths, config: &Config, mode: SyncMode) -> Result<Option<SyncReport>> {
-    let api = if mode == SyncMode::Background { Api::background(&config.url, Some(&config.api_key)) } else { Api::new(&config.url, Some(&config.api_key)) };
+    let token = oauth::bearer(paths, config)?;
+    let api = if mode == SyncMode::Background { Api::background(&config.url, Some(&token)) } else { Api::new(&config.url, Some(&token)) };
 
     // 1. Decide what to send. The data lock is held only for this.
     let (items, seen, entries_then, since) = {
@@ -1267,5 +1340,28 @@ mod version_tests {
         let version = Cli::command().get_version().expect("a version is set").to_string();
         assert_eq!(version, VERSION);
         assert!(release::is_release(&version) || version.starts_with("dev"), "{version} is neither a YYYY.MM.NNN release nor a dev build");
+    }
+
+    fn args(extra: &[&str]) -> LoginArgs {
+        match Cli::try_parse_from(["biz", "login"].into_iter().chain(extra.iter().copied())).unwrap().command {
+            Cmd::Login(args) => args,
+            _ => unreachable!(),
+        }
+    }
+
+    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |name| pairs.iter().find(|(key, _)| *key == name).map(|(_, value)| value.to_string())
+    }
+
+    #[test]
+    fn login_opens_the_browser_unless_there_is_no_browser_or_a_script_gives_a_password() {
+        assert_eq!(choose_login_method(&args(&[]), &env(&[("DISPLAY", ":0")])), LoginMethod::Browser);
+        // Over SSH, or when asked, a code is used instead.
+        assert_eq!(choose_login_method(&args(&[]), &env(&[("SSH_CONNECTION", "1.2.3.4 22 5.6.7.8 22")])), LoginMethod::Device);
+        assert_eq!(choose_login_method(&args(&["--device"]), &env(&[("DISPLAY", ":0")])), LoginMethod::Device);
+        // Scripts that already pass a password keep working, and --password asks for it explicitly.
+        assert_eq!(choose_login_method(&args(&[]), &env(&[("BIZ_PASSWORD", "secret"), ("SSH_TTY", "/dev/pts/0")])), LoginMethod::Password);
+        assert_eq!(choose_login_method(&args(&["--password"]), &env(&[("DISPLAY", ":0")])), LoginMethod::Password);
+        assert!(Cli::try_parse_from(["biz", "login", "--device", "--password"]).is_err());
     }
 }

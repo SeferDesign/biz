@@ -50,6 +50,37 @@ impl Api {
         Self { agent: config.into(), base: normalize_url(url), token: token.map(String::from) }
     }
 
+    /// The site this client talks to, such as "https://api.biz.loc:9443".
+    pub fn site(&self) -> &str {
+        &self.base
+    }
+
+    /// A GET of an absolute URL (an OAuth endpoint), with an optional bearer token.
+    pub fn get_url(&self, url: &str, token: Option<&str>) -> Result<(u16, Value)> {
+        let mut request = self.agent.get(url);
+        if let Some(token) = token {
+            request = request.header("Authorization", format!("Bearer {token}"));
+        }
+        self.finish(request.call())
+    }
+
+    /// A form POST to an absolute URL, which is how OAuth token, device and revocation endpoints are called.
+    pub fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<(u16, Value)> {
+        self.finish(self.agent.post(url).send_form(fields.iter().copied()))
+    }
+
+    /// A JSON POST to an absolute URL (client registration).
+    pub fn post_json_url(&self, url: &str, body: &Value) -> Result<(u16, Value)> {
+        self.finish(self.agent.post(url).send_json(body))
+    }
+
+    fn finish(&self, sent: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<(u16, Value)> {
+        let mut response = sent.map_err(|error| coded("offline", format!("could not reach {}: {error}", self.base)))?;
+        let status = response.status().as_u16();
+        let json = response.body_mut().read_json::<Value>().unwrap_or(Value::Null);
+        Ok((status, json))
+    }
+
     fn call(&self, method: &str, path: &str, body: Option<&Value>, token: Option<&str>) -> Result<(u16, Value)> {
         let url = format!("{}/v1{path}", self.base);
         let token = token.or(self.token.as_deref());

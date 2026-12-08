@@ -16,7 +16,16 @@ const codeChallengePattern = /^[A-Za-z0-9_-]{43,128}$/;
 const codeVerifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 const blockedRedirectSchemes = new Set(['javascript:', 'data:', 'file:', 'vbscript:', 'blob:', 'about:', 'ftp:', 'ws:', 'wss:']);
-const publicPaths = /^\/oauth\/(?:token|register|revoke)$/;
+const publicPaths = /^\/oauth\/(?:token|register|revoke|device_authorization)$/;
+const deviceGrantType = 'urn:ietf:params:oauth:grant-type:device_code';
+const deviceCodeTtlSeconds = 10 * 60;
+const devicePollIntervalSeconds = 5;
+// A client polling every `interval` seconds can look a second early, so only calls clearly faster than that are refused.
+const deviceTooFastSeconds = devicePollIntervalSeconds - 1;
+// A refresh token that was just used may be presented again, for a client that never saw the answer or two of its
+// processes that refreshed at once. Later reuse means the token leaked.
+const refreshReuseGraceSeconds = 30;
+const userCodeAlphabet = 'BCDFGHJKLMNPQRSTVWXZ';
 
 export function hashOAuthToken(token) {
   return createHash('sha256').update(token).digest('hex');
@@ -77,6 +86,17 @@ function safeEqual(first, second) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+// Eight consonants shown as XXXX-XXXX: easy to read out and type, and with no vowels it cannot spell a word.
+function generateUserCode() {
+  const letters = Array.from(randomBytes(8), (byte) => userCodeAlphabet[byte % userCodeAlphabet.length]).join('');
+  return `${letters.slice(0, 4)}-${letters.slice(4)}`;
+}
+
+export function normalizeUserCode(value) {
+  const letters = String(value ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+  return letters.length === 8 ? `${letters.slice(0, 4)}-${letters.slice(4)}` : null;
+}
+
 function oauthError(res, status, error, description) {
   return res.status(status).json({ error, error_description: description });
 }
@@ -125,7 +145,9 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
     revocation_endpoint: `${apiOrigin(req)}/v1/oauth/revoke`,
     scopes_supported: supportedScopes,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code', 'refresh_token'],
+    grant_types_supported: ['authorization_code', 'refresh_token', deviceGrantType],
+    device_authorization_endpoint: `${apiOrigin(req)}/v1/oauth/device_authorization`,
+    userinfo_endpoint: `${apiOrigin(req)}/v1/oauth/userinfo`,
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none']
   }));
@@ -159,6 +181,47 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
       response_types: ['code'],
       token_endpoint_auth_method: 'none'
     });
+  });
+
+  // Who an OAuth token belongs to, so an app can say "Signed in as ...". Any scope will do.
+  protocol.get('/userinfo', async (req, res) => {
+    const profile = req.authOAuthUserId ? await store.getUserProfile(req.authOAuthUserId) : undefined;
+    if (!profile) return res.status(401).json({ error: 'Unauthorized' });
+    return res.json({ sub: String(profile.id), email: profile.email, name: [profile.first_name, profile.last_name].filter(Boolean).join(' ') });
+  });
+
+  // RFC 8628: for programs with no browser (a terminal over SSH). They show the person a short code to approve elsewhere.
+  protocol.post('/device_authorization', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const body = req.body ?? {};
+    const client = await store.getOAuthClient(typeof body.client_id === 'string' ? body.client_id.slice(0, 64) : '');
+    if (!client) return oauthError(res, 401, 'invalid_client', 'Unknown client_id');
+    const requested = parseScopes(body.scope);
+    if (!requested) return oauthError(res, 400, 'invalid_scope', `Supported scopes are: ${supportedScopes.join(', ')}`);
+    const deviceCode = randomBytes(32).toString('base64url');
+    for (let attempt = 0; ; attempt += 1) {
+      const userCode = generateUserCode();
+      try {
+        await store.createOAuthDeviceCode({
+          device_code_hash: hashOAuthToken(deviceCode),
+          user_code: userCode,
+          client_id: client.client_id,
+          scope: requested.join(' '),
+          ttlSeconds: deviceCodeTtlSeconds
+        });
+        const verificationUri = `${appUrl}/oauth/device`;
+        return res.json({
+          device_code: deviceCode,
+          user_code: userCode,
+          verification_uri: verificationUri,
+          verification_uri_complete: `${verificationUri}?user_code=${userCode}`,
+          expires_in: deviceCodeTtlSeconds,
+          interval: devicePollIntervalSeconds
+        });
+      } catch (error) {
+        if (error?.code !== 'ER_DUP_ENTRY' || attempt >= 4) throw error;
+      }
+    }
   });
 
   async function issueTokens(res, grantId, scope) {
@@ -201,15 +264,35 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
       if (!token || token.revoked_at || token.client_id !== client.client_id) {
         return oauthError(res, 400, 'invalid_grant', 'The refresh token is invalid, expired, or revoked');
       }
-      // A refresh token works once. Seeing one a second time means it leaked, so end the whole grant.
-      if (token.used_at || !await store.useOAuthRefreshToken(hash)) {
-        await store.revokeOAuthGrantById(token.grant_id);
-        return oauthError(res, 400, 'invalid_grant', 'The refresh token was already used; the grant has been revoked');
+      // A refresh token works once. Seeing one again after the grace period means it leaked, so end the whole grant.
+      if (token.used_at) {
+        if (token.used_seconds_ago > refreshReuseGraceSeconds) {
+          await store.revokeOAuthGrantById(token.grant_id);
+          return oauthError(res, 400, 'invalid_grant', 'The refresh token was already used; the grant has been revoked');
+        }
+      } else {
+        // If this loses a race with another request using the same token, that one is within the grace period too.
+        await store.useOAuthRefreshToken(hash);
       }
       return issueTokens(res, token.grant_id, token.scope);
     }
 
-    return oauthError(res, 400, 'unsupported_grant_type', 'grant_type must be authorization_code or refresh_token');
+    if (field('grant_type') === deviceGrantType) {
+      const deviceCodeHash = field('device_code') ? hashOAuthToken(field('device_code')) : null;
+      const device = deviceCodeHash && await store.pollOAuthDeviceCode(deviceCodeHash);
+      if (!device) return oauthError(res, 400, 'expired_token', 'The device code has expired. Start again.');
+      if (device.client_id !== client.client_id) return oauthError(res, 400, 'invalid_grant', 'The device code was issued to a different client');
+      if (device.seconds_since_poll !== null && device.seconds_since_poll < deviceTooFastSeconds) {
+        return oauthError(res, 400, 'slow_down', `Poll no more often than every ${devicePollIntervalSeconds} seconds`);
+      }
+      if (device.status === 'pending') return oauthError(res, 400, 'authorization_pending', 'Waiting for the person to approve');
+      if (!await store.consumeOAuthDeviceCode(deviceCodeHash)) return oauthError(res, 400, 'expired_token', 'The device code has expired. Start again.');
+      if (device.status === 'denied') return oauthError(res, 400, 'access_denied', 'The person denied the request');
+      const grantId = await store.createOAuthGrant({ user_id: device.user_id, client_id: client.client_id, scope: device.granted_scope });
+      return issueTokens(res, grantId, device.granted_scope);
+    }
+
+    return oauthError(res, 400, 'unsupported_grant_type', 'grant_type must be authorization_code, refresh_token, or the device code grant');
   });
 
   // RFC 7009: revoking a token ends the whole grant. Unknown tokens are not an error.
@@ -292,6 +375,44 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
       ttlSeconds: authorizationCodeTtlSeconds
     });
     return res.json({ redirect_to: redirectWith(body.redirect_uri, { code, state: checked.state, iss: issuer }) });
+  });
+
+  async function describeDeviceRequest(userCodeInput) {
+    const userCode = normalizeUserCode(userCodeInput);
+    const device = userCode && await store.getOAuthDeviceCodeByUserCode(userCode);
+    const client = device?.status === 'pending' && await store.getOAuthClient(device.client_id);
+    if (!client) return { error: 'That code is not valid, has expired, or was already used. Start again from the program.', code: 'invalid_user_code' };
+    const requested = parseScopes(device.scope) ?? [];
+    const available = requested.length ? ['read', ...requested.filter((scope) => scope !== 'read')] : supportedScopes;
+    return { userCode, client, available, selected: requested.length ? available : ['read'] };
+  }
+
+  account.get('/device', async (req, res) => {
+    const described = await describeDeviceRequest(req.query.user_code);
+    if (described.error) return res.status(404).json(described);
+    return res.json({
+      user_code: described.userCode,
+      client: { client_id: described.client.client_id, client_name: described.client.client_name },
+      available_scopes: described.available,
+      selected_scopes: described.selected
+    });
+  });
+
+  account.post('/device', async (req, res) => {
+    const described = await describeDeviceRequest(req.body?.user_code);
+    if (described.error) return res.status(404).json(described);
+    const approved = req.body.approve === true;
+    const granted = approved && Array.isArray(req.body.granted_scopes) ? parseScopes(req.body.granted_scopes.join(' ')) : null;
+    if (approved && (!granted?.includes('read') || !granted.every((scope) => described.available.includes(scope)))) {
+      return res.status(400).json({ error: 'Choose from the scopes the application asked for; read is required.', code: 'invalid_scope' });
+    }
+    const decided = await store.decideOAuthDeviceCode(described.userCode, {
+      user_id: req.authUser.id,
+      approved,
+      granted_scope: approved ? supportedScopes.filter((scope) => granted.includes(scope)).join(' ') : null
+    });
+    if (!decided) return res.status(404).json({ error: 'That code was already used or has expired.', code: 'invalid_user_code' });
+    return res.json({ approved });
   });
 
   // MySQL returns UTC date-times without a zone; send them as ISO 8601 so browsers read them as UTC.

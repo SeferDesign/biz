@@ -216,7 +216,7 @@ export default function AppShell({ children, user, avatarUrl, version }) {
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  if (['/login', '/forgot-password', '/reset-password', '/oauth/authorize'].includes(pathname)) return children;
+  if (['/login', '/forgot-password', '/reset-password', '/oauth/authorize', '/oauth/device'].includes(pathname)) return children;
   // Visitors without a session only reach public pages and access-token record links.
   if (!user?.email) {
     return (

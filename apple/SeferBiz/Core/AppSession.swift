@@ -1,12 +1,12 @@
 import Foundation
 import Observation
 
-/// Who is signed in and where the server is. The API key lives in the Keychain; the address and email in UserDefaults.
+/// Who is signed in and where the server is. The sign-in itself lives in the Keychain; the address and email in UserDefaults.
 @Observable
 final class AppSession {
     static let defaultServer = "https://api.biz.seferdesign.com"
 
-    private(set) var apiKey: String?
+    private(set) var credentials: Credentials?
     private(set) var email: String?
     var serverAddress: String
 
@@ -14,7 +14,12 @@ final class AppSession {
         let defaults = UserDefaults.standard
         serverAddress = defaults.string(forKey: "serverAddress") ?? Self.defaultServer
         email = defaults.string(forKey: "email")
-        apiKey = Keychain.readKey()
+        // OAuth tokens, or the API key an older version of the app saved; that keeps working until the person signs out.
+        if let tokens = Keychain.readTokens() {
+            credentials = Credentials(.oauth(tokens))
+        } else if let key = Keychain.readKey() {
+            credentials = Credentials(.apiKey(key))
+        }
     }
 
     /// Bumped after every successful save; lists and details reload when it changes.
@@ -22,12 +27,12 @@ final class AppSession {
 
     func didChangeData() { dataVersion += 1 }
 
-    var isSignedIn: Bool { apiKey != nil }
+    var isSignedIn: Bool { credentials != nil }
 
     /// A client for the saved server, or nil when the address is not a usable URL.
     var api: APIClient? {
         guard let url = Self.normalizedURL(serverAddress) else { return nil }
-        return APIClient(baseURL: url, apiKey: apiKey)
+        return APIClient(baseURL: url, credentials: credentials)
     }
 
     static func normalizedURL(_ address: String) -> URL? {
@@ -39,8 +44,32 @@ final class AppSession {
         return url
     }
 
-    /// Signs in with a password, registers a long-lived API key for this device (as the `biz` command does), and drops the session.
-    func signIn(server: String, email: String, password: String, otp: String) async throws {
+    /// Signs in with OAuth. The app never sees the password: `authenticate` shows the web sign-in page (in a system sheet, so passkeys,
+    /// saved passwords and two-factor work as on the web) and returns the address the page sent the browser back to.
+    func signIn(server: String, authenticate: (URL) async throws -> URL) async throws {
+        guard let url = Self.normalizedURL(server) else { throw APIError.badURL }
+        let endpoints = try await OAuth.discover(api: url)
+        let clientId = try await OAuth.register(endpoints: endpoints, name: Self.clientName)
+        let verifier = OAuth.makeVerifier()
+        let state = OAuth.makeState()
+        guard let authorizeURL = OAuth.authorizationURL(endpoints: endpoints, clientId: clientId, challenge: OAuth.challenge(for: verifier), state: state) else {
+            throw APIError.badURL
+        }
+
+        let callback = try await authenticate(authorizeURL)
+        let code = try OAuth.callbackCode(from: callback, expectedState: state)
+        let tokens = try await OAuth.exchange(code: code, verifier: verifier, clientId: clientId, endpoints: endpoints)
+        guard Keychain.saveTokens(tokens) else { throw APIError.transport("Could not save the sign-in to the Keychain.") }
+        Keychain.deleteKey()
+
+        let email = await OAuth.email(endpoints: endpoints, accessToken: tokens.accessToken)
+        finishSignIn(url: url, email: email, credentials: Credentials(.oauth(tokens)))
+    }
+
+    #if DEBUG
+    /// Debug builds only, for the simulator where typing on the web page is a chore: the older sign-in with a password, which saves
+    /// an API key for this device.
+    func signInWithPassword(server: String, email: String, password: String, otp: String) async throws {
         guard let url = Self.normalizedURL(server) else { throw APIError.badURL }
         let anonymous = APIClient(baseURL: url)
         var credentials = ["email": email.trimmingCharacters(in: .whitespaces), "password": password]
@@ -58,24 +87,36 @@ final class AppSession {
 
         let key = "biz_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
             + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        try await anonymous.post("/auth/api-keys", body: ["label": Self.keyLabel, "key": key], bearer: sessionToken)
+        try await anonymous.post("/auth/api-keys", body: ["label": Self.clientName, "key": key], bearer: sessionToken)
         _ = try? await anonymous.post("/auth/logout", bearer: sessionToken)
 
         guard Keychain.saveKey(key) else { throw APIError.transport("Could not save the sign-in to the Keychain.") }
+        Keychain.deleteTokens()
+        finishSignIn(url: url, email: credentials["email"], credentials: Credentials(.apiKey(key)))
+    }
+    #endif
+
+    private func finishSignIn(url: URL, email: String?, credentials: Credentials) {
         let defaults = UserDefaults.standard
         defaults.set(url.absoluteString, forKey: "serverAddress")
-        defaults.set(credentials["email"], forKey: "email")
+        defaults.set(email, forKey: "email")
         serverAddress = url.absoluteString
-        self.email = credentials["email"]
-        apiKey = key
+        self.email = email
+        self.credentials = credentials
     }
 
     func signOut() {
+        // Ending the connection on the server is best effort, so signing out works offline too.
+        if let tokens = Keychain.readTokens() {
+            Task.detached { await OAuth.revoke(tokens) }
+        }
+        Keychain.deleteTokens()
         Keychain.deleteKey()
-        apiKey = nil
+        credentials = nil
     }
 
-    private static var keyLabel: String {
+    /// How this device is named under Connected apps on the web.
+    private static var clientName: String {
         #if os(macOS)
         "Sefer Biz app on \(Host.current().localizedName ?? "Mac")"
         #else
