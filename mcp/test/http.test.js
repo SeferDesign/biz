@@ -39,7 +39,8 @@ test('HTTP MCP forwards the caller bearer token to the API and serves the spec i
     }));
 
     const tools = await client.listTools();
-    assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), ['biz_api_openapi', 'biz_api_request']);
+    const toolNames = tools.tools.map((tool) => tool.name);
+    for (const name of ['biz_api_openapi', 'biz_api_request', 'list_clients', 'log_time', 'update_invoice']) assert.ok(toolNames.includes(name), name);
 
     const result = await client.callTool({ name: 'biz_api_request', arguments: { path: '/clients' } });
     assert.deepEqual(JSON.parse(result.content[0].text), { status: 200, data: [{ id: 1 }] });

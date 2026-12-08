@@ -177,5 +177,23 @@ test('remote MCP endpoint requires authentication and lists tools in production 
     .set('Authorization', `Bearer ${TEST_API_ACCESS_TOKEN}`)
     .send(message);
   assert.equal(listed.status, 200);
-  assert.deepEqual(listed.body.result.tools.map((tool) => tool.name).sort(), ['biz_api_openapi', 'biz_api_request']);
+  const fullNames = listed.body.result.tools.map((tool) => tool.name);
+  for (const name of ['biz_api_openapi', 'biz_api_request', 'list_clients', 'log_time', 'update_client']) assert.ok(fullNames.includes(name), name);
+});
+
+test('the remote MCP endpoint only lists the read tools for a read-only API key or OAuth token', async () => {
+  const store = createMemoryStore();
+  store.users.push({ id: 1, email: 'owner@example.com' });
+  await store.createApiKey(1, { label: 'Reader', key: 'read-only-key', scope: 'read' });
+  await store.createApiKey(1, { label: 'Writer', key: 'full-key', scope: 'read write' });
+  const app = createTestApp({ store });
+  const list = async (token) => (await anonymous(app).post('/v1/mcp')
+    .set('Accept', 'application/json, text/event-stream').set('Authorization', `Bearer ${token}`)
+    .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })).body.result.tools.map((tool) => tool.name);
+
+  const readOnly = await list('read-only-key');
+  assert.ok(readOnly.includes('list_clients') && readOnly.includes('search') && readOnly.includes('biz_api_openapi'));
+  for (const name of ['log_time', 'update_client', 'update_invoice', 'email_invoice', 'create_expense']) assert.ok(!readOnly.includes(name), name);
+  const full = await list('full-key');
+  for (const name of ['log_time', 'update_client', 'update_invoice', 'mark_invoice_paid']) assert.ok(full.includes(name), name);
 });

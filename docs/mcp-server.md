@@ -8,9 +8,44 @@ BIZ_API_TOKEN=local-development-api-token \
 npm run mcp
 ```
 
-Set `BIZ_API_TOKEN` to an API key or bearer token. The server provides a generic
-`biz_api_request` tool and a `biz_api_openapi` tool for reading the API
-specification.
+Set `BIZ_API_TOKEN` to an API key or bearer token. The server provides specific tools for the everyday jobs (below) and,
+for everything else, a generic `biz_api_request` tool and a `biz_api_openapi` tool for reading the API specification.
+
+## Tools
+
+Each tool has typed inputs, a description written for a model, and annotations that say whether it only reads or changes
+things, so a client can let the read tools run without asking and ask before the others. They are thin wrappers over the REST
+API, which validates the values, enforces the token's scopes and records the change history.
+
+**Read** (`GET` only): `list_clients`, `get_client`, `list_client_invoices`, `list_invoices`, `get_invoice`,
+`get_invoice_lines`, `list_time_entries`, `get_time_summary`, `list_expenses`, `get_expense`, `list_vendors`, `get_vendor`,
+`list_years`, `get_dashboard`, and `search`. Lists are paged (25 by default, up to 100).
+
+**Write** (need the `write` scope):
+
+| To | Tools |
+| --- | --- |
+| Time | `log_time`, `update_time_entry` |
+| Clients | `create_client`, `update_client` |
+| Vendors | `create_vendor`, `update_vendor` |
+| Expenses | `create_expense`, `update_expense` |
+| Invoices | `create_invoice`, `update_invoice`, `replace_invoice_lines`, `mark_invoice_paid`, `email_invoice` |
+
+The update tools take only the fields to change; for a field that can be cleared, send `null`. `replace_invoice_lines`
+replaces all of an invoice's lines, so it is flagged destructive, and `email_invoice` sends a real email, so it is flagged
+destructive and open-world: a client should ask before running either. There are no delete tools; deleting goes through
+`biz_api_request` (or the web app).
+
+**Generic** (always listed): `biz_api_openapi` returns the API specification, and `biz_api_request` calls any path, for what the
+tools above do not cover (recurring invoices and expenses, templates, years, change history, and so on). It is marked as
+destructive, because it can do anything.
+
+### Tools follow the token's scopes
+
+The remote endpoint knows the scopes of the key or OAuth token in use, so a **read-only** connection is only shown the read
+tools, and its `biz_api_request` is limited to `GET` and marked read-only. A connection with `write` sees everything. The stdio
+server cannot know the scopes of `BIZ_API_TOKEN`, so it lists everything and the API refuses what the token may not do. If a
+write is refused, the tool says the connection is read-only and has to be reconnected with write access.
 
 ## Remote endpoint
 

@@ -217,14 +217,18 @@ test('read-only tokens can read but not change anything; write tokens can do bot
   assert.equal((await anonymous(app).post('/v1/clients').set(bearer(readWrite.access_token)).send({ name: 'Yes Inc.' })).status, 201);
 });
 
-test('OAuth tokens are accepted by the MCP endpoint, whatever their scopes', async () => {
+test('OAuth tokens are accepted by the MCP endpoint, which lists tools to match their scopes', async () => {
   const { app, connect, bearer } = await setup();
-  const { access_token: accessToken } = (await connect()).tokens;
-  const listed = await anonymous(app).post('/v1/mcp')
-    .set({ ...bearer(accessToken), Accept: 'application/json, text/event-stream' })
-    .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
-  assert.equal(listed.status, 200);
-  assert.deepEqual(listed.body.result.tools.map((tool) => tool.name).sort(), ['biz_api_openapi', 'biz_api_request']);
+  const list = async (tokens) => (await anonymous(app).post('/v1/mcp')
+    .set({ ...bearer(tokens.access_token), Accept: 'application/json, text/event-stream' })
+    .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })).body.result.tools.map((tool) => tool.name);
+
+  const readOnly = await list((await connect()).tokens);
+  assert.ok(readOnly.includes('list_clients') && readOnly.includes('biz_api_openapi'));
+  assert.ok(!readOnly.includes('log_time') && !readOnly.includes('update_client'));
+
+  const readWrite = await list((await connect({ scope: 'read write', granted: ['read', 'write'] })).tokens);
+  assert.ok(readWrite.includes('list_clients') && readWrite.includes('log_time') && readWrite.includes('update_client'));
 });
 
 test('OAuth tokens cannot use the account routes', async () => {
