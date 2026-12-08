@@ -94,11 +94,27 @@ biz login --url https://api.biz.seferdesign.com # production
 The address is asked for the first time (or taken from `--url`, `BIZ_API_URL`, or an earlier login) and saved in
 `~/.biz/config.json`, so every later command knows where to point. To switch servers, run `biz login --url ...` again.
 
-It asks for your email and password (and a two-factor code if you use one). It then creates an API key named
-"biz CLI on <this computer>", saves it, discards the short-lived session, and runs a first sync. **Every command except
-`login` requires a saved login.** The key lives in `~/.biz/config.json`, readable by you only; revoke it any time under
-Settings > API keys. `biz logout` forgets it locally but keeps your time file. For scripts, `BIZ_EMAIL`, `BIZ_PASSWORD`,
-and `BIZ_API_URL` are read when set.
+`biz login` signs in through the web page, so passkeys, saved passwords and two-factor codes work as they do on the web and
+`biz` never sees your password. It is OAuth (see [Signing in apps with OAuth](authentication.md#signing-in-apps-with-oauth)),
+in one of three ways:
+
+| How | When | What happens |
+| --- | --- | --- |
+| **Browser** (the default) | You are at the computer | `biz` opens your browser on the Biz sign-in page and waits for it to be sent back to a temporary address on this computer. The address is also printed, in case no browser opens. |
+| **Device code** (`--device`) | A terminal with no browser, such as an SSH session (chosen for you when `SSH_CONNECTION` or `SSH_TTY` is set, or a Linux machine has no display) | `biz` prints a code like `BCDF-GHJK` and a page address. Open it on any device, sign in, check the code matches, and approve; `biz` is waiting and finishes by itself. |
+| **Password** (`--password`) | Scripts and CI | Asks for your email and password (and a two-factor code if you use one), creates an API key named "biz CLI on <this computer>", saves it, and discards the short-lived session. Also used whenever `BIZ_PASSWORD` is set. |
+
+On the approval page you choose what this computer may do: **Read**, and **Write**, which `biz` needs to log and edit time.
+Browser and device logins save short-lived tokens that `biz` renews on its own, and the computer shows up under
+**Settings > Account > API Keys > Connected apps** on the web, where **Disconnect** signs it out. A command that runs while
+the token is being renewed (a background sync, say) waits for the renewal instead of racing it. Then `login` runs a first
+sync. **Every command except `login` requires a saved login.** The login lives in `~/.biz/config.json`, readable by you
+only. `biz logout` forgets it locally and, for a browser or device login, disconnects the computer on the server too; it
+keeps your time file. An API key from `--password` stays valid until you revoke it under Settings > Account > API Keys.
+`BIZ_EMAIL`, `BIZ_PASSWORD`, and `BIZ_API_URL` are read when set, and `BIZ_NO_BROWSER=1` prints the sign-in address
+without trying to open it.
+
+A login made before this existed holds an API key, and keeps working. Run `biz login` again to switch to the browser sign-in.
 
 ## Everyday use
 
@@ -129,8 +145,8 @@ biz sync
 ## For other programs: `--json`
 
 Add `--json` to any command and it prints **one JSON object** on stdout, nothing else, so something like a Raycast
-extension can run it and parse the result. In this mode `biz` never asks a question: `login` needs `--url`, `--email`, and
-`BIZ_PASSWORD`; `rm` and `update` need `--yes`; and `open` is unavailable (use `path`). The flag works before or after the
+extension can run it and parse the result. In this mode `biz` never asks a question: a password `login` needs `--url`, `--email`, and
+`BIZ_PASSWORD` (a browser or `--device` login asks nothing either, but prints its instructions on stderr); `rm` and `update` need `--yes`; and `open` is unavailable (use `path`). The flag works before or after the
 command name.
 
 ```bash
@@ -167,10 +183,10 @@ What each command returns, besides `ok`:
 | `clients` | `clients` (`id`, `name`, `rate`, `time_billable`, `created_at`, `latest_invoice_at`; the last two are `null` when unknown, and `biz sync` fills them in) |
 | `sync` | `sent`, `added`, `updated`, `removed`, `archived`, `clients_refreshed` |
 | `status` | `entries`, `unsynced`, `last_sync`, `last_error` (`message`, `at`) or `null`, `auto_sync`, `timer` |
-| `whoami` | `email`, `url`, `key_label`, `server` (`accepted`, `rejected`, `unreachable`, or `error`) |
+| `whoami` | `email`, `url`, `key_label`, `sign_in` (`oauth` or `api_key`), `scope`, `server` (`accepted`, `rejected`, `unreachable`, or `error`) |
 | `autosync` | `auto_sync` |
 | `path` | `dir`, `time_file`, `config` |
-| `login` | `email`, `url`, `key_label`, `sync` (as for `sync`) and `sync_error` |
+| `login` | `email`, `url`, `key_label`, `method` (`browser`, `device`, or `password`), `sync` (as for `sync`) and `sync_error` |
 | `update` | `updated`, `url`, `reference`, `output`; with `--show`, `script` instead |
 
 An `entry` looks like this. `minutes` is the exact value; `hours` is rounded for display only, so add up `minutes` and
@@ -231,7 +247,8 @@ The protocol is described in [time-tracking.md](time-tracking.md).
 ## Troubleshooting
 
 - **"you are not signed in"**: run `biz login`.
-- **"The server rejected this key"**: the key was revoked or the database was reset; run `biz login` again.
+- **"The server rejected this key" or "this computer was disconnected"**: the key was revoked, the computer was disconnected under
+  Connected apps, or the database was reset; run `biz login` again.
 - **A sync error naming an entry**: usually its client no longer exists. Fix it with `biz edit <id> --client ...` or in the CSV.
 - **Certificate errors against the local stack**: `biz` trusts your system certificate store, so run `npm run local -- setup`
   once to install the local certificate authority.
