@@ -497,6 +497,25 @@ async function apiKeyScope(database) {
   if (!columns.length) await database.query("ALTER TABLE api_keys ADD COLUMN scope VARCHAR(255) NOT NULL DEFAULT 'read write' AFTER key_value");
 }
 
+// Device authorization (RFC 8628): a program with no browser starts a request, the person approves it on another device
+// by typing a short code, and the program collects the tokens by polling.
+async function createOAuthDeviceCodes(database) {
+  await database.query(`CREATE TABLE IF NOT EXISTS oauth_device_codes (
+    device_code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    user_code CHAR(9) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    client_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    scope VARCHAR(255) NOT NULL,
+    status VARCHAR(8) NOT NULL DEFAULT 'pending',
+    user_id INT NULL,
+    granted_scope VARCHAR(255) NULL,
+    expires_at DATETIME NOT NULL,
+    last_polled_at DATETIME NULL,
+    CONSTRAINT oauth_device_client_fk FOREIGN KEY (client_id) REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
+    CONSTRAINT oauth_device_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE INDEX oauth_device_user_code_unique (user_code)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
@@ -506,7 +525,8 @@ export const migrations = [
   { id: '0006_client_time_defaults', up: clientTimeDefaults },
   { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime },
   { id: '0008_oauth', up: createOAuthTables },
-  { id: '0009_api_key_scope', up: apiKeyScope }
+  { id: '0009_api_key_scope', up: apiKeyScope },
+  { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

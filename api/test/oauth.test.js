@@ -235,8 +235,8 @@ test('OAuth tokens cannot use the account routes', async () => {
   assert.equal((await anonymous(app).post('/v1/auth/oauth/authorization').set(bearer(accessToken)).send({})).status, 401);
 });
 
-test('refresh tokens rotate, and replaying a spent one revokes the grant', async () => {
-  const { app, connect, token, bearer } = await setup();
+test('refresh tokens rotate, and replaying a spent one after the grace period revokes the grant', async () => {
+  const { app, store, connect, token, bearer } = await setup();
   const { clientId, tokens } = await connect({ scope: 'read write', granted: ['read', 'write'] });
 
   const refreshed = await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token });
@@ -246,6 +246,8 @@ test('refresh tokens rotate, and replaying a spent one revokes the grant', async
   assert.notEqual(refreshed.body.refresh_token, tokens.refresh_token);
   assert.equal((await anonymous(app).get('/v1/clients').set(bearer(refreshed.body.access_token))).status, 200);
 
+  // Time passes; the old token is now spent for good.
+  for (const entry of store.oauthTokens) if (entry.used_at) entry.used_at = new Date(Date.now() - 60_000).toISOString();
   const replay = await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token });
   assert.equal(replay.status, 400);
   assert.equal(replay.body.error, 'invalid_grant');
@@ -315,4 +317,106 @@ test('the open endpoints accept requests from any origin and registration is rat
   assert.equal((await attempt()).status, 429);
   // Signing in has its own budget.
   assert.equal((await anonymous(limited).post('/v1/auth/login').send({})).status, 401);
+});
+
+test('a refresh token just used can be presented again for a short while, giving a working second pair', async () => {
+  const { app, connect, token, bearer } = await setup();
+  const { clientId, tokens } = await connect({ scope: 'read write', granted: ['read', 'write'] });
+  const first = await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token });
+  const retry = await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token });
+  assert.equal(first.status, 200);
+  assert.equal(retry.status, 200);
+  assert.notEqual(retry.body.refresh_token, first.body.refresh_token);
+  // Both answers work, and each refresh token carries on independently.
+  assert.equal((await anonymous(app).get('/v1/clients').set(bearer(first.body.access_token))).status, 200);
+  assert.equal((await anonymous(app).get('/v1/clients').set(bearer(retry.body.access_token))).status, 200);
+  assert.equal((await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: first.body.refresh_token })).status, 200);
+  assert.equal((await token({ grant_type: 'refresh_token', client_id: clientId, refresh_token: retry.body.refresh_token })).status, 200);
+});
+
+const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
+
+test('a program with no browser signs in with a device code approved on another device', async () => {
+  const { app, store, session, register, token, bearer } = await setup();
+  const clientId = (await register({ client_name: 'biz CLI on a server' })).body.client_id;
+  const started = await anonymous(app).post('/v1/oauth/device_authorization').set('Content-Type', 'application/x-www-form-urlencoded')
+    .send(new URLSearchParams({ client_id: clientId, scope: 'read write' }).toString());
+  assert.equal(started.status, 200);
+  assert.match(started.body.user_code, /^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
+  assert.equal(started.body.verification_uri, 'https://app.example.test/oauth/device');
+  assert.equal(started.body.verification_uri_complete, `https://app.example.test/oauth/device?user_code=${started.body.user_code}`);
+  assert.equal(started.body.interval, 5);
+  const poll = () => token({ grant_type: deviceGrant, client_id: clientId, device_code: started.body.device_code });
+  const unpoll = () => { for (const entry of store.oauthDeviceCodes) if (entry.last_polled_at) entry.last_polled_at -= 10_000; };
+
+  assert.equal((await poll()).body.error, 'authorization_pending');
+  assert.equal((await poll()).body.error, 'slow_down');
+  unpoll();
+
+  // The person opens the verification page; typing the code in any case or spacing works.
+  const typed = started.body.user_code.toLowerCase().replace('-', ' ');
+  assert.equal((await anonymous(app).get('/v1/auth/oauth/device').query({ user_code: typed })).status, 401);
+  const described = await anonymous(app).get('/v1/auth/oauth/device').set(session).query({ user_code: typed });
+  assert.equal(described.status, 200);
+  assert.equal(described.body.client.client_name, 'biz CLI on a server');
+  assert.deepEqual(described.body.available_scopes, ['read', 'write']);
+  assert.equal((await anonymous(app).get('/v1/auth/oauth/device').set(session).query({ user_code: 'BBBB-BBBB' })).status, 404);
+
+  const approved = await anonymous(app).post('/v1/auth/oauth/device').set(session).send({ user_code: typed, approve: true, granted_scopes: ['read'] });
+  assert.equal(approved.status, 200);
+  // A code is answered once.
+  assert.equal((await anonymous(app).post('/v1/auth/oauth/device').set(session).send({ user_code: typed, approve: false })).status, 404);
+
+  const issued = await poll();
+  assert.equal(issued.status, 200);
+  assert.equal(issued.body.scope, 'read');
+  assert.equal((await anonymous(app).get('/v1/clients').set(bearer(issued.body.access_token))).status, 200);
+  assert.equal((await anonymous(app).post('/v1/clients').set(bearer(issued.body.access_token)).send({ name: 'No' })).status, 403);
+  unpoll();
+  assert.equal((await poll()).body.error, 'expired_token');
+  assert.equal((await anonymous(app).get('/v1/auth/oauth/grants').set(session)).body[0].client_name, 'biz CLI on a server');
+});
+
+test('a denied, expired, mismatched, or unknown device code issues nothing', async () => {
+  const { app, store, session, register, token } = await setup();
+  const clientId = (await register()).body.client_id;
+  const otherClientId = (await register()).body.client_id;
+  const start = async (scope = 'read') => (await anonymous(app).post('/v1/oauth/device_authorization').send({ client_id: clientId, scope })).body;
+  const poll = (device, client = clientId) => token({ grant_type: deviceGrant, client_id: client, device_code: device.device_code });
+  const unpoll = () => { for (const entry of store.oauthDeviceCodes) if (entry.last_polled_at) entry.last_polled_at -= 10_000; };
+
+  const denied = await start();
+  await anonymous(app).post('/v1/auth/oauth/device').set(session).send({ user_code: denied.user_code, approve: false });
+  assert.equal((await poll(denied)).body.error, 'access_denied');
+  unpoll();
+  assert.equal((await poll(denied)).body.error, 'expired_token');
+
+  const mismatched = await start();
+  assert.equal((await poll(mismatched, otherClientId)).body.error, 'invalid_grant');
+
+  const expired = await start();
+  for (const entry of store.oauthDeviceCodes) entry.expires_at = Date.now() - 1000;
+  assert.equal((await poll(expired)).body.error, 'expired_token');
+  assert.equal((await anonymous(app).get('/v1/auth/oauth/device').set(session).query({ user_code: expired.user_code })).status, 404);
+
+  assert.equal((await poll({ device_code: 'nope' })).body.error, 'expired_token');
+  assert.equal((await anonymous(app).post('/v1/oauth/device_authorization').send({ client_id: 'sbc_unknown' })).status, 401);
+  assert.equal((await anonymous(app).post('/v1/oauth/device_authorization').send({ client_id: clientId, scope: 'admin' })).body.error, 'invalid_scope');
+
+  // The person cannot grant more than was asked for, and read is required.
+  const limited = await start('read');
+  const tooMuch = await anonymous(app).post('/v1/auth/oauth/device').set(session).send({ user_code: limited.user_code, approve: true, granted_scopes: ['read', 'write'] });
+  assert.equal(tooMuch.status, 400);
+  assert.equal(tooMuch.body.code, 'invalid_scope');
+});
+
+test('device authorization is in the discovery document and is open to any origin', async () => {
+  const { app, register } = await setup();
+  const server = await anonymous(app).get('/.well-known/oauth-authorization-server');
+  assert.equal(server.body.device_authorization_endpoint, `${api}/v1/oauth/device_authorization`);
+  assert.ok(server.body.grant_types_supported.includes(deviceGrant));
+  const clientId = (await register()).body.client_id;
+  const started = await anonymous(app).post('/v1/oauth/device_authorization').set('Origin', 'https://inspector.example.test').send({ client_id: clientId });
+  assert.equal(started.status, 200);
+  assert.equal(started.headers['access-control-allow-origin'], '*');
 });

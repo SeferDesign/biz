@@ -50,8 +50,8 @@ from read only. OAuth tokens never reach the account routes (`/v1/auth/...`), th
 
 ### Tokens and revoking
 
-Access tokens last an hour. Refresh tokens last 30 days and rotate on every use; presenting one a second time is treated
-as theft and revokes the whole connection. Tokens are stored only as SHA-256 digests. Connected apps are listed under
+Access tokens last an hour. Refresh tokens last 30 days and rotate on every use; presenting a spent one again, more than 30
+seconds after it was used, is treated as theft and revokes the whole connection. Tokens are stored only as SHA-256 digests. Connected apps are listed under
 **Settings > Account > API Keys > Connected apps**, where **Disconnect** revokes all of an app's tokens at once. An app can
 also revoke itself at `/v1/oauth/revoke`.
 
