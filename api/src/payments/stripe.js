@@ -6,7 +6,7 @@ export const minimumChargeCents = 50;
 
 const methods = {
   card: { label: 'Credit or debit card', paymenttype: 'Stripe', feeRate: 0.029, feeFixedCents: 30 },
-  us_bank_account: { label: 'Bank account (ACH)', paymenttype: 'Stripe ACH', feeRate: 0.008, feeFixedCents: 0, feeCapCents: 500 }
+  us_bank_account: { label: 'Pay with your bank account', paymenttype: 'Stripe ACH', feeRate: 0.008, feeFixedCents: 0, feeCapCents: 500 }
 };
 
 export function createStripeClient(secretKey = process.env.STRIPE_SECRET_KEY) {
