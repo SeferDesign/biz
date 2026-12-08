@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import supertest from 'supertest';
 import { createSessionToken, hashSessionToken, SESSION_TTL_SECONDS } from '../src/auth/session.js';
 import { createMemoryStore } from '../test-support/memory-store.js';
-import { request, createTestApp } from '../test-support/helpers.js';
+import { anonymous, request, createTestApp } from '../test-support/helpers.js';
 
 test('client history records actor, redacted changes, updates, and deletion', async () => {
   const app = createTestApp();
@@ -33,7 +32,7 @@ test('history attributes changes to the signed-in user', async () => {
   store.users.push(user);
   await store.createUserSession(user.id, hashSessionToken(token), SESSION_TTL_SECONDS);
   const app = createTestApp({ store });
-  const created = await supertest(app)
+  const created = await anonymous(app)
     .post('/v1/vendors')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Session Vendor' });

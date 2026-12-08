@@ -5,7 +5,7 @@
 // Environment: see support.mjs. The record edit and delete flows, and the public payment pages, are in records.test.mjs.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { baseUrl, errorAlerts, newContext, openLogin, openSignedIn, password, submitLogin, useBrowser } from './support.mjs';
+import { errorAlerts, goTo, newContext, openLogin, openSignedIn, password, submitLogin, useBrowser } from './support.mjs';
 
 const year = new Intl.DateTimeFormat('en-US', { timeZone: process.env.TZ || 'America/Chicago', year: 'numeric' }).format(new Date());
 
@@ -15,7 +15,7 @@ describe('authentication', () => {
   test('signed-out visitors are sent to the login page', async () => {
     const context = await newContext();
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/invoices`, { waitUntil: 'networkidle', timeout: 60000 });
+    await goTo(page, `/invoices`);
     assert.match(new URL(page.url()).pathname, /^\/login/);
     await context.close();
   });
@@ -72,7 +72,7 @@ describe('invoices', () => {
       invoiceUrl = `${response.url()}/${invoiceId}`;
 
       await page.waitForURL((url) => url.pathname === '/invoices', { timeout: 15000 });
-      await page.goto(`${baseUrl}/invoices/${invoiceUrl.split('/').pop()}`, { waitUntil: 'networkidle', timeout: 60000 });
+      await goTo(page, `/invoices/${invoiceUrl.split('/').pop()}`);
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.ok(await page.getByText(description).first().isVisible(), 'the line item is shown on the invoice');
     } finally {
@@ -103,7 +103,7 @@ describe('time tracking', () => {
       assert.match(entry.time, /^\d\d:\d\d$/, 'it is stamped with the time of day');
 
       await page.waitForURL((url) => url.pathname === '/time', { timeout: 15000 });
-      await page.goto(`${baseUrl}/time/${entry.id}`, { waitUntil: 'networkidle', timeout: 60000 });
+      await goTo(page, `/time/${entry.id}`);
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.ok(await page.getByText('1.50 hours (1h 30m)').first().isVisible(), 'the duration is shown as hours and as typed');
       assert.ok(await page.getByText('Unbillable').first().isVisible());
@@ -123,7 +123,7 @@ describe('time tracking', () => {
         assert.ok(await page.getByRole('link', { name, exact: true }).first().isVisible(), `the ${name} filter is shown`);
       }
       assert.ok(await page.getByRole('columnheader', { name: 'Time', exact: true }).isVisible(), 'entries show a time of day');
-      await page.goto(`${baseUrl}/time?status=open&billing=unbillable&client_id=1`, { waitUntil: 'networkidle', timeout: 60000 });
+      await goTo(page, `/time?status=open&billing=unbillable&client_id=1`);
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.ok(await page.getByText(/Showing .* only/).isVisible(), 'the client filter is explained');
     } finally {
@@ -165,7 +165,7 @@ describe('time tracking', () => {
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.equal(await page.locator('input[name="archive_time"]').isChecked(), true);
       assert.ok(await page.getByText(/Archive [\d.]+ h billable and [\d.]+ h unbillable time for Alpha Holdings/).isVisible());
-      await page.goto(`${baseUrl}/invoices/recurring/new`, { waitUntil: 'networkidle', timeout: 60000 });
+      await goTo(page, `/invoices/recurring/new`);
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.equal(await page.locator('input[name="archive_time"]').count(), 1);
     } finally {

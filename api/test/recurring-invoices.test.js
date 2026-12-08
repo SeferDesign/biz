@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import supertest from 'supertest';
 import { createApp } from '../src/routing/app.js';
 import { createMemoryStore } from '../test-support/memory-store.js';
+import { anonymous } from '../test-support/helpers.js';
 import {
   collectDueInvoiceRuns, firstInvoiceRunDate, nextInvoiceRunDate
 } from '../src/recurring/invoice-schedule.js';
@@ -14,7 +14,7 @@ const TOKEN = 'test-api-token';
 function setup() {
   const store = createMemoryStore();
   const app = createApp({ store, apiAccessToken: TOKEN, buildEnv: 'local' });
-  const api = (method, path) => supertest(app)[method](path).set('Authorization', `Bearer ${TOKEN}`);
+  const api = (method, path) => anonymous(app)[method](path).set('Authorization', `Bearer ${TOKEN}`);
   return { store, api };
 }
 

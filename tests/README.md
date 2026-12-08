@@ -22,7 +22,7 @@ tests that span the whole running application live here.
 | `ci.yml` | Every pull request, and called by `deploy.yml` | Lint and the CDK type-check, and `npm test` (with a MySQL service so the store contract tests run), as parallel jobs; the `check` job summarizes both |
 | `deploy.yml` | Push to `master` | `ci.yml` and an npm audit in parallel, then the deploy, then the release (see [operations.md](../docs/operations.md#releases-and-versions)) |
 | `cli.yml` | Pull requests and pushes that touch `cli/` | `cargo test`, clippy, and shellcheck on the install script |
-| `apple.yml` | Pull requests and pushes that touch `apple/` | On the `xcode-27` runner: `make check`, the unit tests on the Mac, and a Debug build for the iOS Simulator |
+| `apple.yml` | Pull requests and pushes that touch `apple/` | On the `xcode-27` runner, as two parallel jobs: `make check` and the unit tests on the Mac, and a Debug build for the iOS Simulator |
 | `e2e.yml` | Nightly and on demand | Starts the Docker stack, seeds it, and runs `tests/e2e/` |
 
 ## Store contract tests

@@ -22,6 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The Mac tests and the iOS build compile the same sources for different platforms and do not depend on each other, so they
+  # run as parallel jobs on separate runners instead of one after the other.
   test:
     # The app targets iOS 27 and macOS 27, so it needs the Xcode 27 image (macos-26 stops at Xcode 26).
     runs-on: xcode-27
@@ -42,6 +44,17 @@ jobs:
       # The Swift Testing suite, run on the Mac without signing.
       - name: Test
         run: make test-mac
+
+  build-ios:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v7
 
       # The tests build the macOS app only; this compiles the iPhone and iPad build too, so an iOS-only mistake fails the pull
       # request instead of the next install.

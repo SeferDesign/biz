@@ -2,6 +2,7 @@
 // Each suite calls `useBrowser()` at its top level, which registers the before and after hooks for that file.
 // Environment: E2E_BASE_URL (default https://biz.loc:9443), E2E_API_URL (default api.<host> of the base URL, plus /v1),
 // SEED_USER_EMAIL, SEED_USER_PASSWORD.
+/* global document -- the page function in waitForHydration runs in the browser */
 import { after, before } from 'node:test';
 import { chromium } from 'playwright-core';
 import { companyInfo } from '@seferbiz/company';
@@ -24,12 +25,20 @@ async function launch() {
   }
 }
 
-// The dev server compiles on demand, and submitting before the page has hydrated posts the form as a plain GET,
-// so wait for the page to settle first.
+// Waits until React has attached its handlers to every interactive element on the page. On the dev server a form submitted
+// before that posts as a plain GET, and the test then waits for a response that never comes. Checking for it directly is
+// much quicker than waiting for the network to go quiet, which costs at least half a second on every page.
+export async function waitForHydration(page) {
+  await page.waitForFunction(() => {
+    const reactKey = (node, prefix) => Object.getOwnPropertyNames(node).some((key) => key.startsWith(prefix));
+    return reactKey(document, '__reactContainer$')
+      && [...document.querySelectorAll('form, button, input, textarea, select')].every((element) => reactKey(element, '__reactProps$'));
+  }, null, { timeout: 60000 });
+}
+
 export async function openLogin(page) {
-  await page.goto(`${baseUrl}/login`, { waitUntil: 'networkidle', timeout: 60000 });
+  await goTo(page, '/login');
   await page.waitForSelector('input[name="email"]', { timeout: 15000 });
-  await page.waitForTimeout(500);
 }
 
 export async function submitLogin(page, loginPassword) {
@@ -72,11 +81,11 @@ export function useBrowser() {
   });
 }
 
-// Goes to a page and waits for it to settle. The extra pause is for hydration: on the dev server, a form submitted before
-// React has attached its handlers posts as a plain GET and the test waits for a response that never comes.
+// Goes to a page and waits for it to be ready to use. The dev server compiles a page on its first visit, so the first load of
+// each page can take several seconds.
 export async function goTo(page, path) {
-  await page.goto(`${baseUrl}${path}`, { waitUntil: 'networkidle', timeout: 60000 });
-  await page.waitForTimeout(500);
+  await page.goto(`${baseUrl}${path}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await waitForHydration(page);
 }
 
 // Opens a page as the signed-in user and returns it once the app has finished loading.
@@ -91,7 +100,7 @@ export async function openSignedIn(path) {
 export async function openSignedOut(path) {
   const context = await newContext();
   const page = await context.newPage();
-  await page.goto(`${baseUrl}${path}`, { waitUntil: 'networkidle', timeout: 60000 });
+  await goTo(page, path);
   return { context, page };
 }
 

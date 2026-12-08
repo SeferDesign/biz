@@ -1,8 +1,8 @@
-// Helpers shared by the API test files: an app wired to the in-memory store, and a supertest client that is already
-// authenticated with the static API access token.
-import supertest from 'supertest';
+// Helpers shared by the API test files: an app wired to the in-memory store, and an in-process client (test-support/http.js)
+// that is already authenticated with the static API access token.
 import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { createApp } from '../src/routing/app.js';
+import { client } from './http.js';
 import { createMemoryStore } from './memory-store.js';
 
 export const TEST_API_ACCESS_TOKEN = 'test-api-token';
@@ -20,10 +20,16 @@ export function encryptOtpSecret(secret, encryptionKey) {
   };
 }
 
+// A client for the app with no credentials, for tests of what an unauthenticated caller gets.
+export function anonymous(app) {
+  return client(app);
+}
+
+// A client that is already authenticated with the static API access token.
 export function request(app) {
-  const agent = supertest(app);
+  const agent = client(app);
   for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
-    const original = agent[method].bind(agent);
+    const original = agent[method];
     agent[method] = (...args) => original(...args).set('Authorization', `Bearer ${TEST_API_ACCESS_TOKEN}`);
   }
   return agent;
