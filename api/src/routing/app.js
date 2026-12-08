@@ -244,7 +244,7 @@ export function createApp({
     return res.status(401).json({ error: 'Unauthorized' });
   });
   // Remote MCP endpoint: reuses the authentication and rate limiting above.
-  app.use('/v1/mcp', createMcpHttpHandler({ apiUrl: mcpApiUrl, openApiDocument, resourceMetadataUrl: oauth.resourceMetadataUrl, scopesOf: (req) => req.authScopes }));
+  app.use('/v1/mcp', createMcpHttpHandler({ apiUrl: mcpApiUrl, resourceMetadataUrl: oauth.resourceMetadataUrl, scopesOf: (req) => req.authScopes }));
   app.use('/v1/oauth', oauth.protocol);
   app.use('/v1/auth/oauth', oauth.account);
   app.use('/v1/auth', createAuthRouter(store, {

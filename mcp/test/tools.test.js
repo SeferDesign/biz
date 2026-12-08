@@ -40,21 +40,18 @@ test('a full-access connection sees every tool, and a read-only one only the rea
   const full = await connect({ scopes: ['read', 'write'] });
   const fullNames = await names(full.client);
   assert.ok(tools.every((tool) => fullNames.includes(tool.name)));
-  assert.ok(fullNames.includes('biz_api_request') && fullNames.includes('biz_api_openapi'));
+  assert.equal(fullNames.length, tools.length);
   await full.close();
 
   const readOnly = await connect({ scopes: ['read'] });
   const readNames = await names(readOnly.client);
-  assert.deepEqual(readNames.filter((name) => !name.startsWith('biz_api')).sort(), toolsFor(['read']).map((tool) => tool.name).sort());
+  assert.deepEqual(readNames.sort(), toolsFor(['read']).map((tool) => tool.name).sort());
   for (const write of ['log_time', 'update_client', 'update_invoice', 'email_invoice', 'create_expense']) assert.ok(!readNames.includes(write), write);
-  const generic = (await readOnly.client.listTools()).tools.find((tool) => tool.name === 'biz_api_request');
-  assert.equal(generic.annotations.readOnlyHint, true);
-  assert.deepEqual(generic.inputSchema.properties.method.const ?? generic.inputSchema.properties.method.enum?.[0], 'GET');
   await readOnly.close();
 
   // The stdio server cannot know the token's scopes, so it offers everything and lets the API decide.
   const unknown = await connect({});
-  assert.equal((await names(unknown.client)).length, tools.length + 2);
+  assert.equal((await names(unknown.client)).length, tools.length);
   await unknown.close();
 });
 
@@ -154,12 +151,11 @@ test('an API error comes back as a readable error, with a hint when the connecti
   await readOnly.close();
 });
 
-test('the generic request tool is limited to GET for a read-only connection', async () => {
-  const { client, requests, close } = await connect({ scopes: ['read'] });
-  assert.equal((await client.callTool({ name: 'biz_api_request', arguments: { path: '/recurring-invoices' } })).isError, false);
-  assert.equal(requests[0].method, 'GET');
-  const refused = await client.callTool({ name: 'biz_api_request', arguments: { method: 'DELETE', path: '/clients/1' } }).catch(() => ({ isError: true }));
-  assert.equal(refused.isError, true);
-  assert.equal(requests.length, 1);
-  await close();
+test('there is no generic way to call the API: only the curated tools are offered', async () => {
+  for (const scopes of [['read'], ['read', 'write'], undefined]) {
+    const { client, close } = await connect({ scopes });
+    const listed = await names(client);
+    assert.ok(!listed.some((name) => name.startsWith('biz_api_')), JSON.stringify(scopes));
+    await close();
+  }
 });

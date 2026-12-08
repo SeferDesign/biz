@@ -8,8 +8,8 @@ BIZ_API_TOKEN=local-development-api-token \
 npm run mcp
 ```
 
-Set `BIZ_API_TOKEN` to an API key or bearer token. The server provides specific tools for the everyday jobs (below) and,
-for everything else, a generic `biz_api_request` tool and a `biz_api_openapi` tool for reading the API specification.
+Set `BIZ_API_TOKEN` to an API key or bearer token. The server provides specific tools for the everyday jobs (below), and
+nothing else: there is no generic "call any path" tool.
 
 ## Tools
 
@@ -33,17 +33,16 @@ API, which validates the values, enforces the token's scopes and records the cha
 
 The update tools take only the fields to change; for a field that can be cleared, send `null`. `replace_invoice_lines`
 replaces all of an invoice's lines, so it is flagged destructive, and `email_invoice` sends a real email, so it is flagged
-destructive and open-world: a client should ask before running either. There are no delete tools; deleting goes through
-`biz_api_request` (or the web app).
+destructive and open-world: a client should ask before running either.
 
-**Generic** (always listed): `biz_api_openapi` returns the API specification, and `biz_api_request` calls any path, for what the
-tools above do not cover (recurring invoices and expenses, templates, years, change history, and so on). It is marked as
-destructive, because it can do anything.
+**Not covered:** there are no delete tools, and nothing for recurring invoices and expenses, invoice templates, editing
+years, change history, Stripe or backups. Those are done in the web app (or the REST API directly). A job that comes up often
+enough gets its own tool in `mcp/src/tools.js`.
 
 ### Tools follow the token's scopes
 
 The remote endpoint knows the scopes of the key or OAuth token in use, so a **read-only** connection is only shown the read
-tools, and its `biz_api_request` is limited to `GET` and marked read-only. A connection with `write` sees everything. The stdio
+tools. A connection with `write` sees everything. The stdio
 server cannot know the scopes of `BIZ_API_TOKEN`, so it lists everything and the API refuses what the token may not do. If a
 write is refused, the tool says the connection is read-only and has to be reconnected with write access.
 
@@ -52,8 +51,7 @@ write is refused, the tool says the connection is read-only and has to be reconn
 The API also hosts the same tools as a remote, stateless Streamable HTTP MCP
 endpoint at `/v1/mcp` (for production, `https://api.biz.seferdesign.com/v1/mcp`).
 Send `Authorization: Bearer <API key>`; the key is forwarded to the API, so each
-client has exactly the access of its key. `biz_api_openapi` is served from the
-bundled spec, so it works in production builds too.
+client has exactly the access of its key.
 
 The URL is also shown under **Settings > Account > API Keys** in the web app, with a copy button.
 

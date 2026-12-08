@@ -10,7 +10,7 @@ function listen(server) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 }
 
-test('HTTP MCP forwards the caller bearer token to the API and serves the spec in-process', async () => {
+test('HTTP MCP forwards the caller bearer token to the API', async () => {
   const upstreamRequests = [];
   const upstream = http.createServer((req, res) => {
     upstreamRequests.push({ url: req.url, authorization: req.headers.authorization });
@@ -22,8 +22,7 @@ test('HTTP MCP forwards the caller bearer token to the API and serves the spec i
   const app = express();
   app.use(express.json());
   app.use('/v1/mcp', createMcpHttpHandler({
-    apiUrl: `http://127.0.0.1:${upstreamPort}/v1`,
-    openApiDocument: { openapi: '3.1.0' }
+    apiUrl: `http://127.0.0.1:${upstreamPort}/v1`
   }));
   const appServer = http.createServer(app);
   const appPort = await listen(appServer);
@@ -40,14 +39,12 @@ test('HTTP MCP forwards the caller bearer token to the API and serves the spec i
 
     const tools = await client.listTools();
     const toolNames = tools.tools.map((tool) => tool.name);
-    for (const name of ['biz_api_openapi', 'biz_api_request', 'list_clients', 'log_time', 'update_invoice']) assert.ok(toolNames.includes(name), name);
+    for (const name of ['list_clients', 'log_time', 'update_invoice']) assert.ok(toolNames.includes(name), name);
+    assert.ok(!toolNames.some((name) => name.startsWith('biz_api_')), 'there are no generic tools');
 
-    const result = await client.callTool({ name: 'biz_api_request', arguments: { path: '/clients' } });
-    assert.deepEqual(JSON.parse(result.content[0].text), { status: 200, data: [{ id: 1 }] });
-    assert.deepEqual(upstreamRequests, [{ url: '/v1/clients', authorization: 'Bearer caller-key' }]);
-
-    const spec = await client.callTool({ name: 'biz_api_openapi', arguments: {} });
-    assert.deepEqual(JSON.parse(spec.content[0].text), { openapi: '3.1.0' });
+    const result = await client.callTool({ name: 'get_client', arguments: { id: 1 } });
+    assert.deepEqual(JSON.parse(result.content[0].text), [{ id: 1 }]);
+    assert.deepEqual(upstreamRequests, [{ url: '/v1/clients/1', authorization: 'Bearer caller-key' }]);
     await client.close();
   } finally {
     appServer.close();

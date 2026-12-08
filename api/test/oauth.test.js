@@ -224,7 +224,7 @@ test('OAuth tokens are accepted by the MCP endpoint, which lists tools to match 
     .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })).body.result.tools.map((tool) => tool.name);
 
   const readOnly = await list((await connect()).tokens);
-  assert.ok(readOnly.includes('list_clients') && readOnly.includes('biz_api_openapi'));
+  assert.ok(readOnly.includes('list_clients') && readOnly.includes('search'));
   assert.ok(!readOnly.includes('log_time') && !readOnly.includes('update_client'));
 
   const readWrite = await list((await connect({ scope: 'read write', granted: ['read', 'write'] })).tokens);
