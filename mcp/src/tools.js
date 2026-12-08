@@ -98,8 +98,12 @@ export const tools = [
   },
   {
     name: 'list_invoices', access: 'read', annotations: read, title: 'List invoices',
-    description: 'List invoices across all clients, 25 per page by default. Each has its client, date, total, status (draft, sent or paid) and display number. Filter: "recent" (the default), "future" (scheduled), "inactive" (older, finished invoices) or "all".',
-    input: { ...page, filter: z.enum(['recent', 'future', 'inactive', 'all']).default('recent') },
+    description: 'List invoices across all clients, 25 per page by default. Each has its client, date, total, status (draft, sent or paid) and display number. Filter by date: "recent" (the default), "future" (scheduled), "inactive" (older, finished invoices) or "all". Optionally also filter by status (draft, sent or paid). Draft and sent invoices come first by invoice date, newest first, then paid invoices by paid date, newest first.',
+    input: {
+      ...page,
+      filter: z.enum(['recent', 'future', 'inactive', 'all']).default('recent'),
+      status: z.enum(['draft', 'sent', 'paid']).optional().describe('Only list invoices with this status')
+    },
     request: ({ filter, ...rest }) => ({ path: '/invoices', query: { ...rest, ...(filter === 'all' ? {} : { [filter]: true }) } })
   },
   {

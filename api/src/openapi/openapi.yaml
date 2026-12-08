@@ -595,9 +595,17 @@ paths:
           schema:
             type: boolean
           description: With paging, return invoices dated after today, soonest first.
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, sent, paid]
+          description: With paging, only return invoices with this status, combined with any date filter. Unpaid invoices (draft and sent) are listed first by invoice date, newest first, then paid invoices by paid date, newest first.
       responses:
         '200':
           description: Invoice list
+        '400':
+          description: Invalid pagination parameters or status
     post:
       summary: Create invoice
       requestBody:
