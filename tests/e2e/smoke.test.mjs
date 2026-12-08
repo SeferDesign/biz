@@ -61,6 +61,8 @@ describe('invoices', () => {
       const lines = page.locator('.invoice-line-editor');
       await lines.getByLabel('Description').first().fill(description);
       await lines.getByLabel('Amount').first().fill('12.34');
+      // The form archives the client's open time by default, and deleting the invoice afterwards would not bring it back.
+      await page.locator('input[name="archive_time"]').uncheck();
       const created = page.waitForResponse((response) => response.request().method() === 'POST' && /\/v1\/invoices$/.test(new URL(response.url()).pathname));
       await page.getByRole('button', { name: 'Create as draft' }).click();
       const response = await created;
