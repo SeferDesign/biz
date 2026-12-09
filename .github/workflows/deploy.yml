@@ -113,7 +113,9 @@ jobs:
   # deploy succeeded, so every tag is a version that really went out.
   release:
     needs: deploy
-    if: needs.deploy.outputs.release == 'true'
+    # A skipped job skips everything after it unless the condition says otherwise, and verify is skipped on the default
+    # branch (as deploy notes), so each job after deploy checks for cancellation and failure itself.
+    if: ${{ !cancelled() && !failure() && needs.deploy.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -133,6 +135,7 @@ jobs:
   # prebuilt_target in cli/install.sh. The Linux builds use the oldest runner image so they run on older glibc.
   cli-binaries:
     needs: [deploy, release]
+    if: ${{ !cancelled() && !failure() && needs.release.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
@@ -189,6 +192,7 @@ jobs:
   # apple/scripts/release_mac.sh and docs/apple.md. Until the signing secrets exist it does nothing but say so.
   mac-app:
     needs: [deploy, release]
+    if: ${{ !cancelled() && !failure() && needs.release.result == 'success' }}
     runs-on: xcode-27
     timeout-minutes: 45
     permissions:
@@ -197,7 +201,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # The team is no secret: it is in every signed copy of the app.
       DEVELOPMENT_TEAM: 62K6R35656
-      SIGNING_READY: ${{ secrets.DEVELOPER_ID_CERT_P12 != '' && secrets.DEVELOPER_ID_PROFILE != '' && secrets.ASC_KEY_P8 != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
+      SIGNING_READY: ${{ secrets.DEVELOPER_ID_CERT_P12 != '' && secrets.DEVELOPER_ID_CERT_PASSWORD != '' && secrets.DEVELOPER_ID_PROFILE != '' && secrets.ASC_KEY_P8 != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
     steps:
       - name: Check the signing secrets
         if: env.SIGNING_READY != 'true'
