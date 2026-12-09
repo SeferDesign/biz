@@ -45,6 +45,9 @@ impl Paths {
     pub fn release_check(&self) -> PathBuf {
         self.dir.join("release-check.json")
     }
+    pub fn settings(&self) -> PathBuf {
+        self.dir.join("settings.json")
+    }
     fn lock_file(&self, name: &str) -> PathBuf {
         self.dir.join(name)
     }
@@ -149,6 +152,17 @@ fn save_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 pub struct ReleaseCheck {
     pub checked_at: i64,
     pub latest: Option<String>,
+    /// When biz last started an automatic update in the background (Unix seconds), so it tries at most now and then.
+    #[serde(default)]
+    pub auto_update_at: i64,
+}
+
+/// Choices that belong to this computer rather than to a login, so they survive `biz logout`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Settings {
+    /// Install a newer release in the background when biz notices one. Off unless you turn it on with `biz autoupdate on`.
+    #[serde(default)]
+    pub auto_update: bool,
 }
 
 /// What the last sync agreed on, plus changes made since that the CSV alone cannot show (when you edited or removed an
@@ -190,6 +204,13 @@ pub fn load_release_check(paths: &Paths) -> Result<ReleaseCheck> {
 pub fn save_release_check(paths: &Paths, check: &ReleaseCheck) -> Result<()> {
     paths.ensure_dir()?;
     save_json(&paths.release_check(), check)
+}
+pub fn load_settings(paths: &Paths) -> Result<Settings> {
+    load_json(&paths.settings())
+}
+pub fn save_settings(paths: &Paths, settings: &Settings) -> Result<()> {
+    paths.ensure_dir()?;
+    save_json(&paths.settings(), settings)
 }
 pub fn load_clients(paths: &Paths) -> Result<Vec<Client>> {
     load_json(&paths.clients())

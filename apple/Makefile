@@ -2,7 +2,7 @@ PROJECT := SeferBiz.xcodeproj
 SCHEME  := SeferBiz
 export DEVICE_ID SIMULATOR_ID
 
-.PHONY: help beta beta-ios beta-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+.PHONY: help beta beta-ios beta-mac release-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
 
 help:
 	@printf '%s\n' \
@@ -20,7 +20,8 @@ help:
 		'make test            Run the unit tests on the Mac (make test-ios runs them in the configured simulator)' \
 		'make beta            Archive and upload the iOS and macOS builds to TestFlight (one shared build number)' \
 		'make beta-ios        Archive and upload the iPhone and iPad build to TestFlight' \
-		'make beta-mac        Archive and upload the Mac build to TestFlight'
+		'make beta-mac        Archive and upload the Mac build to TestFlight' \
+		'make release-mac     Build the downloadable Mac app (Developer ID, notarized) and its update feed into build/release/'
 
 beta:
 	@export BETA_BUILD_NUMBER=$${BETA_BUILD_NUMBER:-$$(date -u +%y%m%d%H%M)}; status=0; \
@@ -33,6 +34,9 @@ beta-ios:
 
 beta-mac:
 	bash ./scripts/beta.sh macos
+
+release-mac:
+	bash ./scripts/release_mac.sh
 
 install:
 	@status=0; \
@@ -80,6 +84,7 @@ check:
 	bash -n scripts/load_env.sh
 	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
+	bash -n scripts/release_mac.sh
 	python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" scripts/dev_simulator.py
 	git diff --check
 
