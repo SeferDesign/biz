@@ -234,6 +234,15 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/cert.p12"
+          # The runner does not trust a Developer ID certificate without Apple's intermediate, which it may not have (and
+          # then Xcode reports no certificate "with a private key"). Both generations, as the certificate may be from either.
+          for ca in DeveloperIDCA DeveloperIDG2CA; do
+            curl -fsSL "https://www.apple.com/certificateauthority/$ca.cer" -o "$RUNNER_TEMP/$ca.cer"
+            security import "$RUNNER_TEMP/$ca.cer" -k "$keychain" >/dev/null
+          done
+          # Fails here, plainly, if the certificate still cannot sign.
+          security find-identity -v -p codesigning "$keychain" | tee "$RUNNER_TEMP/identities.txt"
+          grep -q '"Developer ID Application: ' "$RUNNER_TEMP/identities.txt" || { echo "::error::No valid Developer ID Application identity in the signing keychain."; exit 1; }
 
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
