@@ -22,6 +22,10 @@ and fails if a time field is ever added to what a link exposes.
   pages), the client page (open billable, open unbillable, and archived time, plus the client's time settings), the
   invoice form (the **Logged time** checkbox, and a first "Hourly Work" line for the client's open billable time), the
   recurring invoice form, and the command palette (**Log time**, quick views, and time entries in search).
+- **Log time page:** below the form, a table of all **open time** (not yet archived on an invoice): one row per client with
+  billable hours (in bold), unbillable hours and a total, and a totals row. The Apple app's **Log Time** sheet shows the
+  same table. It reads `GET /v1/time-entries/summary`; the `biz summary` command and the MCP `get_time_summary` tool give
+  the same figures.
 - **Charts:** **Time > Charts** (`/time/charts`) shows what you logged as a GitHub-style **calendar**, a stacked
   **timeline** (by day, week, or month), a per-**client** breakdown, and a **weekday** profile. Pick a period (30 days to all
   time, or any from/to dates), any number of clients (none means all), and billable or unbillable time. Filters live in the
