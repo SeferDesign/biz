@@ -14,6 +14,7 @@ struct TimeEntryFormView: View {
     let target: TimeEntryFormTarget
 
     @State private var clients: [Client] = []
+    @State private var openTime: [TimeSummary] = []
     @State private var loadError: String?
     @State private var clientId: Int?
     @State private var date: Date
@@ -80,9 +81,46 @@ struct TimeEntryFormView: View {
                     Text("\(client.displayName)’s time is usually unbillable.")
                 }
             }
+
+            if target.entry == nil { openTimeSection }
         }
         .task { await loadClients() }
         .onChange(of: clientId) { applyClientDefault() }
+    }
+
+    /// All open time (not yet archived on an invoice): one row per client with billable (bold) and unbillable hours, and totals.
+    @ViewBuilder private var openTimeSection: some View {
+        let rows = openTime.filter { $0.openBillableMinutes + $0.openUnbillableMinutes > 0 }
+        if !rows.isEmpty {
+            let billable = rows.reduce(0) { $0 + $1.openBillableMinutes }
+            let unbillable = rows.reduce(0) { $0 + $1.openUnbillableMinutes }
+            Section {
+                HStack {
+                    Text("Client").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Billable").fontWeight(.bold).frame(minWidth: 56, alignment: .trailing)
+                    Text("Unbillable").frame(minWidth: 56, alignment: .trailing)
+                }
+                .font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                ForEach(rows) { row in
+                    openTimeRow(row.clientName ?? "Client \(row.clientId)", billable: row.openBillableMinutes, unbillable: row.openUnbillableMinutes)
+                }
+                openTimeRow("Total", billable: billable, unbillable: unbillable).fontWeight(.semibold)
+            } header: {
+                Text("Open time (hours)")
+            } footer: {
+                Text("Billable and unbillable time not yet archived on an invoice.")
+            }
+        }
+    }
+
+    private func openTimeRow(_ name: String, billable: Int, unbillable: Int) -> some View {
+        HStack {
+            Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            Text(Format.hours(billable)).fontWeight(.bold).monospacedDigit().frame(minWidth: 56, alignment: .trailing)
+            Text(Format.hours(unbillable)).monospacedDigit().frame(minWidth: 56, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(Format.hours(billable)) billable hours, \(Format.hours(unbillable)) unbillable hours")
     }
 
     private func loadClients() async {
@@ -91,6 +129,7 @@ struct TimeEntryFormView: View {
             let all: [Client] = try await api.get("/clients")
             clients = all.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
             applyClientDefault()
+            if target.entry == nil { openTime = (try? await api.get("/time-entries/summary")) ?? [] }
         } catch APIError.unauthorized {
             session.signOut()
         } catch is CancellationError {
