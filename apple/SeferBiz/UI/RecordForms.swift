@@ -99,6 +99,7 @@ struct ClientFormView: View {
 
     @State private var values: ClientInput
     @State private var emailsText: String
+    @State private var people: [KeyPersonDraft]
     @State private var rateText: String
 
     init(target: FormTarget<Client>) {
@@ -126,6 +127,7 @@ struct ClientFormView: View {
         // The three accounting columns read as one field; the legacy single `email` is left alone.
         _emailsText = State(initialValue: [target.record?.emailAccounting, target.record?.emailAccounting2, target.record?.emailAccounting3]
             .compactMap { $0?.nilIfBlank }.joined(separator: ", "))
+        _people = State(initialValue: (target.record?.keyPeople ?? []).map(KeyPersonDraft.init))
         _rateText = State(initialValue: NumberInput.plain(target.record?.currentrate))
     }
 
@@ -135,7 +137,7 @@ struct ClientFormView: View {
 
     var body: some View {
         FormSheet(title: target.record == nil ? "New Client" : "Edit Client", saveLabel: target.record == nil ? "Add Client" : "Save Changes",
-                  canSave: values.name.nilIfBlank != nil && emails.error == nil && rateIsValid, save: save) {
+                  canSave: values.name.nilIfBlank != nil && emails.error == nil && rateIsValid && people.allValid, save: save) {
             Section("Main info") {
                 ClientPicker(title: "Parent client", selection: $values.parentId, noneLabel: "None", excluding: target.record?.id)
                 TextField("Company name", text: $values.name)
@@ -158,6 +160,37 @@ struct ClientFormView: View {
                 } else {
                     Text("Up to three, separated by commas. The first is the billing email.").font(.footnote).foregroundStyle(.secondary)
                 }
+            }
+            Section {
+                ForEach($people) { $person in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Person \((people.firstIndex(where: { $0.id == person.id }) ?? 0) + 1)").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Remove", role: .destructive) { people.removeAll { $0.id == person.id } }
+                                .font(.caption)
+                                .buttonStyle(.borderless)
+                        }
+                        TextField("Name", text: $person.name)
+                        TextField("Email (optional)", text: $person.email)
+                            #if os(iOS)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .autocorrectionDisabled()
+                        Toggle("Include on invoice emails", isOn: $person.includeOnInvoices)
+                        if !person.isBlank, let problem = person.problem {
+                            Text(problem).font(.footnote).foregroundStyle(Theme.danger)
+                        }
+                    }
+                }
+                if people.count < KeyPersonDraft.limit {
+                    Button { people.append(KeyPersonDraft()) } label: { Label("Add Person", systemImage: "plus.circle") }
+                }
+            } header: {
+                Text("Key people")
+            } footer: {
+                Text("People at the client. Those included on invoice emails are copied on every invoice sent to this client.")
             }
             Section("Payment terms") {
                 NumberField(title: "Hourly rate", text: $rateText)
@@ -188,6 +221,7 @@ struct ClientFormView: View {
         var body = values
         body.name = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
         body.accountingEmails = emails.emails
+        body.keyPeople = people.filled.map(\.person)
         body.currentrate = rateText.nilIfBlank == nil ? nil : rate
         if let client = target.record {
             try await api.writeData("PATCH", "/clients/\(client.id)", body: body)

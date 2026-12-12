@@ -6,7 +6,7 @@ const booleanFields = new Set(['active', 'archive_time', 'archive_time_on_invoic
 export const historyFields = {
   client: ['parent_id', 'name', 'contact', 'site_url', 'logo', 'address1', 'address2', 'zipcode', 'city', 'state',
     'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
-    'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable', 'archive_time_on_invoice'],
+    'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable', 'archive_time_on_invoice', 'key_people'],
   invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency', 'scheduled_date', 'scheduled_time'],
   invoiceLine: ['description', 'hours', 'rate', 'total', 'hourly', 'discount'],
   expense: ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'],

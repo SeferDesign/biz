@@ -1,5 +1,5 @@
 import { businessDate } from '../../date.js';
-import { snapshotTables, snapshotColumns, normalizeYear } from './shared.js';
+import { snapshotTables, snapshotColumns, normalizeYear, normalizeClient } from './shared.js';
 
 export const listingsMethods = {
   async getSnapshot(selection = snapshotTables) {
@@ -26,7 +26,7 @@ export const listingsMethods = {
       query('years', `SELECT ${snapshotColumns('years', selection.years)} FROM years ORDER BY year DESC`)
     ]);
     return {
-      clients: clients[0],
+      clients: clients[0].map(normalizeClient),
       invoices: invoices[0],
       lines: lines[0],
       expenses: expenses[0],
@@ -52,7 +52,7 @@ export const listingsMethods = {
           COALESCE(invoice_activity.last_invoice_created_at, '1970-01-01 00:00:00')
         ) DESC, c.id DESC LIMIT ? OFFSET ?`, [pageSize, offset])
     ]);
-    return { items: rows, total: Number(countRows[0].total) };
+    return { items: rows.map(normalizeClient), total: Number(countRows[0].total) };
   },
 
   // status narrows to one of draft, sent or paid (paid is the paid flag or the paid status), on top of the date filter.
@@ -85,7 +85,7 @@ export const listingsMethods = {
         FROM invoices LEFT JOIN clients ON clients.id = invoices.client_id
         ${where} ORDER BY ${order} LIMIT ? OFFSET ?`, [...values, pageSize, offset])
     ]);
-    return { items: rows, total: Number(countRows[0].total) };
+    return { items: rows.map(normalizeClient), total: Number(countRows[0].total) };
   },
 
   async listExpenses({ pageSize, offset, filter }) {
@@ -111,7 +111,7 @@ export const listingsMethods = {
         FROM expenses LEFT JOIN vendors ON vendors.id = expenses.vendor_id
         ${where} ORDER BY expenses.date ${order}, expenses.id ${order} LIMIT ? OFFSET ?`, [...values, pageSize, offset])
     ]);
-    return { items: rows, total: Number(countRows[0].total) };
+    return { items: rows.map(normalizeClient), total: Number(countRows[0].total) };
   },
 
   async listVendors({ pageSize, offset }) {
@@ -126,6 +126,6 @@ export const listingsMethods = {
         ORDER BY LOWER(REGEXP_REPLACE(vendors.name, '^(the|a|an)[[:space:]]+', '')), vendors.id
         LIMIT ? OFFSET ?`, [today, pageSize, offset])
     ]);
-    return { items: rows, total: Number(countRows[0].total) };
+    return { items: rows.map(normalizeClient), total: Number(countRows[0].total) };
   },
 };

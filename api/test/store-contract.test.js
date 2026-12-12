@@ -303,6 +303,22 @@ for (const backend of backends) {
       assert.deepEqual(ids(again), ids(changes));
     });
 
+    test('a client\'s key people round-trip as a list, and a client without any has an empty list', async () => {
+      const plain = await newClient();
+      assert.deepEqual((await store.getClient(plain.id)).key_people ?? [], []);
+      const people = [
+        { name: 'Dana', email: 'dana@example.test', include_on_invoices: true },
+        { name: 'Sam', email: null, include_on_invoices: false }
+      ];
+      const client = await newClient({ key_people: people });
+      assert.deepEqual((await store.getClient(client.id)).key_people, people);
+      const updated = await store.updateClient(client.id, { key_people: [people[1]] });
+      assert.deepEqual(updated.key_people, [people[1]]);
+      assert.deepEqual((await store.getClient(client.id, ['id', 'key_people'])).key_people, [people[1]]);
+      assert.deepEqual((await store.listClients({ pageSize: 500, offset: 0 })).items.find((item) => item.id === client.id).key_people, [people[1]]);
+      assert.deepEqual((await store.getSnapshot({ clients: true })).clients.find((item) => item.id === client.id).key_people, [people[1]]);
+    });
+
     test('invoices keep their lines, report paid status, and can be paid only once', async () => {
       const client = await newClient();
       const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 250 });

@@ -13,6 +13,7 @@ import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
 import { formatEmails, parseEmails } from '../lib/emails.js';
+import { blankKeyPerson, isBlankKeyPerson, keyPeopleError, keyPeoplePayload, keyPeopleRows, keyPersonProblem, maxKeyPeople } from '../lib/key-people.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Skeleton } from './ui/skeleton.js';
@@ -25,6 +26,7 @@ const recordPlaceholderPattern = /:(id|year)\b/g;
 function initialValue(field, initialValues) {
   const value = initialValues[field.name] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '');
   if (field.type === 'duration') return formatDuration(value);
+  if (field.type === 'people') return keyPeopleRows(initialValues[field.name]);
   if (field.type === 'emails') return formatEmails(field.targets.map((target) => initialValues[target]));
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
@@ -143,6 +145,7 @@ export default function RecordForm({ title, description, fields, initialValues =
       }
       if (field.type === 'checkbox') return [field.name, Boolean(value)];
       if (field.type === 'months') return [field.name, value.map(Number)];
+      if (field.type === 'people') return [field.name, keyPeoplePayload(value)];
       if (field.type === 'duration') return [field.name, parseDuration(value)];
       if (field.type === 'number') return [field.name, value === '' ? null : Number(value) / (field.multiplier || 1)];
       if (field.type === 'relation') return [field.name, value === '' ? null : Number(value)];
@@ -171,6 +174,13 @@ export default function RecordForm({ title, description, fields, initialValues =
       const { error: emailError } = parseEmails(values[field.name], field.targets.length);
       if (emailError) {
         setError(`${field.label}: ${emailError}`);
+        return;
+      }
+    }
+    for (const field of fields.filter((item) => item.type === 'people')) {
+      const peopleError = keyPeopleError(values[field.name]);
+      if (peopleError) {
+        setError(`${field.label}: ${peopleError}`);
         return;
       }
     }
@@ -395,6 +405,27 @@ export default function RecordForm({ title, description, fields, initialValues =
             />
             {field.helpText && <span className="form-help">{field.helpText}</span>}
           </div>
+        ) : field.type === 'people' ? (
+          <fieldset className="form-field form-field-wide key-people-editor" key={field.name}>
+            <legend className="form-label">{field.label}</legend>
+            {values[field.name].map((person, personIndex) => {
+              const problem = isBlankKeyPerson(person) ? null : keyPersonProblem(person);
+              const update = (changes) => setField(field.name, values[field.name].map((item, itemIndex) => (itemIndex === personIndex ? { ...item, ...changes } : item)));
+              return (
+                <div className="key-person-row" key={personIndex}>
+                  <label><span>Name</span><Input value={person.name} onChange={(event) => update({ name: event.target.value })} /></label>
+                  <label><span>Email (optional)</span><Input type="email" value={person.email} onChange={(event) => update({ email: event.target.value })} /></label>
+                  <label className="checkbox-control key-person-include"><input type="checkbox" checked={person.include_on_invoices} onChange={(event) => update({ include_on_invoices: event.target.checked })} /><span>Include on invoice emails</span></label>
+                  <Button className="md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove key person ${personIndex + 1}`} title="Remove key person" onClick={() => setField(field.name, values[field.name].filter((_, itemIndex) => itemIndex !== personIndex))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
+                  {problem && <p className="key-person-problem" role="alert">{problem}</p>}
+                </div>
+              );
+            })}
+            {values[field.name].length < maxKeyPeople && (
+              <Button className="md:justify-self-start" variant="secondary" type="button" onClick={() => setField(field.name, [...values[field.name], blankKeyPerson()])}><Plus className="size-4" aria-hidden="true" />Add person</Button>
+            )}
+            {field.helpText && <span className="form-help">{field.helpText}</span>}
+          </fieldset>
         ) : (
           <label className={`form-field${field.wide ? ' form-field-wide' : ''}`} key={field.name}>
             <span className="form-label">{field.label}{isFieldRequired(field) && <span className="required-mark"> *</span>}</span>

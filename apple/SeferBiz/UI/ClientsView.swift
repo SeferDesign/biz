@@ -114,6 +114,14 @@ private struct ClientDetailContent: View {
                         }
                     }
                 }
+                ForEach(Array((client.keyPeople ?? []).enumerated()), id: \.offset) { _, person in
+                    LabeledContent(person.name) {
+                        VStack(alignment: .trailing) {
+                            if let email = person.email?.nilIfBlank { Text(email).textSelection(.enabled) }
+                            if person.includeOnInvoices { Text("On invoice emails").font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
                 if let site = client.siteUrl?.nilIfBlank {
                     LabeledContent("Website") { if let url = URL(string: site) { Link(site, destination: url) } else { Text(site) } }
                 }

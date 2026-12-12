@@ -57,6 +57,13 @@ struct ModelTests {
         #expect(client.accountingEmails == ["a@x.example", "b@x.example"])
     }
 
+    @Test func clientKeyPeople() throws {
+        let client: Client = try decode(#"{"id": 1, "key_people": [{"name": "Dana", "email": "d@x.example", "include_on_invoices": true}, {"name": "Sam", "email": null, "include_on_invoices": false}]}"#)
+        #expect(client.keyPeople == [KeyPerson(name: "Dana", email: "d@x.example", includeOnInvoices: true), KeyPerson(name: "Sam", email: nil, includeOnInvoices: false)])
+        let portal: Client = try decode(#"{"id": 2, "name": "Alpha"}"#)
+        #expect(portal.keyPeople == nil)
+    }
+
     @Test func serverAddressesAreNormalized() {
         #expect(AppSession.normalizedURL("api.biz.example/v1/")?.absoluteString == "https://api.biz.example")
         #expect(AppSession.normalizedURL("https://api.biz.loc:9443")?.port == 9443)

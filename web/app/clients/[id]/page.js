@@ -77,6 +77,14 @@ export default async function ClientDetailPage({ params, searchParams }) {
     <div key={email}>{email}{index === 0 && accountingEmails.length > 1 && <span className="font-normal text-muted-foreground"> · billing</span>}</div>
   )) : null;
   const internal = (items) => (accessToken ? [] : items);
+  // Key people are internal: the client portal never gets them. Each person's email, and whether they are copied on invoices.
+  const keyPeople = (Array.isArray(client.key_people) ? client.key_people : []).map((person, index) => [
+    person.name,
+    <div key={index}>
+      {person.email ? <a href={`mailto:${person.email}`}>{person.email}</a> : <span className="text-muted-foreground">No email</span>}
+      {person.include_on_invoices && <span className="font-normal text-muted-foreground"> · on invoice emails</span>}
+    </div>
+  ]);
   // The same groups as the edit form.
   const sections = [
     { title: 'Main info', items: [
@@ -92,6 +100,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
       ...internal(client.international ? [['International client', 'Yes']] : []),
       ...internal(client.intinfo ? [['International billing information', client.intinfo]] : [])
     ] },
+    ...(keyPeople.length ? [{ title: 'Key people', items: keyPeople }] : []),
     { title: accessToken ? 'Balance' : 'Payment terms', items: [
       ...internal([
         ['Hourly rate', client.currentrate ? formatMoney(client.currentrate) : emptyValue],

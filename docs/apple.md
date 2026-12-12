@@ -20,7 +20,7 @@ Online only (there is no offline queue; the `biz` command is the offline way to 
 - **Triage:** dismiss an item on the Overview, and **Restore** all dismissed items.
 - **Expenses, vendors, clients, years, invoice templates:** add and edit (New buttons on the lists, **Edit** on each
   record, **New Expense** on a vendor, and tapping a template). Each form follows the web app's form for that record
-  (`web/lib/record-fields.js`): a client has its three accounting emails in one field, payment terms and method, the time
+  (`web/lib/record-fields.js`): a client has its three accounting emails in one field, its key people (name, optional email, and whether they are copied on invoice emails), payment terms and method, the time
   options and the address; a year takes its tax rate as a percentage, an annual goal and twelve monthly goals; a template
   can be for every client or one. - **Invoices:** **New Invoice** (the Invoices list, or on a client) and **Edit**. Client, date, description (with an
   **Insert Template** menu), line items (hours times rate is worked out; or type an amount), currency, and for a new one whether

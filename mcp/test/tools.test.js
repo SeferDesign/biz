@@ -88,6 +88,7 @@ const calls = [
   ['update_time_entry', { id: 7, minutes: 45, billable: false }, 'PATCH', '/v1/time-entries/7', { minutes: 45, billable: false }],
   ['create_client', { name: 'Acme', payment_terms: 'Net 30' }, 'POST', '/v1/clients', { name: 'Acme', payment_terms: 'Net 30' }],
   ['update_client', { id: 2, currentrate: 150, email_accounting: null }, 'PATCH', '/v1/clients/2', { currentrate: 150, email_accounting: null }],
+  ['update_client', { id: 2, key_people: [{ name: 'Dana', email: 'dana@acme.example', include_on_invoices: true }, { name: 'Sam' }] }, 'PATCH', '/v1/clients/2', { key_people: [{ name: 'Dana', email: 'dana@acme.example', include_on_invoices: true }, { name: 'Sam' }] }],
   ['create_vendor', { name: 'Figma', category: 'Software' }, 'POST', '/v1/vendors', { name: 'Figma', category: 'Software' }],
   ['update_vendor', { id: 6, notes: null }, 'PATCH', '/v1/vendors/6', { notes: null }],
   ['create_expense', { name: 'Domain', vendor_id: 6, date: '2026-03-01', cost: 12.5 }, 'POST', '/v1/expenses', { name: 'Domain', vendor_id: 6, date: '2026-03-01', cost: 12.5 }],

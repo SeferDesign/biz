@@ -1756,6 +1756,21 @@ components:
           type: boolean
           default: false
           description: On create, archive all of the client's open time entries, billable or not, on this invoice. Deleting the invoice reopens them.
+    KeyPerson:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        include_on_invoices:
+          type: boolean
+          default: false
+          description: Copy this person (CC) on the client's invoice emails. Needs an email.
     ClientInput:
       type: object
       required:
@@ -1768,6 +1783,13 @@ components:
         email_accounting:
           type: string
           format: email
+        key_people:
+          type: array
+          nullable: true
+          maxItems: 25
+          description: The client's key people, replacing the whole list. Send null or an empty list to clear it. Each person who opts in with include_on_invoices is copied (CC) on this client's invoice emails.
+          items:
+            $ref: '#/components/schemas/KeyPerson'
         site_url:
           type: string
           format: uri
@@ -2006,6 +2028,11 @@ components:
           type: string
         email:
           type: string
+        key_people:
+          type: array
+          description: Not included in the client portal view.
+          items:
+            $ref: '#/components/schemas/KeyPerson'
         payment_terms:
           type: string
           enum: [Net 15, Net 30, Net 60, Net 90]

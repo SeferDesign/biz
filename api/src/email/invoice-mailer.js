@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { createInvoicePdf } from '../pdf/invoice-pdf.js';
+import { keyPeopleInvoiceEmails } from '../key-people.js';
 import { companyEmailFrom, companyInfo, displayId, displayIdNumber, formatMailingAddress } from '@seferbiz/company';
 
 let transporter;
@@ -26,6 +27,15 @@ function getTransporter() {
 export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
   const recipient = client.email || client.email_accounting;
   if (!recipient) throw new Error('The client does not have a billing email address');
+  // The billing address and the extra accounting addresses, then each key person who opted in; nobody twice.
+  const copied = [];
+  const addressed = new Set([recipient.toLowerCase()]);
+  for (const address of [client.email_accounting_2, client.email_accounting_3, ...keyPeopleInvoiceEmails(client)]) {
+    if (address && !addressed.has(address.toLowerCase())) {
+      addressed.add(address.toLowerCase());
+      copied.push(address);
+    }
+  }
   const ownerContact = `${companyInfo.personMain.first_name} ${companyInfo.personMain.last_name} <${companyInfo.personMain.email}>`;
 
   const total = Number(invoice.cost ?? invoice.total ?? 0).toFixed(2);
@@ -71,7 +81,7 @@ export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
     from: process.env.SMTP_FROM || companyEmailFrom,
     to: recipient,
     replyTo: ownerContact,
-    cc: [client.email_accounting_2, client.email_accounting_3].filter(Boolean),
+    cc: copied,
     bcc: [ownerContact],
     subject: `${process.env.NODE_ENV === 'development' ? 'DEV - ' : ''}Invoice from ${companyInfo.name}`,
     text,

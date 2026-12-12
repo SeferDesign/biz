@@ -15,11 +15,11 @@ test('client settings are on unless explicitly off', () => {
   for (const value of [false, 0, '0']) assert.equal(settingOn(value), false, String(value));
 });
 
-test('the client form is grouped into main info, payment terms, time options, and address, in that order', () => {
+test('the client form is grouped into main info, key people, payment terms, time options, and address, in that order', () => {
   const fields = clientFields(clients);
   assert.ok(fields.every((field) => field.section), 'every field belongs to a section');
   const order = [...new Set(fields.map((field) => field.section))];
-  assert.deepEqual(order, ['Main info', 'Payment terms', 'Time options', 'Address']);
+  assert.deepEqual(order, ['Main info', 'Key people', 'Payment terms', 'Time options', 'Address']);
   // Sections are contiguous, so the form shows each heading once.
   assert.deepEqual(fields.map((field) => field.section).filter((section, index, all) => section !== all[index - 1]), order);
   const names = (section) => fields.filter((field) => field.section === section).map((field) => field.name);
@@ -31,6 +31,13 @@ test('the client form is grouped into main info, payment terms, time options, an
     assert.equal(field.type, 'checkbox');
     assert.equal(field.defaultValue, true);
   }
+});
+
+test('key people are one list field in their own section', () => {
+  const field = clientFields(clients).find((candidate) => candidate.name === 'key_people');
+  assert.equal(field.type, 'people');
+  assert.equal(field.section, 'Key people');
+  assert.deepEqual(field.defaultValue, []);
 });
 
 test('the three accounting email columns are one field: the first is the billing email', () => {
