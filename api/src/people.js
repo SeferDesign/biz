@@ -65,11 +65,14 @@ const trimmed = (value) => String(value ?? '').trim();
 // The part before the @, which is all the name there is to go on for an address that never had one.
 const nameFromEmail = (email) => trimmed(email.split('@')[0]) || email;
 
+// Contact fields that were filled in with "no value" text, which must not become someone's name.
+const placeholderContact = /^(n\/?a|none|no contact|tbd|unknown|[-.?]+)$/i;
+
 // A client's people as the old fields describe them: accounting email 1 belongs to the contact (named by it), emails 2 and 3
 // are named after their addresses, and everyone with an address is included on invoices, as they were. A contact with no
 // email 1 becomes a person with no address. Used by the migration and the demo and imported data.
 export function peopleFromLegacy(client) {
-  const contact = trimmed(client.contact);
+  const contact = placeholderContact.test(trimmed(client.contact)) ? '' : trimmed(client.contact);
   const people = [];
   const seen = new Set();
   if (contact && !trimmed(client.email_accounting)) people.push({ name: contact, email: null, include_on_invoices: false });

@@ -27,6 +27,13 @@ test('migrating handles a missing contact, a missing first email, repeats, and n
   assert.equal(peopleFromLegacy({ email_accounting: '@x.example' })[0].name, '@x.example');
 });
 
+test('a placeholder contact such as N/A is not a name', () => {
+  assert.deepEqual(peopleFromLegacy({ contact: 'N/A' }), []);
+  assert.deepEqual(peopleFromLegacy({ contact: ' n/a ', email_accounting: 'billing@x.example' }), [{ name: 'billing', email: 'billing@x.example', include_on_invoices: true }]);
+  for (const contact of ['NA', 'None', 'TBD', '-', '--', '?', 'No contact']) assert.deepEqual(peopleFromLegacy({ contact }), [], contact);
+  assert.equal(peopleFromLegacy({ contact: 'Nate' }).length, 1);
+});
+
 test('the legacy columns mirror the first three included addresses', () => {
   assert.deepEqual(legacyEmailColumns([
     { name: 'A', email: 'a@x.example', include_on_invoices: false },
