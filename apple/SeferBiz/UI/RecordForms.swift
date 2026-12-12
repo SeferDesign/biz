@@ -99,7 +99,7 @@ struct ClientFormView: View {
 
     @State private var values: ClientInput
     @State private var emailsText: String
-    @State private var people: [KeyPersonDraft]
+    @State private var people: [PersonDraft]
     @State private var rateText: String
 
     init(target: FormTarget<Client>) {
@@ -127,7 +127,7 @@ struct ClientFormView: View {
         // The three accounting columns read as one field; the legacy single `email` is left alone.
         _emailsText = State(initialValue: [target.record?.emailAccounting, target.record?.emailAccounting2, target.record?.emailAccounting3]
             .compactMap { $0?.nilIfBlank }.joined(separator: ", "))
-        _people = State(initialValue: (target.record?.keyPeople ?? []).map(KeyPersonDraft.init))
+        _people = State(initialValue: (target.record?.people ?? []).map(PersonDraft.init))
         _rateText = State(initialValue: NumberInput.plain(target.record?.currentrate))
     }
 
@@ -184,11 +184,11 @@ struct ClientFormView: View {
                         }
                     }
                 }
-                if people.count < KeyPersonDraft.limit {
-                    Button { people.append(KeyPersonDraft()) } label: { Label("Add Person", systemImage: "plus.circle") }
+                if people.count < PersonDraft.limit {
+                    Button { people.append(PersonDraft()) } label: { Label("Add Person", systemImage: "plus.circle") }
                 }
             } header: {
-                Text("Key people")
+                Text("People")
             } footer: {
                 Text("People at the client. Those included on invoice emails are copied on every invoice sent to this client.")
             }
@@ -221,7 +221,7 @@ struct ClientFormView: View {
         var body = values
         body.name = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
         body.accountingEmails = emails.emails
-        body.keyPeople = people.filled.map(\.person)
+        body.people = people.filled.map(\.person)
         body.currentrate = rateText.nilIfBlank == nil ? nil : rate
         if let client = target.record {
             try await api.writeData("PATCH", "/clients/\(client.id)", body: body)

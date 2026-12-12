@@ -105,26 +105,26 @@ test('resource lists support pagination without changing unpaged responses', asy
   assert.equal((await request(app).get('/v1/invoices?page=0')).status, 400);
 });
 
-test('a client keeps a list of key people, which the API validates and cleans', async () => {
+test('a client keeps a list of people, which the API validates and cleans', async () => {
   const app = createTestApp();
   const created = await request(app).post('/v1/clients').send({ name: 'People Co' });
   assert.equal(created.status, 201);
-  assert.deepEqual(created.body.key_people, []);
+  assert.deepEqual(created.body.people, []);
 
   const saved = await request(app).patch(`/v1/clients/${created.body.id}`).send({
-    key_people: [
+    people: [
       { name: '  Dana Lee ', email: ' dana@people.example ', include_on_invoices: true },
       { name: 'Sam Roe' },
       { name: 'Ari Fox', email: '', include_on_invoices: false }
     ]
   });
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.body.key_people, [
+  assert.deepEqual(saved.body.people, [
     { name: 'Dana Lee', email: 'dana@people.example', include_on_invoices: true },
     { name: 'Sam Roe', email: null, include_on_invoices: false },
     { name: 'Ari Fox', email: null, include_on_invoices: false }
   ]);
-  assert.deepEqual((await request(app).get(`/v1/clients/${created.body.id}`)).body.key_people, saved.body.key_people);
+  assert.deepEqual((await request(app).get(`/v1/clients/${created.body.id}`)).body.people, saved.body.people);
 
   for (const bad of [
     'Dana',
@@ -137,23 +137,23 @@ test('a client keeps a list of key people, which the API validates and cleans', 
     [{ name: 'Dana', include_on_invoices: true }],
     Array.from({ length: 26 }, (_, index) => ({ name: `Person ${index}` }))
   ]) {
-    const response = await request(app).patch(`/v1/clients/${created.body.id}`).send({ key_people: bad });
+    const response = await request(app).patch(`/v1/clients/${created.body.id}`).send({ people: bad });
     assert.equal(response.status, 400, JSON.stringify(bad));
   }
-  assert.equal((await request(app).post('/v1/clients').send({ name: 'Bad', key_people: [{ name: '' }] })).status, 400);
-  assert.deepEqual((await request(app).get(`/v1/clients/${created.body.id}`)).body.key_people, saved.body.key_people);
+  assert.equal((await request(app).post('/v1/clients').send({ name: 'Bad', people: [{ name: '' }] })).status, 400);
+  assert.deepEqual((await request(app).get(`/v1/clients/${created.body.id}`)).body.people, saved.body.people);
 
-  const cleared = await request(app).patch(`/v1/clients/${created.body.id}`).send({ key_people: null });
+  const cleared = await request(app).patch(`/v1/clients/${created.body.id}`).send({ people: null });
   assert.equal(cleared.status, 200);
-  assert.deepEqual(cleared.body.key_people, []);
+  assert.deepEqual(cleared.body.people, []);
 });
 
-test('key people are private: the client portal view leaves them out', async () => {
+test('people are private: the client portal view leaves them out', async () => {
   const app = createTestApp();
-  const created = await request(app).post('/v1/clients').send({ name: 'Private Co', key_people: [{ name: 'Dana', email: 'dana@private.example', include_on_invoices: true }] });
+  const created = await request(app).post('/v1/clients').send({ name: 'Private Co', people: [{ name: 'Dana', email: 'dana@private.example', include_on_invoices: true }] });
   assert.equal(created.status, 201);
   const token = (await request(app).post(`/v1/clients/${created.body.id}/access-token`)).body.access_token;
   const portal = await anonymous(app).get(`/v1/clients/${created.body.id}?access_token=${token}`);
   assert.equal(portal.status, 200);
-  assert.equal(portal.body.key_people, undefined);
+  assert.equal(portal.body.people, undefined);
 });

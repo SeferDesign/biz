@@ -1,14 +1,14 @@
-// A client's key people, as the form edits them: { name, email, include_on_invoices } rows. The API checks the same rules
-// (api/src/key-people.js).
+// A client's people, as the form edits them: { name, email, include_on_invoices } rows. The API checks the same rules
+// (api/src/people.js).
 
-export const maxKeyPeople = 25;
+export const maxPeople = 25;
 
 const emailPattern = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
-export const blankKeyPerson = () => ({ name: '', email: '', include_on_invoices: false });
+export const blankPerson = () => ({ name: '', email: '', include_on_invoices: false });
 
 // The stored list as form rows: a missing email is an empty box.
-export function keyPeopleRows(people) {
+export function peopleRows(people) {
   return (Array.isArray(people) ? people : []).map((person) => ({
     name: person?.name ?? '',
     email: person?.email ?? '',
@@ -17,10 +17,10 @@ export function keyPeopleRows(people) {
 }
 
 // A row left completely empty is ignored, not an error.
-export const isBlankKeyPerson = (person) => !String(person.name ?? '').trim() && !String(person.email ?? '').trim() && !person.include_on_invoices;
+export const isBlankPerson = (person) => !String(person.name ?? '').trim() && !String(person.email ?? '').trim() && !person.include_on_invoices;
 
 // What stops this row from being saved, or null.
-export function keyPersonProblem(person) {
+export function personProblem(person) {
   const email = String(person.email ?? '').trim();
   if (!String(person.name ?? '').trim()) return 'Add a name.';
   if (email && !emailPattern.test(email)) return `"${email}" is not a valid email address.`;
@@ -29,18 +29,18 @@ export function keyPersonProblem(person) {
 }
 
 // The first problem in the list, worded with the person's place in it, or null.
-export function keyPeopleError(rows) {
-  const filled = rows.filter((person) => !isBlankKeyPerson(person));
+export function peopleListError(rows) {
+  const filled = rows.filter((person) => !isBlankPerson(person));
   for (const [index, person] of filled.entries()) {
-    const problem = keyPersonProblem(person);
-    if (problem) return `Key person ${index + 1}: ${problem}`;
+    const problem = personProblem(person);
+    if (problem) return `Person ${index + 1}: ${problem}`;
   }
   return null;
 }
 
 // What the API takes: blank rows dropped, text trimmed, a blank email as null.
-export function keyPeoplePayload(rows) {
-  return rows.filter((person) => !isBlankKeyPerson(person)).map((person) => ({
+export function peoplePayload(rows) {
+  return rows.filter((person) => !isBlankPerson(person)).map((person) => ({
     name: person.name.trim(),
     email: person.email.trim() || null,
     include_on_invoices: Boolean(person.include_on_invoices)

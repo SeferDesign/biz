@@ -303,20 +303,20 @@ for (const backend of backends) {
       assert.deepEqual(ids(again), ids(changes));
     });
 
-    test('a client\'s key people round-trip as a list, and a client without any has an empty list', async () => {
+    test('a client\'s people round-trip as a list, and a client without any has an empty list', async () => {
       const plain = await newClient();
-      assert.deepEqual((await store.getClient(plain.id)).key_people ?? [], []);
+      assert.deepEqual((await store.getClient(plain.id)).people ?? [], []);
       const people = [
         { name: 'Dana', email: 'dana@example.test', include_on_invoices: true },
         { name: 'Sam', email: null, include_on_invoices: false }
       ];
-      const client = await newClient({ key_people: people });
-      assert.deepEqual((await store.getClient(client.id)).key_people, people);
-      const updated = await store.updateClient(client.id, { key_people: [people[1]] });
-      assert.deepEqual(updated.key_people, [people[1]]);
-      assert.deepEqual((await store.getClient(client.id, ['id', 'key_people'])).key_people, [people[1]]);
-      assert.deepEqual((await store.listClients({ pageSize: 500, offset: 0 })).items.find((item) => item.id === client.id).key_people, [people[1]]);
-      assert.deepEqual((await store.getSnapshot({ clients: true })).clients.find((item) => item.id === client.id).key_people, [people[1]]);
+      const client = await newClient({ people: people });
+      assert.deepEqual((await store.getClient(client.id)).people, people);
+      const updated = await store.updateClient(client.id, { people: [people[1]] });
+      assert.deepEqual(updated.people, [people[1]]);
+      assert.deepEqual((await store.getClient(client.id, ['id', 'people'])).people, [people[1]]);
+      assert.deepEqual((await store.listClients({ pageSize: 500, offset: 0 })).items.find((item) => item.id === client.id).people, [people[1]]);
+      assert.deepEqual((await store.getSnapshot({ clients: true })).clients.find((item) => item.id === client.id).people, [people[1]]);
     });
 
     test('invoices keep their lines, report paid status, and can be paid only once', async () => {

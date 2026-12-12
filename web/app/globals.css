@@ -289,23 +289,23 @@
     @apply text-sm text-muted-foreground;
   }
 
-  .key-people-editor {
+  .people-editor {
     @apply grid min-w-0 gap-3;
   }
 
-  .key-person-row {
+  .person-row {
     @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto];
   }
 
-  .key-person-row label:not(.checkbox-control) {
+  .person-row label:not(.checkbox-control) {
     @apply grid min-w-0 gap-1;
   }
 
-  .key-person-row label > span:not(:only-child) {
+  .person-row label > span:not(:only-child) {
     @apply text-sm text-muted-foreground;
   }
 
-  .key-person-problem {
+  .person-problem {
     @apply col-span-full text-sm text-destructive;
   }
 

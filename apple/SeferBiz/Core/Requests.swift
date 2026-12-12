@@ -90,8 +90,8 @@ nonisolated struct ClientInput: Encodable, Sendable {
     var contact = ""
     /// Up to three; the first is the billing email. Unused columns are cleared.
     var accountingEmails: [String] = []
-    /// Replaces the client's whole list of key people.
-    var keyPeople: [KeyPerson] = []
+    /// Replaces the client's whole list of people.
+    var people: [Person] = []
     var siteUrl = ""
     var federalein = ""
     var currentrate: Double?
@@ -119,7 +119,7 @@ nonisolated struct ClientInput: Encodable, Sendable {
         case emailAccounting = "email_accounting"
         case emailAccounting2 = "email_accounting_2"
         case emailAccounting3 = "email_accounting_3"
-        case keyPeople = "key_people"
+        case people = "people"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -130,7 +130,7 @@ nonisolated struct ClientInput: Encodable, Sendable {
         try container.encode(accountingEmails.indices.contains(0) ? accountingEmails[0] : nil, forKey: .emailAccounting)
         try container.encode(accountingEmails.indices.contains(1) ? accountingEmails[1] : nil, forKey: .emailAccounting2)
         try container.encode(accountingEmails.indices.contains(2) ? accountingEmails[2] : nil, forKey: .emailAccounting3)
-        try container.encode(keyPeople, forKey: .keyPeople)
+        try container.encode(people, forKey: .people)
         try container.encode(siteUrl, forKey: .siteUrl)
         try container.encode(federalein, forKey: .federalein)
         try container.encode(currentrate, forKey: .currentrate)

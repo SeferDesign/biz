@@ -3,7 +3,7 @@ import { settingOn } from './time-settings.js';
 
 export function clientFields(clients = [], currentClientId = null) {
   const main = 'Main info';
-  const people = 'Key people';
+  const people = 'People';
   const payment = 'Payment terms';
   const time = 'Time options';
   const address = 'Address';
@@ -18,7 +18,7 @@ export function clientFields(clients = [], currentClientId = null) {
     helpText: 'Up to three, separated by commas. The first is the billing email; the second and third are additional accounting emails.' },
   { section: main, name: 'site_url', label: 'Website', type: 'url' },
   { section: main, name: 'federalein', label: 'Federal EIN' },
-  { section: people, name: 'key_people', label: 'Key people', type: 'people', wide: true, defaultValue: [],
+  { section: people, name: 'people', label: 'People', type: 'people', wide: true, defaultValue: [],
     helpText: 'People at the client. Those included on invoice emails are copied (CC) on every invoice sent to this client.' },
   { section: payment, name: 'currentrate', label: 'Hourly rate', type: 'number', min: 0, step: '0.01' },
   { section: payment, name: 'payment_terms', label: 'Payment Terms', type: 'select', defaultValue: 'Net 15', options: ['Net 15', 'Net 30', 'Net 60', 'Net 90'].map((terms) => ({ value: terms, label: terms })) },

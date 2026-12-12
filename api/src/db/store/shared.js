@@ -1,7 +1,7 @@
 // Helpers and constants shared by the per-resource store modules.
 import { randomBytes } from 'node:crypto';
 import { escapeId } from 'mysql2';
-import { parseKeyPeople } from '../../key-people.js';
+import { parsePeople } from '../../people.js';
 
 export const createAccessToken = () => randomBytes(24).toString('base64url');
 export const whitespacePattern = /\s+/;
@@ -26,15 +26,15 @@ export function snapshotColumns(table, fields) {
 export const clientFields = [
   'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
   'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
-  'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms', 'time_billable', 'archive_time_on_invoice', 'key_people'
+  'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms', 'time_billable', 'archive_time_on_invoice', 'people'
 ];
-// key_people is a JSON column; MySQL hands it back parsed, MariaDB as text, and a client with none has NULL.
+// people is a JSON column; MySQL hands it back parsed, MariaDB as text, and a client with none has NULL.
 export function normalizeClient(row) {
-  if (!row || !Object.hasOwn(row, 'key_people')) return row;
-  return { ...row, key_people: parseKeyPeople(row.key_people) };
+  if (!row || !Object.hasOwn(row, 'people')) return row;
+  return { ...row, people: parsePeople(row.people) };
 }
 
-const jsonFields = new Set(['goals_months', 'key_people']);
+const jsonFields = new Set(['goals_months', 'people']);
 export const vendorFields = ['name', 'category', 'notes'];
 export const timeEntryFields = ['client_id', 'date', 'time', 'minutes', 'description', 'billable'];
 export const yearFields = ['year', 'taxrate', 'goal_year', 'goals_months'];

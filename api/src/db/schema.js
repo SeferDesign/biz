@@ -516,12 +516,12 @@ async function createOAuthDeviceCodes(database) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
-// Each client's key people (name, optional email, opt-in to invoice emails) as a JSON array.
-async function clientKeyPeople(database) {
+// Each client's people (name, optional email, opt-in to invoice emails) as a JSON array.
+async function clientPeople(database) {
   const [columns] = await database.query(
-    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients' AND COLUMN_NAME = 'key_people'`
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients' AND COLUMN_NAME = 'people'`
   );
-  if (!columns.length) await database.query('ALTER TABLE clients ADD COLUMN key_people JSON NULL');
+  if (!columns.length) await database.query('ALTER TABLE clients ADD COLUMN people JSON NULL');
 }
 
 export const migrations = [
@@ -535,7 +535,7 @@ export const migrations = [
   { id: '0008_oauth', up: createOAuthTables },
   { id: '0009_api_key_scope', up: apiKeyScope },
   { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes },
-  { id: '0011_client_key_people', up: clientKeyPeople }
+  { id: '0011_client_people', up: clientPeople }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

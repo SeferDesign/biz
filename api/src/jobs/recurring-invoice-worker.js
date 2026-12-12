@@ -5,7 +5,7 @@ import { historyFields, writeHistory } from '../routing/shared/history.js';
 const schedulerRequest = { authSource: 'scheduler' };
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
 const deliveryClientFields = [
-  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'key_people',
+  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'people',
   'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
 ];
 const money = (value) => Math.round(value * 100) / 100;

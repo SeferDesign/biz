@@ -114,7 +114,7 @@ private struct ClientDetailContent: View {
                         }
                     }
                 }
-                ForEach(Array((client.keyPeople ?? []).enumerated()), id: \.offset) { _, person in
+                ForEach(Array((client.people ?? []).enumerated()), id: \.offset) { _, person in
                     LabeledContent(person.name) {
                         VStack(alignment: .trailing) {
                             if let email = person.email?.nilIfBlank { Text(email).textSelection(.enabled) }

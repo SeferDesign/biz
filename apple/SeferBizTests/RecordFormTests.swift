@@ -44,19 +44,19 @@ struct RecordFormTests {
         #expect(sent["site_url"] as? String == "")
     }
 
-    @Test func keyPeopleAreSentAsAListAndChecked() throws {
+    @Test func peopleAreSentAsAListAndChecked() throws {
         var client = ClientInput()
         client.name = "Acme"
-        client.keyPeople = [KeyPerson(name: "Dana", email: "dana@x.example", includeOnInvoices: true), KeyPerson(name: "Sam", email: nil, includeOnInvoices: false)]
-        let people = try #require(try object(client)["key_people"] as? [[String: Any]])
+        client.people = [Person(name: "Dana", email: "dana@x.example", includeOnInvoices: true), Person(name: "Sam", email: nil, includeOnInvoices: false)]
+        let people = try #require(try object(client)["people"] as? [[String: Any]])
         #expect(people.count == 2)
         #expect(people[0]["name"] as? String == "Dana")
         #expect(people[0]["email"] as? String == "dana@x.example")
         #expect(people[0]["include_on_invoices"] as? Bool == true)
         #expect(people[1]["include_on_invoices"] as? Bool == false)
-        #expect((try object(ClientInput())["key_people"] as? [Any])?.isEmpty == true)
+        #expect((try object(ClientInput())["people"] as? [Any])?.isEmpty == true)
 
-        var draft = KeyPersonDraft()
+        var draft = PersonDraft()
         #expect(draft.isBlank)
         #expect(draft.problem != nil)
         draft.name = " Dana "
@@ -69,9 +69,9 @@ struct RecordFormTests {
         #expect(draft.problem != nil)
         draft.email = " dana@x.example "
         #expect(draft.problem == nil)
-        #expect(draft.person == KeyPerson(name: "Dana", email: "dana@x.example", includeOnInvoices: true))
-        #expect([KeyPersonDraft(), draft].allValid)
-        #expect(![KeyPersonDraft(KeyPerson(name: "", email: "a@x.example", includeOnInvoices: false))].allValid)
+        #expect(draft.person == Person(name: "Dana", email: "dana@x.example", includeOnInvoices: true))
+        #expect([PersonDraft(), draft].allValid)
+        #expect(![PersonDraft(Person(name: "", email: "a@x.example", includeOnInvoices: false))].allValid)
     }
 
     @Test func recordBodiesUseTheAPIsFieldNames() throws {

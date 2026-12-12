@@ -18,7 +18,7 @@ const optional = (shape) => Object.fromEntries(Object.entries(shape).map(([key, 
 const clearable = (shape) => Object.fromEntries(Object.entries(shape).map(([key, schema]) => [key, schema.nullable().optional()]));
 
 const paymentMethods = ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'];
-const keyPerson = z.object({
+const person = z.object({
   name: z.string().min(1).describe('The person\'s name'),
   email: z.string().nullable().optional().describe('Their email address'),
   include_on_invoices: z.boolean().optional().describe('Copy (CC) this person on the client\'s invoice emails; needs an email. Defaults to false')
@@ -36,7 +36,7 @@ const clientFields = {
   email_accounting: z.string().describe('Email address invoices are sent to'),
   email_accounting_2: z.string().describe('A second invoice email address'),
   email_accounting_3: z.string().describe('A third invoice email address'),
-  key_people: z.array(keyPerson).max(25).describe('The client\'s key people. Replaces the whole list, so send everyone to keep; an empty list clears it'),
+  people: z.array(person).max(25).describe('The client\'s people. Replaces the whole list, so send everyone to keep; an empty list clears it'),
   preferred_paymenttype: z.enum(paymentMethods).describe('How this client usually pays'),
   currentrate: z.number().describe('Hourly rate in dollars'),
   federalein: z.string().describe('Federal employer identification number'),
@@ -86,13 +86,13 @@ export const tools = [
   // ---- Read ----
   {
     name: 'list_clients', access: 'read', annotations: read, title: 'List clients',
-    description: 'List clients, 25 per page by default. Each has its contact details, key people, hourly rate (currentrate), payment terms and time settings.',
+    description: 'List clients, 25 per page by default. Each has its contact details, people, hourly rate (currentrate), payment terms and time settings.',
     input: { ...page },
     request: (args) => ({ path: '/clients', query: args })
   },
   {
     name: 'get_client', access: 'read', annotations: read, title: 'Get a client',
-    description: 'Get one client with all of its details: contact, addresses, invoice emails, key people, rate, payment terms and time settings.',
+    description: 'Get one client with all of its details: contact, addresses, invoice emails, people, rate, payment terms and time settings.',
     input: { id: id('client') },
     request: ({ id: clientId }) => ({ path: `/clients/${clientId}` })
   },
@@ -209,7 +209,7 @@ export const tools = [
   },
   {
     name: 'update_client', access: 'write', annotations: edit, title: 'Update a client',
-    description: 'Change a client\'s details, such as its rate, payment terms, contact, invoice email or key people. Send only the fields to change; send null to clear one.',
+    description: 'Change a client\'s details, such as its rate, payment terms, contact, invoice email or people. Send only the fields to change; send null to clear one.',
     input: { id: id('client'), name: z.string().min(1).optional(), ...clearable(clientFields) },
     request: ({ id: clientId, ...body }) => ({ method: 'PATCH', path: `/clients/${clientId}`, body })
   },
@@ -281,7 +281,7 @@ export const tools = [
   },
   {
     name: 'email_invoice', access: 'write', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, title: 'Email an invoice to the client',
-    description: 'Send the invoice by email to the client\'s accounting address, copying the client\'s key people who opted in to invoice emails. This sends a REAL email that cannot be recalled, so confirm with the person first. A draft becomes "sent".',
+    description: 'Send the invoice by email to the client\'s accounting address, copying the client\'s people who opted in to invoice emails. This sends a REAL email that cannot be recalled, so confirm with the person first. A draft becomes "sent".',
     input: { id: id('invoice') },
     request: ({ id: invoiceId }) => ({ method: 'POST', path: `/invoices/${invoiceId}/email` })
   }

@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { createInvoicePdf } from '../pdf/invoice-pdf.js';
-import { keyPeopleInvoiceEmails } from '../key-people.js';
+import { peopleInvoiceEmails } from '../people.js';
 import { companyEmailFrom, companyInfo, displayId, displayIdNumber, formatMailingAddress } from '@seferbiz/company';
 
 let transporter;
@@ -27,10 +27,10 @@ function getTransporter() {
 export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
   const recipient = client.email || client.email_accounting;
   if (!recipient) throw new Error('The client does not have a billing email address');
-  // The billing address and the extra accounting addresses, then each key person who opted in; nobody twice.
+  // The billing address and the extra accounting addresses, then each person who opted in; nobody twice.
   const copied = [];
   const addressed = new Set([recipient.toLowerCase()]);
-  for (const address of [client.email_accounting_2, client.email_accounting_3, ...keyPeopleInvoiceEmails(client)]) {
+  for (const address of [client.email_accounting_2, client.email_accounting_3, ...peopleInvoiceEmails(client)]) {
     if (address && !addressed.has(address.toLowerCase())) {
       addressed.add(address.toLowerCase());
       copied.push(address);

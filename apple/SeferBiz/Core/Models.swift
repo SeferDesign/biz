@@ -36,7 +36,7 @@ nonisolated struct SessionUser: Decodable, Sendable {
 }
 
 /// A person at a client: a name, optionally an email, and whether they are copied on the client's invoice emails.
-nonisolated struct KeyPerson: Hashable, Sendable, Codable {
+nonisolated struct Person: Hashable, Sendable, Codable {
     var name: String
     var email: String?
     var includeOnInvoices: Bool
@@ -65,8 +65,8 @@ nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
     let paymentTerms: String?
     let timeBillable: FlexBool?
     let archiveTimeOnInvoice: FlexBool?
-    /// Missing from the client portal view and from servers that predate key people.
-    let keyPeople: [KeyPerson]?
+    /// Missing from the client portal view and from servers that predate people.
+    let people: [Person]?
 
     var displayName: String { name?.nilIfBlank ?? "Unnamed client" }
     var billingEmail: String? { emailAccounting?.nilIfBlank ?? email?.nilIfBlank }
