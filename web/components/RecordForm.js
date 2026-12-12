@@ -407,7 +407,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           </div>
         ) : field.type === 'people' ? (
           <fieldset className="form-field form-field-wide people-editor" key={field.name}>
-            <legend className="form-label">{field.label}</legend>
+            <legend className="sr-only">{field.label}</legend>
             {values[field.name].map((person, personIndex) => {
               const problem = isBlankPerson(person) ? null : personProblem(person);
               const update = (changes) => setField(field.name, values[field.name].map((item, itemIndex) => (itemIndex === personIndex ? { ...item, ...changes } : item)));
