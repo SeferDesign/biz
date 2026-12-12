@@ -1,4 +1,3 @@
-import { accountingEmailColumns } from './emails.js';
 import { settingOn } from './time-settings.js';
 
 export function clientFields(clients = [], currentClientId = null) {
@@ -12,14 +11,10 @@ export function clientFields(clients = [], currentClientId = null) {
     .filter((client) => client.id !== currentClientId)
     .map((client) => ({ value: client.id, label: client.name })) },
   { section: main, name: 'name', label: 'Company name', required: true },
-  { section: main, name: 'contact', label: 'Contact' },
-  // One field for the three accounting email columns: the first is the billing email, then two additional ones.
-  { section: main, name: 'accounting_emails', label: 'Accounting emails', type: 'emails', targets: accountingEmailColumns, wide: true, placeholder: 'billing@example.com, accounting@example.com',
-    helpText: 'Up to three, separated by commas. The first is the billing email; the second and third are additional accounting emails.' },
   { section: main, name: 'site_url', label: 'Website', type: 'url' },
   { section: main, name: 'federalein', label: 'Federal EIN' },
   { section: people, name: 'people', label: 'People', type: 'people', wide: true, defaultValue: [],
-    helpText: 'People at the client. Those included on invoice emails are copied (CC) on every invoice sent to this client.' },
+    helpText: 'People at the client. Invoice emails go to the first person included on invoice emails and are copied to the others who are.' },
   { section: payment, name: 'currentrate', label: 'Hourly rate', type: 'number', min: 0, step: '0.01' },
   { section: payment, name: 'payment_terms', label: 'Payment Terms', type: 'select', defaultValue: 'Net 15', options: ['Net 15', 'Net 30', 'Net 60', 'Net 90'].map((terms) => ({ value: terms, label: terms })) },
   { section: payment, name: 'preferred_paymenttype', label: 'Preferred payment method', type: 'select', options: ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'].map((method) => ({ value: method, label: method })) },

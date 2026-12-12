@@ -12,7 +12,6 @@ import { DatePicker } from './ui/date-picker.js';
 import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
-import { formatEmails, parseEmails } from '../lib/emails.js';
 import { blankPerson, isBlankPerson, peopleListError, peoplePayload, peopleRows, personProblem, maxPeople } from '../lib/people.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
@@ -27,7 +26,6 @@ function initialValue(field, initialValues) {
   const value = initialValues[field.name] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '');
   if (field.type === 'duration') return formatDuration(value);
   if (field.type === 'people') return peopleRows(initialValues[field.name]);
-  if (field.type === 'emails') return formatEmails(field.targets.map((target) => initialValues[target]));
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
@@ -152,10 +150,7 @@ export default function RecordForm({ title, description, fields, initialValues =
       if (field.type === 'date') return [field.name, value || null];
       return [field.name, value];
     };
-    // One field can fill several columns (field.targets): the first address is the first column, and so on, and the
-    // columns it does not use are cleared.
-    const emailEntries = (field) => field.targets.map((target, index) => [target, parseEmails(values[field.name], field.targets.length).emails[index] ?? null]);
-    return Object.fromEntries(fields.flatMap((field) => (field.type === 'emails' ? emailEntries(field) : [entry(field)])));
+    return Object.fromEntries(fields.map(entry));
   }
 
   async function submit(event) {
@@ -169,13 +164,6 @@ export default function RecordForm({ title, description, fields, initialValues =
     if (missingOption) {
       setError(`${missingOption.label} is required.`);
       return;
-    }
-    for (const field of fields.filter((item) => item.type === 'emails')) {
-      const { error: emailError } = parseEmails(values[field.name], field.targets.length);
-      if (emailError) {
-        setError(`${field.label}: ${emailError}`);
-        return;
-      }
     }
     for (const field of fields.filter((item) => item.type === 'people')) {
       const peopleError = peopleListError(values[field.name]);
@@ -479,7 +467,7 @@ export default function RecordForm({ title, description, fields, initialValues =
             ) : (
               <Input
                 name={field.name}
-                type={['duration', 'emails'].includes(field.type) ? 'text' : field.type || 'text'}
+                type={field.type === 'duration' ? 'text' : field.type || 'text'}
                 placeholder={field.placeholder}
                 min={field.min}
                 max={field.max}

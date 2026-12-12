@@ -147,14 +147,16 @@ describe('time tracking', () => {
     }
   });
 
-  test('the client form has the time defaults and one field for the accounting emails', async () => {
+  test('the client form has the time defaults and the client\'s people, not the old contact and accounting emails', async () => {
     const { context, page } = await openSignedIn('/clients/1/edit');
     try {
       assert.equal(await page.locator(errorAlerts).count(), 0);
       assert.equal(await page.locator('input[name="time_billable"]').isChecked(), false, 'the retainer client is not billable');
       assert.equal(await page.locator('input[name="archive_time_on_invoice"]').isChecked(), true);
-      assert.equal(await page.locator('input[name="accounting_emails"]').count(), 1);
-      assert.equal(await page.locator('input[name="email_accounting_2"]').count(), 0);
+      assert.equal(await page.locator('input[name="accounting_emails"], input[name="contact"], input[name="email_accounting_2"]').count(), 0);
+      assert.ok(await page.getByRole('heading', { name: 'People' }).isVisible());
+      assert.equal(await page.locator('.person-row input[type="email"]').first().inputValue(), 'accounting@alpha-holdings.example');
+      assert.equal(await page.locator('.person-row input').first().inputValue(), 'Jordan Example');
     } finally {
       await context.close();
     }

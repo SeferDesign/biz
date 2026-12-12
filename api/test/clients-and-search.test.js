@@ -157,3 +157,63 @@ test('people are private: the client portal view leaves them out', async () => {
   assert.equal(portal.status, 200);
   assert.equal(portal.body.people, undefined);
 });
+
+test('an older client that saves the accounting emails still works: they become included people and the columns mirror people', async () => {
+  const app = createTestApp();
+  const created = await request(app).post('/v1/clients').send({
+    name: 'Legacy Co', contact: 'Jamie', email_accounting: 'billing@legacy.example', email_accounting_2: 'ap@legacy.example'
+  });
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.body.people, [
+    { name: 'billing', email: 'billing@legacy.example', include_on_invoices: true },
+    { name: 'ap', email: 'ap@legacy.example', include_on_invoices: true }
+  ]);
+  assert.equal(created.body.email_accounting_2, 'ap@legacy.example');
+
+  // The people are renamed in the new way; an old client then changes only the second address.
+  await request(app).patch(`/v1/clients/${created.body.id}`).send({
+    people: [{ name: 'Dana Lee', email: 'billing@legacy.example', include_on_invoices: true }, { name: 'Sam', email: 'ap@legacy.example', include_on_invoices: true }]
+  });
+  const patched = await request(app).patch(`/v1/clients/${created.body.id}`).send({ email_accounting_2: 'owner@legacy.example' });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(patched.body.people, [
+    { name: 'Dana Lee', email: 'billing@legacy.example', include_on_invoices: true },
+    { name: 'owner', email: 'owner@legacy.example', include_on_invoices: true },
+    { name: 'Sam', email: 'ap@legacy.example', include_on_invoices: false }
+  ]);
+  assert.equal(patched.body.email_accounting, 'billing@legacy.example');
+  assert.equal(patched.body.email_accounting_2, 'owner@legacy.example');
+  assert.equal(patched.body.email_accounting_3, null);
+
+  const bad = await request(app).patch(`/v1/clients/${created.body.id}`).send({ email_accounting: 'not an email' });
+  assert.equal(bad.status, 400);
+});
+
+test('saving people rewrites the accounting email columns, and wins over emails sent with it', async () => {
+  const app = createTestApp();
+  const created = await request(app).post('/v1/clients').send({ name: 'Mirror Co' });
+  const saved = await request(app).patch(`/v1/clients/${created.body.id}`).send({
+    email_accounting: 'ignored@mirror.example',
+    people: [
+      { name: 'Out', email: 'out@mirror.example', include_on_invoices: false },
+      { name: 'First', email: 'first@mirror.example', include_on_invoices: true },
+      { name: 'Second', email: 'second@mirror.example', include_on_invoices: true }
+    ]
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.email_accounting, 'first@mirror.example');
+  assert.equal(saved.body.email_accounting_2, 'second@mirror.example');
+  assert.equal(saved.body.email_accounting_3, null);
+  const cleared = await request(app).patch(`/v1/clients/${created.body.id}`).send({ people: [] });
+  assert.equal(cleared.body.email_accounting, null);
+});
+
+test('omni-search finds a client by the name or email of one of its people', async () => {
+  const app = createTestApp();
+  await request(app).post('/v1/clients').send({ name: 'Findable Co', people: [{ name: 'Wanda Zxqv', email: 'wanda@findable.example', include_on_invoices: false }] });
+  for (const term of ['zxqv', 'wanda@findable']) {
+    const response = await request(app).get(`/v1/search?q=${term}`);
+    assert.equal(response.status, 200);
+    assert.ok(response.body.results.some((item) => item.type === 'Client' && item.title === 'Findable Co' && item.detail.startsWith('Wanda Zxqv')), term);
+  }
+});

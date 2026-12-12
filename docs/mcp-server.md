@@ -31,7 +31,7 @@ API, which validates the values, enforces the token's scopes and records the cha
 | Expenses | `create_expense`, `update_expense` |
 | Invoices | `create_invoice`, `update_invoice`, `replace_invoice_lines`, `mark_invoice_paid`, `email_invoice` |
 
-A client's `people` (people with a name, an optional email, and `include_on_invoices` to be copied on its invoice emails) is one list that `create_client` and `update_client` replace as a whole. The update tools take only the fields to change; for a field that can be cleared, send `null`. `replace_invoice_lines`
+A client's `people` (its contacts: a name, an optional email, and `include_on_invoices`) is one list that `create_client` and `update_client` replace as a whole. `email_invoice` sends to the first person included on invoices and copies the other included people. The update tools take only the fields to change; for a field that can be cleared, send `null`. `replace_invoice_lines`
 replaces all of an invoice's lines, so it is flagged destructive, and `email_invoice` sends a real email, so it is flagged
 destructive and open-world: a client should ask before running either.
 

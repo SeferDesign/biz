@@ -6,6 +6,7 @@ import { createInvoicePdf } from '../../pdf/invoice-pdf.js';
 import { displayIdNumber, withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
 import { runTimePattern } from '../../recurring/invoice-schedule.js';
+import { invoiceRecipients } from '../../people.js';
 
 const invoiceStatuses = new Set(['draft', 'sent', 'paid']);
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
@@ -202,7 +203,7 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     if (!client.access_token) client.access_token = clientAccessToken;
     try {
       const result = await sendInvoiceEmail({ invoice, client, lines });
-      const recipient = result?.recipient || client.email || client.email_accounting;
+      const recipient = result?.recipient || invoiceRecipients(client).to;
       const emailSend = await store.recordInvoiceEmailSend(invoice.id, recipient);
       if (invoice.status === 'draft') {
         const updated = await store.updateInvoice(invoice.id, { status: 'sent' }, ['status']);

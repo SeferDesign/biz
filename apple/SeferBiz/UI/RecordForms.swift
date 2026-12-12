@@ -98,7 +98,6 @@ struct ClientFormView: View {
     let target: FormTarget<Client>
 
     @State private var values: ClientInput
-    @State private var emailsText: String
     @State private var people: [PersonDraft]
     @State private var rateText: String
 
@@ -108,7 +107,6 @@ struct ClientFormView: View {
         if let client = target.record {
             input.parentId = client.parentId
             input.name = client.name ?? ""
-            input.contact = client.contact ?? ""
             input.siteUrl = client.siteUrl ?? ""
             input.federalein = client.federalein ?? ""
             input.paymentTerms = client.paymentTerms?.nilIfBlank ?? "Net 15"
@@ -124,30 +122,19 @@ struct ClientFormView: View {
             input.intinfo = client.intinfo ?? ""
         }
         _values = State(initialValue: input)
-        // The three accounting columns read as one field; the legacy single `email` is left alone.
-        _emailsText = State(initialValue: [target.record?.emailAccounting, target.record?.emailAccounting2, target.record?.emailAccounting3]
-            .compactMap { $0?.nilIfBlank }.joined(separator: ", "))
         _people = State(initialValue: (target.record?.people ?? []).map(PersonDraft.init))
         _rateText = State(initialValue: NumberInput.plain(target.record?.currentrate))
     }
 
-    private var emails: (emails: [String], error: String?) { EmailList.parse(emailsText) }
     private var rate: Double? { NumberInput.parse(rateText) }
     private var rateIsValid: Bool { rateText.nilIfBlank == nil || (rate ?? -1) >= 0 }
 
     var body: some View {
         FormSheet(title: target.record == nil ? "New Client" : "Edit Client", saveLabel: target.record == nil ? "Add Client" : "Save Changes",
-                  canSave: values.name.nilIfBlank != nil && emails.error == nil && rateIsValid && people.allValid, save: save) {
+                  canSave: values.name.nilIfBlank != nil && rateIsValid && people.allValid, save: save) {
             Section("Main info") {
                 ClientPicker(title: "Parent client", selection: $values.parentId, noneLabel: "None", excluding: target.record?.id)
                 TextField("Company name", text: $values.name)
-                TextField("Contact", text: $values.contact)
-                TextField("Accounting emails", text: $emailsText, axis: .vertical)
-                    #if os(iOS)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .autocorrectionDisabled()
                 TextField("Website", text: $values.siteUrl)
                     #if os(iOS)
                     .keyboardType(.URL)
@@ -155,11 +142,6 @@ struct ClientFormView: View {
                     #endif
                     .autocorrectionDisabled()
                 TextField("Federal EIN", text: $values.federalein)
-                if let problem = emails.error {
-                    Text(problem).font(.footnote).foregroundStyle(Theme.danger)
-                } else {
-                    Text("Up to three, separated by commas. The first is the billing email.").font(.footnote).foregroundStyle(.secondary)
-                }
             }
             Section {
                 ForEach($people) { $person in
@@ -190,7 +172,7 @@ struct ClientFormView: View {
             } header: {
                 Text("People")
             } footer: {
-                Text("People at the client. Those included on invoice emails are copied on every invoice sent to this client.")
+                Text("People at the client. Invoice emails go to the first person included on invoice emails and are copied to the others who are.")
             }
             Section("Payment terms") {
                 NumberField(title: "Hourly rate", text: $rateText)
@@ -220,7 +202,6 @@ struct ClientFormView: View {
     private func save(_ api: APIClient) async throws {
         var body = values
         body.name = values.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        body.accountingEmails = emails.emails
         body.people = people.filled.map(\.person)
         body.currentrate = rateText.nilIfBlank == nil ? nil : rate
         if let client = target.record {

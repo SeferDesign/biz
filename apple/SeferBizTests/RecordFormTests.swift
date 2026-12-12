@@ -31,12 +31,11 @@ struct RecordFormTests {
     @Test func clientBodiesSendExplicitNullsToClearThings() throws {
         var client = ClientInput()
         client.name = "Acme"
-        client.accountingEmails = ["a@x.example"]
         let sent = try object(client)
         #expect(sent["name"] as? String == "Acme")
-        #expect(sent["email_accounting"] as? String == "a@x.example")
-        #expect(sent["email_accounting_2"] is NSNull)
-        #expect(sent["email_accounting_3"] is NSNull)
+        // The accounting emails and contact are people now; the form no longer sends (and so never overwrites) them.
+        #expect(sent["email_accounting"] == nil)
+        #expect(sent["contact"] == nil)
         #expect(sent["parent_id"] is NSNull)
         #expect(sent["currentrate"] is NSNull)
         #expect(sent["payment_terms"] as? String == "Net 15")

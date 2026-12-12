@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { displayId } from '@seferbiz/company';
+import { parsePeople } from '../../people.js';
 const whitespacePattern = /\s+/;
 
 function matchRank(query, primaryValues, secondaryValues = []) {
@@ -42,8 +43,10 @@ export default function searchRouter(store) {
     const matches = [];
 
     for (const client of records.clients) {
-      const rank = matchRank(query, [client.name], [client.contact, client.email_accounting, client.city]);
-      if (rank) matches.push(result('Client', client.name || 'Unnamed client', [client.contact, client.city, client.state].filter(Boolean).join(' · '), `/clients/${client.id}`, rank));
+      const people = parsePeople(client.people);
+      const names = people.map((person) => person.name);
+      const rank = matchRank(query, [client.name], [...names, ...people.map((person) => person.email), client.email_accounting, client.city]);
+      if (rank) matches.push(result('Client', client.name || 'Unnamed client', [names[0], client.city, client.state].filter(Boolean).join(' · '), `/clients/${client.id}`, rank));
     }
 
     for (const vendor of records.vendors) {

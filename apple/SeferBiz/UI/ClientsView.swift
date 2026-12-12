@@ -9,7 +9,7 @@ struct ClientsView: View {
                 NavigationLink(value: Route.client(client.id)) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(client.displayName).font(.body.weight(.medium))
-                        if let contact = client.contact?.nilIfBlank { Text(contact).font(.subheadline).foregroundStyle(.secondary) }
+                        if let contact = client.contactName { Text(contact).font(.subheadline).foregroundStyle(.secondary) }
                         HStack {
                             Text(client.billingEmail ?? Format.emptyValue)
                             Spacer()
@@ -104,21 +104,14 @@ private struct ClientDetailContent: View {
                         LabeledContent("Child organization") { NavigationLink(child.displayName, value: Route.client(child.id)) }
                     }
                 }
-                DetailLine(label: "Contact", value: client.contact)
-                if !client.accountingEmails.isEmpty {
-                    LabeledContent("Accounting emails") {
-                        VStack(alignment: .trailing) {
-                            ForEach(Array(client.accountingEmails.enumerated()), id: \.offset) { index, email in
-                                Text(index == 0 && client.accountingEmails.count > 1 ? "\(email) · billing" : email).textSelection(.enabled)
-                            }
-                        }
-                    }
-                }
-                ForEach(Array((client.people ?? []).enumerated()), id: \.offset) { _, person in
+                let recipient = (client.people ?? []).firstIndex { $0.includeOnInvoices && $0.email?.nilIfBlank != nil }
+                ForEach(Array((client.people ?? []).enumerated()), id: \.offset) { index, person in
                     LabeledContent(person.name) {
                         VStack(alignment: .trailing) {
                             if let email = person.email?.nilIfBlank { Text(email).textSelection(.enabled) }
-                            if person.includeOnInvoices { Text("On invoice emails").font(.caption).foregroundStyle(.secondary) }
+                            if person.includeOnInvoices && person.email?.nilIfBlank != nil {
+                                Text(index == recipient ? "Invoice recipient" : "Copied on invoices").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }

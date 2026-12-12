@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accountingEmailColumns } from '../lib/emails.js';
 import { clientFields, recurringInvoiceFields, timeEntryFields } from '../lib/record-fields.js';
 import { settingOn } from '../lib/time-settings.js';
 
@@ -40,14 +39,10 @@ test('people are one list field in their own section', () => {
   assert.deepEqual(field.defaultValue, []);
 });
 
-test('the three accounting email columns are one field: the first is the billing email', () => {
-  const fields = clientFields(clients);
-  const emails = fields.filter((field) => field.type === 'emails');
-  assert.equal(emails.length, 1);
-  assert.deepEqual(emails[0].targets, ['email_accounting', 'email_accounting_2', 'email_accounting_3']);
-  assert.deepEqual(emails[0].targets, accountingEmailColumns);
-  assert.equal(emails[0].section, 'Main info');
-  for (const column of accountingEmailColumns) assert.equal(fields.some((field) => field.name === column), false, column);
+test('the contact and accounting emails are gone from the form: people replace them', () => {
+  const names = clientFields(clients).map((field) => field.name);
+  for (const name of ['contact', 'accounting_emails', 'email_accounting', 'email_accounting_2', 'email_accounting_3']) assert.equal(names.includes(name), false, name);
+  assert.equal(clientFields(clients).some((field) => field.type === 'emails'), false);
 });
 
 test('a client cannot be its own parent in the form', () => {

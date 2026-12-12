@@ -4,7 +4,7 @@ import { publicClient } from '../shared/public-views.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { invoiceClientFields, publicInvoice } from '../shared/public-views.js';
 import { historyFields, writeHistory } from '../shared/history.js';
-import { normalizePeople } from '../../people.js';
+import { legacyEmailColumnNames, legacyEmailColumns, normalizePeople, peopleWithLegacyEmails } from '../../people.js';
 
 const paymentTerms = new Set(['Net 15', 'Net 30', 'Net 60', 'Net 90']);
 const preferredPaymentMethods = new Set(['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other']);
@@ -23,17 +23,26 @@ function invalidTimeDefaults(body) {
   return ['time_billable', 'archive_time_on_invoice'].some((field) => body?.[field] !== undefined && typeof body[field] !== 'boolean');
 }
 
-// people is a list of { name, email?, include_on_invoices }; null clears it.
-function invalidPeople(body) {
-  if (!Object.hasOwn(body || {}, 'people') || body.people === null) return null;
-  return normalizePeople(body.people).error || null;
+// The client's people come from `people` (null clears it). Callers that predate people send the accounting emails instead:
+// those become the included people, in order. Either way the legacy email columns are rewritten to mirror the result.
+// Returns { input } with people and those columns filled in, or { error }.
+function withPeople(input, body, current) {
+  let people;
+  if (Object.hasOwn(body, 'people')) {
+    people = body.people === null ? [] : body.people;
+  } else if (legacyEmailColumnNames.some((key) => Object.hasOwn(body, key))) {
+    const emails = legacyEmailColumnNames.map((key) => (Object.hasOwn(body, key) ? body[key] : current?.[key]));
+    people = peopleWithLegacyEmails(current?.people ?? [], emails);
+  } else {
+    return { input };
+  }
+  const result = normalizePeople(people);
+  if (result.error) return { error: result.error };
+  return { input: { ...input, people: result.people, ...legacyEmailColumns(result.people) } };
 }
 
 function normalizeClientInput(body) {
   let input = body.preferred_paymenttype === '' ? { ...body, preferred_paymenttype: null } : body;
-  if (Object.hasOwn(input, 'people')) {
-    input = { ...input, people: input.people === null ? [] : normalizePeople(input.people).people };
-  }
   if (Object.hasOwn(input, 'parent_id')) {
     const value = input.parent_id;
     const validInteger = (typeof value === 'number' && Number.isInteger(value))
@@ -110,11 +119,11 @@ export default function clientsRouter(store) {
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
     if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
-    const peopleError = invalidPeople(req.body);
-    if (peopleError) return res.status(400).json({ error: peopleError });
     const parentError = await invalidParent(store, null, normalizeClientInput(req.body).parent_id);
     if (parentError) return res.status(400).json({ error: parentError });
-    const client = await store.createClient(normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, null);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.createClient(resolved.input);
     await writeHistory(store, req, { entityType: 'client', entityId: client.id, action: 'created', after: client, fields: historyFields.client });
     return res.status(201).json(client);
   });
@@ -128,8 +137,6 @@ export default function clientsRouter(store) {
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
     if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
-    const peopleError = invalidPeople(req.body);
-    if (peopleError) return res.status(400).json({ error: peopleError });
     if (Object.hasOwn(req.body || {}, 'parent_id')) {
       const parentError = await invalidParent(store, id, normalizeClientInput(req.body).parent_id);
       if (parentError) return res.status(400).json({ error: parentError });
@@ -139,7 +146,9 @@ export default function clientsRouter(store) {
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const client = await store.updateClient(id, normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'updated', before, after: client, fields: historyFields.client });
     return res.json(client);
@@ -152,15 +161,15 @@ export default function clientsRouter(store) {
     if (invalidPaymentTerms(req.body)) return res.status(400).json({ error: 'Payment terms must be Net 15, Net 30, Net 60, or Net 90' });
     if (invalidPreferredPaymentMethod(req.body)) return res.status(400).json({ error: 'Preferred payment method is not supported' });
     if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
-    const peopleError = invalidPeople(req.body);
-    if (peopleError) return res.status(400).json({ error: peopleError });
     if (Object.hasOwn(req.body || {}, 'parent_id')) {
       const parentError = await invalidParent(store, id, normalizeClientInput(req.body).parent_id);
       if (parentError) return res.status(400).json({ error: parentError });
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const client = await store.updateClient(id, normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'updated', before, after: client, fields: historyFields.client });
     return res.json(client);

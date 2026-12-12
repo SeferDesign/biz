@@ -16,7 +16,7 @@ struct InvoiceActionsSection: View {
     private var canMarkPaid: Bool { !invoice.isPaid }
 
     private var recipients: String {
-        let emails = client?.accountingEmails ?? []
+        let emails = client?.invoiceEmails ?? []
         return emails.isEmpty ? "the client’s billing contacts" : emails.joined(separator: ", ")
     }
 

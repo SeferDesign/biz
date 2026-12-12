@@ -1770,7 +1770,7 @@ components:
         include_on_invoices:
           type: boolean
           default: false
-          description: Copy this person (CC) on the client's invoice emails. Needs an email.
+          description: Send the client's invoice emails to this person (the first such person is the To address, the others are copied). Needs an email.
     ClientInput:
       type: object
       required:
@@ -1780,14 +1780,18 @@ components:
           type: string
         contact:
           type: string
+          deprecated: true
+          description: Replaced by people. Stored but no longer used.
         email_accounting:
           type: string
           format: email
+          deprecated: true
+          description: 'Replaced by people. Still accepted: the addresses (also email_accounting_2 and email_accounting_3) become the people included on invoices, listed first and in order. They are kept equal to the first three included people''s emails.'
         people:
           type: array
           nullable: true
           maxItems: 25
-          description: The client's people, replacing the whole list. Send null or an empty list to clear it. Each person who opts in with include_on_invoices is copied (CC) on this client's invoice emails.
+          description: The client's people (its contacts), replacing the whole list. Send null or an empty list to clear it. The first person with include_on_invoices is the To address of the client's invoice emails and every other person with it is copied (CC). Wins over email_accounting sent in the same request.
           items:
             $ref: '#/components/schemas/Person'
         site_url:
