@@ -9,7 +9,6 @@
     "test": "node --test",
     "db:setup": "node src/db/setup.js",
     "db:seed": "node src/db/seed.js",
-    "db:preview-people": "node src/db/preview-people.js",
     "db:seed-user": "node src/db/seed.js --user-only",
     "db:seed-recurring": "node src/db/seed.js --recurring-only",
     "db:seed-time": "node src/db/seed.js --time-only",

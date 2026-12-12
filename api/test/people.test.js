@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invoiceRecipients, legacyEmailColumns, peopleFromLegacy, peopleWithLegacyEmails } from '../src/people.js';
+import { billingEmail, invoiceRecipients } from '../src/people.js';
+import { legacyEmailColumns, peopleFromLegacy } from '../src/db/legacy-people.js';
 
 test('the old contact and accounting emails become people: email 1 is the contact, all with an address are on invoices', () => {
   assert.deepEqual(peopleFromLegacy({
@@ -44,27 +45,13 @@ test('the legacy columns mirror the first three included addresses', () => {
   assert.deepEqual(legacyEmailColumns([]), { email_accounting: null, email_accounting_2: null, email_accounting_3: null });
 });
 
-test('an old client saving the accounting emails updates who is included, keeping names', () => {
-  const people = [
-    { name: 'Dana', email: 'dana@x.example', include_on_invoices: true },
-    { name: 'Sam', email: 'sam@x.example', include_on_invoices: true },
-    { name: 'Lee', email: null, include_on_invoices: false }
-  ];
-  assert.deepEqual(peopleWithLegacyEmails(people, ['sam@X.example', '', 'new@x.example']), [
-    { name: 'Sam', email: 'sam@X.example', include_on_invoices: true },
-    { name: 'new', email: 'new@x.example', include_on_invoices: true },
-    { name: 'Dana', email: 'dana@x.example', include_on_invoices: false },
-    { name: 'Lee', email: null, include_on_invoices: false }
-  ]);
-  assert.deepEqual(peopleWithLegacyEmails([], ['a@x.example']), [{ name: 'a', email: 'a@x.example', include_on_invoices: true }]);
-});
-
-test('invoice recipients: first included person is To, the rest are copied; legacy columns are the fallback', () => {
+test('invoice recipients: the first included person is To, the rest are copied; nobody included means nobody', () => {
   assert.deepEqual(invoiceRecipients({ people: [
     { name: 'A', email: 'a@x.example', include_on_invoices: false },
     { name: 'B', email: 'b@x.example', include_on_invoices: true },
     { name: 'C', email: 'c@x.example', include_on_invoices: true }
   ] }), { to: 'b@x.example', cc: ['c@x.example'] });
-  assert.deepEqual(invoiceRecipients({ email: 'a@x.example', email_accounting_2: 'B@x.example', email_accounting_3: 'b@x.example' }), { to: 'a@x.example', cc: ['B@x.example'] });
+  assert.deepEqual(invoiceRecipients({ people: [{ name: 'A', email: 'a@x.example', include_on_invoices: false }] }), { to: null, cc: [] });
   assert.deepEqual(invoiceRecipients({}), { to: null, cc: [] });
+  assert.equal(billingEmail({ people: JSON.stringify([{ name: 'B', email: 'b@x.example', include_on_invoices: true }]) }), 'b@x.example');
 });

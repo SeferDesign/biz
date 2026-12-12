@@ -38,7 +38,7 @@ export const listingsMethods = {
   async listClients({ pageSize, offset }) {
     const [[countRows], [rows]] = await Promise.all([
       this.database.query('SELECT COUNT(*) AS total FROM clients'),
-      this.database.execute(`SELECT c.*, c.email_accounting AS email, pc.name AS parent_name
+      this.database.execute(`SELECT c.*, pc.name AS parent_name
         FROM clients c
         LEFT JOIN clients pc ON pc.id = c.parent_id
         LEFT JOIN (

@@ -142,18 +142,18 @@ test('deleting a recurring rule removes planned expenses but preserves past actu
 test('clients, vendors, years, and expenses support validated CRUD', async () => {
   const app = createTestApp();
 
-  assert.equal((await request(app).post('/v1/clients').send({ contact: 'No name' })).status, 400);
+  assert.equal((await request(app).post('/v1/clients').send({ city: 'No name' })).status, 400);
   const createdClient = await request(app).post('/v1/clients').send({
     name: 'Bright Studio',
-    contact: 'Jamie Bright',
-    email_accounting: 'billing@bright.example',
-    email_accounting_2: 'ap@bright.example',
-    email_accounting_3: 'owner@bright.example'
+    people: [
+      { name: 'Jamie Bright', email: 'billing@bright.example', include_on_invoices: true },
+      { name: 'AP', email: 'ap@bright.example', include_on_invoices: true }
+    ]
   });
   assert.equal(createdClient.status, 201);
   assert.equal(createdClient.body.payment_terms, 'Net 15');
-  assert.equal(createdClient.body.email_accounting_2, 'ap@bright.example');
-  assert.equal(createdClient.body.email_accounting_3, 'owner@bright.example');
+  assert.equal(createdClient.body.people[1].email, 'ap@bright.example');
+  assert.equal(createdClient.body.email, 'billing@bright.example');
   assert.equal((await request(app).get(`/v1/clients/${createdClient.body.id}`)).body.name, 'Bright Studio');
   assert.equal((await request(app).patch(`/v1/clients/${createdClient.body.id}`).send({ payment_terms: 'Net 60' })).body.payment_terms, 'Net 60');
   assert.equal((await request(app).patch(`/v1/clients/${createdClient.body.id}`).send({ payment_terms: 'Net 45' })).status, 400);

@@ -11,7 +11,7 @@ import { invoiceRecipients } from '../../people.js';
 const invoiceStatuses = new Set(['draft', 'sent', 'paid']);
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
 const deliveryClientFields = [
-  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'people',
+  'id', 'name', 'email', 'people',
   'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
 ];
 

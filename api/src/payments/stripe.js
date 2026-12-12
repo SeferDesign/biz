@@ -72,7 +72,7 @@ export async function ensureStripeCustomer(stripe, store, client) {
   if (!client) return undefined;
   const details = {
     name: client.name || undefined,
-    email: client.email_accounting || client.email || undefined,
+    email: client.email || undefined,
     metadata: { seferbiz_client_id: String(client.id) }
   };
   if (client.address1) {

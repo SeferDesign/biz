@@ -46,7 +46,6 @@ nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
     let id: Int
     let parentId: Int?
     let name: String?
-    let contact: String?
     let siteUrl: String?
     let address1: String?
     let address2: String?
@@ -55,10 +54,6 @@ nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
     let state: String?
     let international: FlexBool?
     let intinfo: String?
-    let emailAccounting: String?
-    let emailAccounting2: String?
-    let emailAccounting3: String?
-    let email: String?
     let preferredPaymenttype: String?
     let currentrate: Double?
     let federalein: String?
@@ -70,22 +65,13 @@ nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
 
     var displayName: String { name?.nilIfBlank ?? "Unnamed client" }
     var billingEmail: String? { invoiceEmails.first }
-    /// Who invoice emails go to: the first address is the To, the rest are copied. People included on invoices, or for a client
-    /// that has none the accounting emails the server keeps in step with them.
+    /// Who invoice emails go to: the people included on invoices. The first address is the To, the rest are copied.
     var invoiceEmails: [String] {
         var seen = Set<String>()
-        let included = (people ?? []).filter(\.includeOnInvoices).compactMap { $0.email?.nilIfBlank }.filter { seen.insert($0.lowercased()).inserted }
-        return included.isEmpty ? accountingEmails : included
+        return (people ?? []).filter(\.includeOnInvoices).compactMap { $0.email?.nilIfBlank }.filter { seen.insert($0.lowercased()).inserted }
     }
-    /// The first person, shown under the client's name. A client that has not been migrated shows its old contact.
-    var contactName: String? { people?.first?.name.nilIfBlank ?? contact?.nilIfBlank }
-    /// The accounting emails read as one list; the first is the billing address.
-    var accountingEmails: [String] {
-        var seen = Set<String>()
-        return [emailAccounting, emailAccounting2, emailAccounting3, email]
-            .compactMap { $0?.nilIfBlank }
-            .filter { seen.insert($0).inserted }
-    }
+    /// The first person, shown under the client's name.
+    var contactName: String? { people?.first?.name.nilIfBlank }
     var mailingAddress: String? {
         let cityLine = [city?.nilIfBlank, [state?.nilIfBlank, zipcode?.nilIfBlank].compactMap { $0 }.joined(separator: " ").nilIfBlank]
             .compactMap { $0 }.joined(separator: ", ")

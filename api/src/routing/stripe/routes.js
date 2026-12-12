@@ -14,7 +14,7 @@ const toAmount = (cents) => cents / 100;
 const toIsoDate = (seconds) => new Date(seconds * 1000).toISOString();
 const trailingSlashPattern = /\/$/;
 const paymentInvoiceFields = ['id', 'client_id', 'cost', 'paid', 'status', 'currency', 'payment_status', 'stripe_session_id', 'access_token'];
-const stripeClientFields = ['id', 'name', 'email', 'email_accounting', 'address1', 'address2', 'city', 'state', 'zipcode', 'stripe_customer_id'];
+const stripeClientFields = ['id', 'name', 'email', 'address1', 'address2', 'city', 'state', 'zipcode', 'stripe_customer_id'];
 
 export function createStripeWebhookHandler(store, { stripe, webhookSecret, notify }) {
   return async (req, res) => {

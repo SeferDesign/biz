@@ -70,12 +70,6 @@ export default async function ClientDetailPage({ params, searchParams }) {
     ['Archive time on invoices', settingOn(client.archive_time_on_invoice) ? 'Yes' : 'No']
   ];
   const address = formatMailingAddress(client);
-  // The client portal shows the billing addresses; people (its contacts) are internal.
-  const accountingEmails = [client.email_accounting, client.email_accounting_2, client.email_accounting_3, client.email]
-    .filter((value, index, all) => value && all.indexOf(value) === index);
-  const accountingEmailsDisplay = accountingEmails.length ? accountingEmails.map((email, index) => (
-    <div key={email}>{email}{index === 0 && accountingEmails.length > 1 && <span className="font-normal text-muted-foreground"> · billing</span>}</div>
-  )) : null;
   const internal = (items) => (accessToken ? [] : items);
   // People are internal: the client portal never gets them. Each person's email, and whether invoice emails go to them
   // (the first included person is the recipient, the others are copied).
@@ -95,7 +89,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
       ...(childClients.length ? [['Child Organizations', childClients.map((child, index) => (
         <span key={child.id}>{index > 0 ? ', ' : null}<Link className="table-link" href={`/clients/${child.id}`}>{child.name}</Link></span>
       ))]] : []),
-      ...(accessToken ? [['Accounting emails', accountingEmailsDisplay]] : []),
+      ...(accessToken ? [['Billing email', client.email]] : []),
       ['Website', client.site_url ? <a href={client.site_url} rel="noreferrer" target="_blank">{client.site_url}</a> : emptyValue],
       ...internal([['Federal EIN', client.federalein]]),
       ['Address', address ? <address className="whitespace-pre-line not-italic">{address}</address> : null],

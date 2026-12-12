@@ -62,42 +62,42 @@ export const sampleVendors = [
 ];
 
 const client = (id, parent_id, name, contact, slug, city, state, zipcode, payment, rate, terms, extra = {}) => ({
-  id, parent_id, name, contact, site_url: `https://${slug}.example`, address1: extra.address1 ?? `${100 + id * 37} Sample Avenue`,
-  address2: extra.address2 ?? null, city, state, zipcode, email_accounting: `billing@${slug}.example`,
+  id, parent_id, name, people: [{ name: contact, email: `billing@${slug}.example`, include_on_invoices: true }], site_url: `https://${slug}.example`, address1: extra.address1 ?? `${100 + id * 37} Sample Avenue`,
+  address2: extra.address2 ?? null, city, state, zipcode,
   preferred_paymenttype: payment, currentrate: rate * AMOUNT_SCALE, payment_terms: terms
 });
 
 export const sampleClients = [
   {
-    id: 1, parent_id: null, name: 'Alpha Holdings', contact: 'Jordan Example',
+    id: 1, parent_id: null, name: 'Alpha Holdings',
     site_url: 'https://alpha-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 200',
-    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'accounting@alpha-holdings.example',
+    city: 'Springfield', state: 'IL', zipcode: '62701', people: [{ name: 'Jordan Example', email: 'accounting@alpha-holdings.example', include_on_invoices: true }],
     preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30',
     // On a monthly retainer, so time logged for them is unbillable.
     time_billable: false
   },
   {
-    id: 2, parent_id: 1, name: 'Beta Labs', contact: 'Casey Sample',
+    id: 2, parent_id: 1, name: 'Beta Labs',
     site_url: 'https://labs.alpha-holdings.example', address1: '100 Placeholder Plaza', address2: 'Suite 410',
-    city: 'Springfield', state: 'IL', zipcode: '62701', email_accounting: 'labs-billing@alpha-holdings.example',
+    city: 'Springfield', state: 'IL', zipcode: '62701', people: [{ name: 'Casey Sample', email: 'labs-billing@alpha-holdings.example', include_on_invoices: true }],
     preferred_paymenttype: 'ACH', currentrate: 120 * AMOUNT_SCALE, payment_terms: 'Net 30'
   },
   {
-    id: 3, parent_id: null, name: 'Gamma Partners', contact: 'Riley Demo',
+    id: 3, parent_id: null, name: 'Gamma Partners',
     site_url: 'https://gamma-partners.example', address1: '250 Sample Street', address2: null,
-    city: 'Portland', state: 'OR', zipcode: '97201', email_accounting: 'ap@gamma-partners.example',
+    city: 'Portland', state: 'OR', zipcode: '97201', people: [{ name: 'Riley Demo', email: 'ap@gamma-partners.example', include_on_invoices: true }],
     preferred_paymenttype: 'Zelle', currentrate: 95 * AMOUNT_SCALE, payment_terms: 'Net 15'
   },
   {
-    id: 4, parent_id: null, name: 'Delta Studio Co.', contact: 'Taylor Test',
+    id: 4, parent_id: null, name: 'Delta Studio Co.',
     site_url: 'https://delta-studio.example', address1: '42 Demo Lane', address2: null,
-    city: 'Austin', state: 'TX', zipcode: '78701', email_accounting: 'billing@delta-studio.example',
+    city: 'Austin', state: 'TX', zipcode: '78701', people: [{ name: 'Taylor Test', email: 'billing@delta-studio.example', include_on_invoices: true }],
     preferred_paymenttype: 'Credit Card', currentrate: 85 * AMOUNT_SCALE, payment_terms: 'Net 15'
   },
   {
-    id: 5, parent_id: null, name: 'Epsilon Industries', contact: 'Morgan Doe',
+    id: 5, parent_id: null, name: 'Epsilon Industries',
     site_url: 'https://epsilon-industries.example', address1: '900 Example Boulevard', address2: null,
-    city: 'Denver', state: 'CO', zipcode: '80202', email_accounting: 'payables@epsilon-industries.example',
+    city: 'Denver', state: 'CO', zipcode: '80202', people: [{ name: 'Morgan Doe', email: 'payables@epsilon-industries.example', include_on_invoices: true }],
     preferred_paymenttype: 'Check', currentrate: 140 * AMOUNT_SCALE, payment_terms: 'Net 30'
   },
   client(6, null, 'Zeta Logistics', 'Avery Sample', 'zeta-logistics', 'Chicago', 'IL', '60601', 'ACH', 110, 'Net 30'),

@@ -1,5 +1,5 @@
 import { getPool } from './pool.js';
-import { legacyEmailColumns, peopleFromLegacy } from '../people.js';
+import { legacyEmailColumns, peopleFromLegacy } from './legacy-people.js';
 
 const statements = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -526,7 +526,7 @@ async function clientPeople(database) {
 }
 
 // People replace the contact name and the three accounting emails. Every client that has no people yet gets them from
-// those fields (see peopleFromLegacy); the old columns stay, mirroring the people, until a later change drops them.
+// those fields (see peopleFromLegacy); the old columns stay, mirroring the people, until 0013 drops them.
 async function clientPeopleFromAccountingEmails(database) {
   const [clients] = await database.query(
     `SELECT id, contact, email_accounting, email_accounting_2, email_accounting_3 FROM clients
@@ -543,6 +543,20 @@ async function clientPeopleFromAccountingEmails(database) {
   }
 }
 
+// The contact name and the accounting emails are gone: people hold them (see 0012). One more pass first fills in people for
+// any client that somehow still has none, so nothing is lost when the columns go.
+async function dropClientContactAndAccountingEmails(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients'
+     AND COLUMN_NAME IN ('contact', 'email_accounting', 'email_accounting_2', 'email_accounting_3')`
+  );
+  if (!columns.length) return;
+  await clientPeopleFromAccountingEmails(database);
+  for (const { COLUMN_NAME: column } of columns) {
+    await database.query(`ALTER TABLE clients DROP COLUMN \`${column}\``);
+  }
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
@@ -555,7 +569,8 @@ export const migrations = [
   { id: '0009_api_key_scope', up: apiKeyScope },
   { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes },
   { id: '0011_client_people', up: clientPeople },
-  { id: '0012_client_people_from_accounting_emails', up: clientPeopleFromAccountingEmails }
+  { id: '0012_client_people_from_accounting_emails', up: clientPeopleFromAccountingEmails },
+  { id: '0013_drop_client_contact_and_accounting_emails', up: dropClientContactAndAccountingEmails }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

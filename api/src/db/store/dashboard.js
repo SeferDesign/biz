@@ -115,10 +115,10 @@ export const dashboardMethods = {
       return rows;
     };
     const [clients, vendors, expenses, invoices, lines, years, timeEntries] = await Promise.all([
-      search(`SELECT c.id, c.name, c.name AS title, c.people, c.city, c.state, c.email_accounting,
+      search(`SELECT c.id, c.name, c.name AS title, c.people, c.city, c.state,
           CONCAT_WS(' ', c.city, c.state) AS detail, /* rank */
           CONCAT('/clients/', c.id) AS href FROM clients c`,
-      ['c.name'], ['c.name', "CAST(JSON_EXTRACT(c.people, '$[*].name') AS CHAR)", "CAST(JSON_EXTRACT(c.people, '$[*].email') AS CHAR)", 'c.email_accounting', 'c.city']),
+      ['c.name'], ['c.name', "CAST(JSON_EXTRACT(c.people, '$[*].name') AS CHAR)", "CAST(JSON_EXTRACT(c.people, '$[*].email') AS CHAR)", 'c.city']),
       search(`SELECT v.id, v.name, v.name AS title, v.category, v.notes, v.category AS detail, /* rank */
           CONCAT('/vendors/', v.id) AS href FROM vendors v`,
       ['v.name'], ['v.name', 'v.category', 'v.notes']),
