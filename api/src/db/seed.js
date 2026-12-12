@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { companyInfo } from '@seferbiz/company';
+import { peopleFromLegacy } from '../people.js';
 import { buildSampleData, buildTimeEntries, sampleClients } from './sample-data.js';
 
 function dateDaysAgo(days, now = new Date()) {
@@ -189,8 +190,8 @@ export async function seedDatabase(database = getPool(), now = new Date()) {
   await insertRows(connection, 'years', ['id', 'year', 'taxrate', 'goal_year', 'goals_months'], sample.years);
   await insertRows(connection, 'clients', [
     'id', 'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
-    'email_accounting', 'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable'
-  ], sample.clients.map((client) => ({ time_billable: true, ...client })));
+    'email_accounting', 'people', 'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable'
+  ], sample.clients.map((client) => ({ time_billable: true, ...client, people: JSON.stringify(peopleFromLegacy(client)) })));
   await insertRows(connection, 'vendors', ['id', 'name', 'category', 'notes'], sample.vendors);
   await insertRows(connection, 'invoices', [
     'id', 'client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status',

@@ -1,11 +1,12 @@
 import { sendInvoiceEmail as deliverInvoiceEmail } from '../email/invoice-mailer.js';
+import { invoiceRecipients } from '../people.js';
 import { expandInvoiceTemplate } from '../recurring/invoice-template.js';
 import { historyFields, writeHistory } from '../routing/shared/history.js';
 
 const schedulerRequest = { authSource: 'scheduler' };
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
 const deliveryClientFields = [
-  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
+  'id', 'name', 'contact', 'email', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'people',
   'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
 ];
 const money = (value) => Math.round(value * 100) / 100;
@@ -35,7 +36,7 @@ async function emailInvoice(store, invoiceId, sendInvoiceEmail) {
   if (!invoice.access_token) invoice.access_token = invoiceToken;
   if (!client.access_token) client.access_token = clientToken;
   const result = await sendInvoiceEmail({ invoice, client, lines });
-  await store.recordInvoiceEmailSend(invoiceId, result?.recipient || client.email || client.email_accounting);
+  await store.recordInvoiceEmailSend(invoiceId, result?.recipient || invoiceRecipients(client).to);
   const updated = await store.updateInvoice(invoiceId, { status: 'sent' }, ['status']);
   await writeHistory(store, schedulerRequest, {
     entityType: 'invoice', entityId: invoiceId, action: 'email_sent', changeMode: 'updated',

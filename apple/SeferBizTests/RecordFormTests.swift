@@ -31,17 +31,46 @@ struct RecordFormTests {
     @Test func clientBodiesSendExplicitNullsToClearThings() throws {
         var client = ClientInput()
         client.name = "Acme"
-        client.accountingEmails = ["a@x.example"]
         let sent = try object(client)
         #expect(sent["name"] as? String == "Acme")
-        #expect(sent["email_accounting"] as? String == "a@x.example")
-        #expect(sent["email_accounting_2"] is NSNull)
-        #expect(sent["email_accounting_3"] is NSNull)
+        // The accounting emails and contact are people now; the form no longer sends (and so never overwrites) them.
+        #expect(sent["email_accounting"] == nil)
+        #expect(sent["contact"] == nil)
         #expect(sent["parent_id"] is NSNull)
         #expect(sent["currentrate"] is NSNull)
         #expect(sent["payment_terms"] as? String == "Net 15")
         #expect(sent["time_billable"] as? Bool == true)
         #expect(sent["site_url"] as? String == "")
+    }
+
+    @Test func peopleAreSentAsAListAndChecked() throws {
+        var client = ClientInput()
+        client.name = "Acme"
+        client.people = [Person(name: "Dana", email: "dana@x.example", includeOnInvoices: true), Person(name: "Sam", email: nil, includeOnInvoices: false)]
+        let people = try #require(try object(client)["people"] as? [[String: Any]])
+        #expect(people.count == 2)
+        #expect(people[0]["name"] as? String == "Dana")
+        #expect(people[0]["email"] as? String == "dana@x.example")
+        #expect(people[0]["include_on_invoices"] as? Bool == true)
+        #expect(people[1]["include_on_invoices"] as? Bool == false)
+        #expect((try object(ClientInput())["people"] as? [Any])?.isEmpty == true)
+
+        var draft = PersonDraft()
+        #expect(draft.isBlank)
+        #expect(draft.problem != nil)
+        draft.name = " Dana "
+        #expect(draft.problem == nil)
+        draft.includeOnInvoices = true
+        #expect(draft.problem != nil)
+        draft.email = "nope"
+        #expect(draft.problem != nil)
+        draft.email = "dana@x.example, sam@x.example"
+        #expect(draft.problem != nil)
+        draft.email = " dana@x.example "
+        #expect(draft.problem == nil)
+        #expect(draft.person == Person(name: "Dana", email: "dana@x.example", includeOnInvoices: true))
+        #expect([PersonDraft(), draft].allValid)
+        #expect(![PersonDraft(Person(name: "", email: "a@x.example", includeOnInvoices: false))].allValid)
     }
 
     @Test func recordBodiesUseTheAPIsFieldNames() throws {

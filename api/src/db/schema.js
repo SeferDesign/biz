@@ -1,4 +1,5 @@
 import { getPool } from './pool.js';
+import { legacyEmailColumns, peopleFromLegacy } from '../people.js';
 
 const statements = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -516,6 +517,32 @@ async function createOAuthDeviceCodes(database) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
+// Each client's people (name, optional email, opt-in to invoice emails) as a JSON array.
+async function clientPeople(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clients' AND COLUMN_NAME = 'people'`
+  );
+  if (!columns.length) await database.query('ALTER TABLE clients ADD COLUMN people JSON NULL');
+}
+
+// People replace the contact name and the three accounting emails. Every client that has no people yet gets them from
+// those fields (see peopleFromLegacy); the old columns stay, mirroring the people, until a later change drops them.
+async function clientPeopleFromAccountingEmails(database) {
+  const [clients] = await database.query(
+    `SELECT id, contact, email_accounting, email_accounting_2, email_accounting_3 FROM clients
+     WHERE people IS NULL OR JSON_LENGTH(people) = 0`
+  );
+  for (const client of clients) {
+    const people = peopleFromLegacy(client);
+    if (!people.length) continue;
+    const mirror = legacyEmailColumns(people);
+    await database.query(
+      'UPDATE clients SET people = ?, email_accounting = ?, email_accounting_2 = ?, email_accounting_3 = ? WHERE id = ?',
+      [JSON.stringify(people), mirror.email_accounting, mirror.email_accounting_2, mirror.email_accounting_3, client.id]
+    );
+  }
+}
+
 export const migrations = [
   { id: '0001_baseline', up: applyBaseline },
   { id: '0002_time_entries', up: createTimeEntries },
@@ -526,7 +553,9 @@ export const migrations = [
   { id: '0007_recurring_invoice_archive_time', up: recurringInvoiceArchiveTime },
   { id: '0008_oauth', up: createOAuthTables },
   { id: '0009_api_key_scope', up: apiKeyScope },
-  { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes }
+  { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes },
+  { id: '0011_client_people', up: clientPeople },
+  { id: '0012_client_people_from_accounting_emails', up: clientPeopleFromAccountingEmails }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

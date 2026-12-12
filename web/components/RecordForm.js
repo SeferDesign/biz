@@ -12,7 +12,7 @@ import { DatePicker } from './ui/date-picker.js';
 import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
-import { formatEmails, parseEmails } from '../lib/emails.js';
+import { blankPerson, isBlankPerson, peopleListError, peoplePayload, peopleRows, personProblem, maxPeople } from '../lib/people.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Skeleton } from './ui/skeleton.js';
@@ -25,7 +25,7 @@ const recordPlaceholderPattern = /:(id|year)\b/g;
 function initialValue(field, initialValues) {
   const value = initialValues[field.name] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '');
   if (field.type === 'duration') return formatDuration(value);
-  if (field.type === 'emails') return formatEmails(field.targets.map((target) => initialValues[target]));
+  if (field.type === 'people') return peopleRows(initialValues[field.name]);
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
@@ -143,16 +143,14 @@ export default function RecordForm({ title, description, fields, initialValues =
       }
       if (field.type === 'checkbox') return [field.name, Boolean(value)];
       if (field.type === 'months') return [field.name, value.map(Number)];
+      if (field.type === 'people') return [field.name, peoplePayload(value)];
       if (field.type === 'duration') return [field.name, parseDuration(value)];
       if (field.type === 'number') return [field.name, value === '' ? null : Number(value) / (field.multiplier || 1)];
       if (field.type === 'relation') return [field.name, value === '' ? null : Number(value)];
       if (field.type === 'date') return [field.name, value || null];
       return [field.name, value];
     };
-    // One field can fill several columns (field.targets): the first address is the first column, and so on, and the
-    // columns it does not use are cleared.
-    const emailEntries = (field) => field.targets.map((target, index) => [target, parseEmails(values[field.name], field.targets.length).emails[index] ?? null]);
-    return Object.fromEntries(fields.flatMap((field) => (field.type === 'emails' ? emailEntries(field) : [entry(field)])));
+    return Object.fromEntries(fields.map(entry));
   }
 
   async function submit(event) {
@@ -167,10 +165,10 @@ export default function RecordForm({ title, description, fields, initialValues =
       setError(`${missingOption.label} is required.`);
       return;
     }
-    for (const field of fields.filter((item) => item.type === 'emails')) {
-      const { error: emailError } = parseEmails(values[field.name], field.targets.length);
-      if (emailError) {
-        setError(`${field.label}: ${emailError}`);
+    for (const field of fields.filter((item) => item.type === 'people')) {
+      const peopleError = peopleListError(values[field.name]);
+      if (peopleError) {
+        setError(`${field.label}: ${peopleError}`);
         return;
       }
     }
@@ -395,6 +393,27 @@ export default function RecordForm({ title, description, fields, initialValues =
             />
             {field.helpText && <span className="form-help">{field.helpText}</span>}
           </div>
+        ) : field.type === 'people' ? (
+          <fieldset className="form-field form-field-wide people-editor" key={field.name}>
+            <legend className="sr-only">{field.label}</legend>
+            {values[field.name].map((person, personIndex) => {
+              const problem = isBlankPerson(person) ? null : personProblem(person);
+              const update = (changes) => setField(field.name, values[field.name].map((item, itemIndex) => (itemIndex === personIndex ? { ...item, ...changes } : item)));
+              return (
+                <div className="person-row" key={personIndex}>
+                  <label><span>Name</span><Input value={person.name} onChange={(event) => update({ name: event.target.value })} /></label>
+                  <label><span>Email (optional)</span><Input type="email" value={person.email} onChange={(event) => update({ email: event.target.value })} /></label>
+                  <label className="checkbox-control person-include"><input type="checkbox" checked={person.include_on_invoices} onChange={(event) => update({ include_on_invoices: event.target.checked })} /><span>Include on invoice emails</span></label>
+                  <Button className="md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove person ${personIndex + 1}`} title="Remove person" onClick={() => setField(field.name, values[field.name].filter((_, itemIndex) => itemIndex !== personIndex))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
+                  {problem && <p className="person-problem" role="alert">{problem}</p>}
+                </div>
+              );
+            })}
+            {values[field.name].length < maxPeople && (
+              <Button className="md:justify-self-start" variant="secondary" type="button" onClick={() => setField(field.name, [...values[field.name], blankPerson()])}><Plus className="size-4" aria-hidden="true" />Add person</Button>
+            )}
+            {field.helpText && <span className="form-help">{field.helpText}</span>}
+          </fieldset>
         ) : (
           <label className={`form-field${field.wide ? ' form-field-wide' : ''}`} key={field.name}>
             <span className="form-label">{field.label}{isFieldRequired(field) && <span className="required-mark"> *</span>}</span>
@@ -448,7 +467,7 @@ export default function RecordForm({ title, description, fields, initialValues =
             ) : (
               <Input
                 name={field.name}
-                type={['duration', 'emails'].includes(field.type) ? 'text' : field.type || 'text'}
+                type={field.type === 'duration' ? 'text' : field.type || 'text'}
                 placeholder={field.placeholder}
                 min={field.min}
                 max={field.max}

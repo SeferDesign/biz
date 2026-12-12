@@ -15,6 +15,18 @@ Never edit or reorder an entry that has shipped. MySQL commits DDL implicitly, s
 retry if the process dies partway through. `0001_baseline` creates every table and catches pre-migration databases up;
 it is idempotent and must not grow.
 
+## Client people
+
+A client's contacts are its `people`: a JSON list of `{ name, email, include_on_invoices }`. Invoice emails go to the first
+person included on invoices and are copied to the other included people. Migration `0012` filled `people` for every client
+from its old `contact` and `email_accounting`, `email_accounting_2` and `email_accounting_3` (email 1 takes the contact's
+name; the others are named after their address). To see what it will create before deploying, run
+`npm run db:preview-people --workspace @seferbiz/api` with the production `DATABASE_URL`.
+
+Those columns are still there, but nothing writes `contact` any more, and the API keeps the three email columns equal to
+the first three included addresses so older readers (and older app builds, which still send them) keep working. A later
+change drops all four columns.
+
 ## Seeding
 
 On a fresh local stack, load the sample records with:

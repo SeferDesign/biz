@@ -4,6 +4,7 @@ import { publicClient } from '../shared/public-views.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { invoiceClientFields, publicInvoice } from '../shared/public-views.js';
 import { historyFields, writeHistory } from '../shared/history.js';
+import { legacyEmailColumnNames, legacyEmailColumns, normalizePeople, peopleWithLegacyEmails } from '../../people.js';
 
 const paymentTerms = new Set(['Net 15', 'Net 30', 'Net 60', 'Net 90']);
 const preferredPaymentMethods = new Set(['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other']);
@@ -20,6 +21,24 @@ function invalidPreferredPaymentMethod(body) {
 // Per-client time defaults: whether new time is billable, and whether creating an invoice archives the client's open time.
 function invalidTimeDefaults(body) {
   return ['time_billable', 'archive_time_on_invoice'].some((field) => body?.[field] !== undefined && typeof body[field] !== 'boolean');
+}
+
+// The client's people come from `people` (null clears it). Callers that predate people send the accounting emails instead:
+// those become the included people, in order. Either way the legacy email columns are rewritten to mirror the result.
+// Returns { input } with people and those columns filled in, or { error }.
+function withPeople(input, body, current) {
+  let people;
+  if (Object.hasOwn(body, 'people')) {
+    people = body.people === null ? [] : body.people;
+  } else if (legacyEmailColumnNames.some((key) => Object.hasOwn(body, key))) {
+    const emails = legacyEmailColumnNames.map((key) => (Object.hasOwn(body, key) ? body[key] : current?.[key]));
+    people = peopleWithLegacyEmails(current?.people ?? [], emails);
+  } else {
+    return { input };
+  }
+  const result = normalizePeople(people);
+  if (result.error) return { error: result.error };
+  return { input: { ...input, people: result.people, ...legacyEmailColumns(result.people) } };
 }
 
 function normalizeClientInput(body) {
@@ -102,7 +121,9 @@ export default function clientsRouter(store) {
     if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
     const parentError = await invalidParent(store, null, normalizeClientInput(req.body).parent_id);
     if (parentError) return res.status(400).json({ error: parentError });
-    const client = await store.createClient(normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, null);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.createClient(resolved.input);
     await writeHistory(store, req, { entityType: 'client', entityId: client.id, action: 'created', after: client, fields: historyFields.client });
     return res.status(201).json(client);
   });
@@ -125,7 +146,9 @@ export default function clientsRouter(store) {
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const client = await store.updateClient(id, normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'updated', before, after: client, fields: historyFields.client });
     return res.json(client);
@@ -144,7 +167,9 @@ export default function clientsRouter(store) {
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const client = await store.updateClient(id, normalizeClientInput(req.body));
+    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'updated', before, after: client, fields: historyFields.client });
     return res.json(client);

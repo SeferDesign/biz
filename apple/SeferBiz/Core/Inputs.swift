@@ -22,6 +22,12 @@ nonisolated enum NumberInput {
 nonisolated enum EmailList {
     static let limit = 3
 
+    /// One well-formed address, as the people fields take.
+    static func isValid(_ text: String) -> Bool {
+        let parsed = parse(text)
+        return parsed.error == nil && parsed.emails.count == 1
+    }
+
     /// Commas, semicolons, spaces and new lines all separate; repeats are dropped (first kept).
     static func parse(_ text: String) -> (emails: [String], error: String?) {
         var seen = Set<String>()
@@ -35,4 +41,46 @@ nonisolated enum EmailList {
         if emails.count > limit { return ([], "Enter up to \(limit) email addresses.") }
         return (emails, nil)
     }
+}
+
+/// A person while the client form is open. Text stays as typed until it is saved.
+nonisolated struct PersonDraft: Identifiable, Hashable, Sendable {
+    static let limit = 25
+
+    let id = UUID()
+    var name = ""
+    var email = ""
+    var includeOnInvoices = false
+
+    init() {}
+
+    init(_ person: Person) {
+        name = person.name
+        email = person.email ?? ""
+        includeOnInvoices = person.includeOnInvoices
+    }
+
+    /// A row left empty at the end is ignored.
+    var isBlank: Bool { name.nilIfBlank == nil && email.nilIfBlank == nil && !includeOnInvoices }
+
+    /// What stops this row from being saved, in the API's terms (ported from `api/src/people.js`).
+    var problem: String? {
+        if name.nilIfBlank == nil { return "Add a name." }
+        if let email = email.nilIfBlank {
+            if !EmailList.isValid(email) { return "“\(email)” is not a valid email address." }
+        } else if includeOnInvoices {
+            return "Add an email to include this person on invoice emails."
+        }
+        return nil
+    }
+
+    var person: Person {
+        Person(name: name.trimmingCharacters(in: .whitespacesAndNewlines), email: email.nilIfBlank?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  includeOnInvoices: includeOnInvoices)
+    }
+}
+
+extension Array where Element == PersonDraft {
+    var filled: [PersonDraft] { filter { !$0.isBlank } }
+    var allValid: Bool { filled.allSatisfy { $0.problem == nil } }
 }

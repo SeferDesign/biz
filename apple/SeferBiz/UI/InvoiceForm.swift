@@ -72,7 +72,7 @@ struct InvoiceFormView: View {
     }
 
     private var recipients: String {
-        let emails = client?.accountingEmails ?? []
+        let emails = client?.invoiceEmails ?? []
         return emails.isEmpty ? "\(clientName)’s billing contacts" : emails.joined(separator: ", ")
     }
 

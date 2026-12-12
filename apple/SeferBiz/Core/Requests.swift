@@ -87,9 +87,8 @@ nonisolated struct TemplateInput: Encodable, Sendable {
 nonisolated struct ClientInput: Encodable, Sendable {
     var parentId: Int?
     var name = ""
-    var contact = ""
-    /// Up to three; the first is the billing email. Unused columns are cleared.
-    var accountingEmails: [String] = []
+    /// Replaces the client's whole list of people. The first one included on invoices is who invoice emails go to.
+    var people: [Person] = []
     var siteUrl = ""
     var federalein = ""
     var currentrate: Double?
@@ -107,26 +106,21 @@ nonisolated struct ClientInput: Encodable, Sendable {
     var intinfo = ""
 
     private enum CodingKeys: String, CodingKey {
-        case name, contact, federalein, currentrate, address1, address2, city, state, zipcode, international, intinfo
+        case name, federalein, currentrate, address1, address2, city, state, zipcode, international, intinfo
         case parentId = "parent_id"
         case siteUrl = "site_url"
         case paymentTerms = "payment_terms"
         case preferredPaymenttype = "preferred_paymenttype"
         case timeBillable = "time_billable"
         case archiveTimeOnInvoice = "archive_time_on_invoice"
-        case emailAccounting = "email_accounting"
-        case emailAccounting2 = "email_accounting_2"
-        case emailAccounting3 = "email_accounting_3"
+        case people = "people"
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(parentId, forKey: .parentId)
         try container.encode(name, forKey: .name)
-        try container.encode(contact, forKey: .contact)
-        try container.encode(accountingEmails.indices.contains(0) ? accountingEmails[0] : nil, forKey: .emailAccounting)
-        try container.encode(accountingEmails.indices.contains(1) ? accountingEmails[1] : nil, forKey: .emailAccounting2)
-        try container.encode(accountingEmails.indices.contains(2) ? accountingEmails[2] : nil, forKey: .emailAccounting3)
+        try container.encode(people, forKey: .people)
         try container.encode(siteUrl, forKey: .siteUrl)
         try container.encode(federalein, forKey: .federalein)
         try container.encode(currentrate, forKey: .currentrate)

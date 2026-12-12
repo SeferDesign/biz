@@ -87,6 +87,52 @@ test('invoice email includes the generated invoice PDF attachment', async () => 
   assert.deepEqual(message.bcc, [ownerContact]);
 });
 
+test('invoice email goes to the first included person and copies the other included people, once each', async () => {
+  let message;
+  await sendInvoiceEmail({
+    invoice: { id: 10, client_id: 1, date: '2025-04-10', cost: 125, currency: 'USD' },
+    client: {
+      name: 'Bright Studio',
+      people: [
+        { name: 'Left out', email: 'intern@bright.example', include_on_invoices: false },
+        { name: 'Billing', email: 'billing@bright.example', include_on_invoices: true },
+        { name: 'No email', email: null, include_on_invoices: true },
+        { name: 'Same as billing', email: 'Billing@Bright.example', include_on_invoices: true },
+        { name: 'AP', email: 'ap@bright.example', include_on_invoices: true },
+        { name: 'CFO', email: 'cfo@bright.example', include_on_invoices: true },
+        { name: 'Repeat', email: 'CFO@bright.example', include_on_invoices: true }
+      ]
+    },
+    lines: []
+  }, { async sendMail(value) { message = value; } });
+
+  assert.equal(message.to, 'billing@bright.example');
+  assert.deepEqual(message.cc, ['ap@bright.example', 'cfo@bright.example']);
+});
+
+test('invoice email falls back to the accounting emails for a client nobody is included for', async () => {
+  let message;
+  await sendInvoiceEmail({
+    invoice: { id: 10, client_id: 1, date: '2025-04-10', cost: 125, currency: 'USD' },
+    client: { name: 'Bright Studio', email_accounting: 'billing@bright.example', email_accounting_2: 'ap@bright.example', people: [{ name: 'Left out', email: 'a@bright.example', include_on_invoices: false }] },
+    lines: []
+  }, { async sendMail(value) { message = value; } });
+  assert.equal(message.to, 'billing@bright.example');
+  assert.deepEqual(message.cc, ['ap@bright.example']);
+  await assert.rejects(sendInvoiceEmail({ invoice: { id: 10, cost: 1 }, client: { name: 'Nobody', people: [] }, lines: [] }, { async sendMail() {} }), /billing email/);
+});
+
+test('invoice email handles people stored as JSON text', async () => {
+  let message;
+  await sendInvoiceEmail({
+    invoice: { id: 10, client_id: 1, date: '2025-04-10', cost: 125, currency: 'USD' },
+    client: { name: 'Bright Studio', people: JSON.stringify([{ name: 'A', email: 'a@bright.example', include_on_invoices: true }, { name: 'B', email: 'b@bright.example', include_on_invoices: true }]) },
+    lines: []
+  }, { async sendMail(value) { message = value; } });
+  assert.equal(message.to, 'a@bright.example');
+  assert.deepEqual(message.cc, ['b@bright.example']);
+});
+
 test('invoice email includes the tokenized client portal link', async () => {
   let message;
   const previousPublicAppUrl = process.env.PUBLIC_APP_URL;

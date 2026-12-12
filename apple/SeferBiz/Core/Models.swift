@@ -35,6 +35,13 @@ nonisolated struct SessionUser: Decodable, Sendable {
     let lastName: String?
 }
 
+/// A person at a client: a name, optionally an email, and whether they are copied on the client's invoice emails.
+nonisolated struct Person: Hashable, Sendable, Codable {
+    var name: String
+    var email: String?
+    var includeOnInvoices: Bool
+}
+
 nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
     let id: Int
     let parentId: Int?
@@ -58,9 +65,20 @@ nonisolated struct Client: Identifiable, Hashable, Sendable, Decodable {
     let paymentTerms: String?
     let timeBillable: FlexBool?
     let archiveTimeOnInvoice: FlexBool?
+    /// Missing from the client portal view and from servers that predate people.
+    let people: [Person]?
 
     var displayName: String { name?.nilIfBlank ?? "Unnamed client" }
-    var billingEmail: String? { emailAccounting?.nilIfBlank ?? email?.nilIfBlank }
+    var billingEmail: String? { invoiceEmails.first }
+    /// Who invoice emails go to: the first address is the To, the rest are copied. People included on invoices, or for a client
+    /// that has none the accounting emails the server keeps in step with them.
+    var invoiceEmails: [String] {
+        var seen = Set<String>()
+        let included = (people ?? []).filter(\.includeOnInvoices).compactMap { $0.email?.nilIfBlank }.filter { seen.insert($0.lowercased()).inserted }
+        return included.isEmpty ? accountingEmails : included
+    }
+    /// The first person, shown under the client's name. A client that has not been migrated shows its old contact.
+    var contactName: String? { people?.first?.name.nilIfBlank ?? contact?.nilIfBlank }
     /// The accounting emails read as one list; the first is the billing address.
     var accountingEmails: [String] {
         var seen = Set<String>()

@@ -720,6 +720,7 @@ export function createMemoryStore() {
         id: Math.max(0, ...snapshot.clients.map((item) => item.id)) + 1,
         parent_id: null,
         payment_terms: 'Net 15',
+        people: [],
         created_at: new Date().toISOString(),
         ...input,
         email: input.email_accounting || input.email || null

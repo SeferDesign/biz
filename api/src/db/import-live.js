@@ -1,5 +1,6 @@
 import { closePool, getPool } from './pool.js';
 import { initializeSchema } from './schema.js';
+import { peopleFromLegacy } from '../people.js';
 import pg from 'pg';
 
 const { Client } = pg;
@@ -82,8 +83,8 @@ async function insertClients(mysqlConnection, pgClient) {
       id, name, contact, site_url, logo, address1, address2, zipcode, city, state,
       international, intinfo, email_accounting, email_accounting_2, email_accounting_3,
       preferred_paymenttype, currentrate, federalein, payment_terms, gsheet_id,
-      stripe_customer_id, access_token, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      stripe_customer_id, access_token, created_at, updated_at, people
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   for (const row of rows) {
@@ -111,7 +112,8 @@ async function insertClients(mysqlConnection, pgClient) {
       row.stripe_customer_id,
       row.access_token,
       row.created_at,
-      row.updated_at
+      row.updated_at,
+      JSON.stringify(peopleFromLegacy(row))
     ]);
   }
 

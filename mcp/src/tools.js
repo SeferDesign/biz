@@ -18,8 +18,12 @@ const optional = (shape) => Object.fromEntries(Object.entries(shape).map(([key, 
 const clearable = (shape) => Object.fromEntries(Object.entries(shape).map(([key, schema]) => [key, schema.nullable().optional()]));
 
 const paymentMethods = ['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other'];
+const person = z.object({
+  name: z.string().min(1).describe('The person\'s name'),
+  email: z.string().nullable().optional().describe('Their email address'),
+  include_on_invoices: z.boolean().optional().describe('Copy (CC) this person on the client\'s invoice emails; needs an email. Defaults to false')
+});
 const clientFields = {
-  contact: z.string().describe('Contact person'),
   site_url: z.string().describe('Website address'),
   address1: z.string(),
   address2: z.string(),
@@ -28,9 +32,7 @@ const clientFields = {
   zipcode: z.string(),
   international: z.boolean().describe('True for a client outside the United States'),
   intinfo: z.string().describe('Address details for an international client'),
-  email_accounting: z.string().describe('Email address invoices are sent to'),
-  email_accounting_2: z.string().describe('A second invoice email address'),
-  email_accounting_3: z.string().describe('A third invoice email address'),
+  people: z.array(person).max(25).describe('The client\'s people (contacts). Replaces the whole list, so send everyone to keep; an empty list clears it. The first person with include_on_invoices is who invoice emails go to; the others with it are copied'),
   preferred_paymenttype: z.enum(paymentMethods).describe('How this client usually pays'),
   currentrate: z.number().describe('Hourly rate in dollars'),
   federalein: z.string().describe('Federal employer identification number'),
@@ -80,13 +82,13 @@ export const tools = [
   // ---- Read ----
   {
     name: 'list_clients', access: 'read', annotations: read, title: 'List clients',
-    description: 'List clients, 25 per page by default. Each has its contact details, hourly rate (currentrate), payment terms and time settings.',
+    description: 'List clients, 25 per page by default. Each has its people (contacts and who is on invoice emails), hourly rate (currentrate), payment terms and time settings.',
     input: { ...page },
     request: (args) => ({ path: '/clients', query: args })
   },
   {
     name: 'get_client', access: 'read', annotations: read, title: 'Get a client',
-    description: 'Get one client with all of its details: contact, addresses, invoice emails, rate, payment terms and time settings.',
+    description: 'Get one client with all of its details: people (contacts, and who is on invoice emails), addresses, rate, payment terms and time settings.',
     input: { id: id('client') },
     request: ({ id: clientId }) => ({ path: `/clients/${clientId}` })
   },
@@ -203,7 +205,7 @@ export const tools = [
   },
   {
     name: 'update_client', access: 'write', annotations: edit, title: 'Update a client',
-    description: 'Change a client\'s details, such as its rate, payment terms, contact or invoice email. Send only the fields to change; send null to clear one.',
+    description: 'Change a client\'s details, such as its rate, payment terms or people. Send only the fields to change; send null to clear one.',
     input: { id: id('client'), name: z.string().min(1).optional(), ...clearable(clientFields) },
     request: ({ id: clientId, ...body }) => ({ method: 'PATCH', path: `/clients/${clientId}`, body })
   },
@@ -275,7 +277,7 @@ export const tools = [
   },
   {
     name: 'email_invoice', access: 'write', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, title: 'Email an invoice to the client',
-    description: 'Send the invoice by email to the client\'s accounting address. This sends a REAL email that cannot be recalled, so confirm with the person first. A draft becomes "sent".',
+    description: 'Send the invoice by email to the client\'s people who are included on invoice emails: the first is the To address, the others are copied. This sends a REAL email that cannot be recalled, so confirm with the person first. A draft becomes "sent".',
     input: { id: id('invoice') },
     request: ({ id: invoiceId }) => ({ method: 'POST', path: `/invoices/${invoiceId}/email` })
   }

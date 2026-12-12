@@ -1,9 +1,9 @@
-import { createAccessToken, snapshotColumns, clientFields, insertRecord, updateRecord } from './shared.js';
+import { createAccessToken, snapshotColumns, clientFields, insertRecord, updateRecord, normalizeClient } from './shared.js';
 
 export const clientsMethods = {
   async getClient(id, fields = true) {
     const [rows] = await this.database.query(`SELECT ${snapshotColumns('clients', fields)} FROM clients c WHERE c.id = ?`, [id]);
-    return rows[0];
+    return normalizeClient(rows[0]);
   },
 
   async getClientAccess(id) {

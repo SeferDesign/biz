@@ -1756,6 +1756,21 @@ components:
           type: boolean
           default: false
           description: On create, archive all of the client's open time entries, billable or not, on this invoice. Deleting the invoice reopens them.
+    Person:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        include_on_invoices:
+          type: boolean
+          default: false
+          description: Send the client's invoice emails to this person (the first such person is the To address, the others are copied). Needs an email.
     ClientInput:
       type: object
       required:
@@ -1765,9 +1780,20 @@ components:
           type: string
         contact:
           type: string
+          deprecated: true
+          description: Replaced by people. Stored but no longer used.
         email_accounting:
           type: string
           format: email
+          deprecated: true
+          description: 'Replaced by people. Still accepted: the addresses (also email_accounting_2 and email_accounting_3) become the people included on invoices, listed first and in order. They are kept equal to the first three included people''s emails.'
+        people:
+          type: array
+          nullable: true
+          maxItems: 25
+          description: The client's people (its contacts), replacing the whole list. Send null or an empty list to clear it. The first person with include_on_invoices is the To address of the client's invoice emails and every other person with it is copied (CC). Wins over email_accounting sent in the same request.
+          items:
+            $ref: '#/components/schemas/Person'
         site_url:
           type: string
           format: uri
@@ -2006,6 +2032,11 @@ components:
           type: string
         email:
           type: string
+        people:
+          type: array
+          description: Not included in the client portal view.
+          items:
+            $ref: '#/components/schemas/Person'
         payment_terms:
           type: string
           enum: [Net 15, Net 30, Net 60, Net 90]
