@@ -13,7 +13,7 @@ is one, and needs Rust only when there isn't.
 ### Option 1: from a checkout of the repository
 
 ```bash
-npm run cli:install        # same as: cargo install --path cli --locked --force
+npm run cli:install        # same as: cargo install --path cli --locked --force --quiet
 ```
 
 Run it again to upgrade after pulling new code. `npm run test:cli` runs the tests.

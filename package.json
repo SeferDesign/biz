@@ -30,7 +30,7 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/",
     "test:cdk": "python3 -m unittest discover -s cdk/test",
     "test:cli": "cargo test --manifest-path cli/Cargo.toml",
-    "cli:install": "cargo install --path cli --locked --force",
+    "cli:install": "cargo install --path cli --locked --force --quiet && echo \"Installed biz: $(command -v biz || echo ~/.cargo/bin/biz)\"",
     "openapi:validate": "npm run openapi:validate --workspace @seferbiz/api"
   },
   "devDependencies": {

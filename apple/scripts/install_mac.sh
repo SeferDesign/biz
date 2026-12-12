@@ -8,6 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/version.sh"
+source "$SCRIPT_DIR/quiet.sh"
 PROJECT="$APPLE_DIR/SeferBiz.xcodeproj"
 DESTINATION_DIR="${DESTINATION_DIR:-/Applications}"
 
@@ -24,8 +25,7 @@ ARCHIVE_PATH="$APPLE_DIR/build/archives/SeferBiz-$(date +%Y%m%d-%H%M%S).xcarchiv
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
 
 release_version_settings
-echo "Creating archive at: $ARCHIVE_PATH"
-xcodebuild \
+run_quiet "Building Sefer Biz (Release)" xcodebuild \
   -project "$PROJECT" \
   -scheme SeferBiz \
   -configuration Release \
@@ -42,7 +42,6 @@ if [[ -z "$SOURCE_APP" || ! -d "$SOURCE_APP" ]]; then
 fi
 
 DEST_APP="$DESTINATION_DIR/$(basename "$SOURCE_APP")"
-echo "Installing $(basename "$SOURCE_APP") to $DESTINATION_DIR"
 if [[ -w "$DESTINATION_DIR" ]]; then
   rm -rf "$DEST_APP"
   ditto "$SOURCE_APP" "$DEST_APP"
@@ -55,6 +54,5 @@ echo "Installed: $DEST_APP"
 
 # The biz command goes with the app (SKIP_CLI=1 leaves it out). The app is installed either way if this cannot build.
 if [[ "${SKIP_CLI:-0}" != "1" ]]; then
-  echo
   bash "$SCRIPT_DIR/install_cli.sh" || echo "The app is installed, but the biz command was not (see above)." >&2
 fi
