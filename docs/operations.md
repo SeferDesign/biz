@@ -58,6 +58,17 @@ unmount `/opt/biz/data`, swap the attached volume (CloudFormation owns the attac
 the new volume or restore into the existing one by detaching it first), mount it, and start `biz-mysql`. For most
 incidents, `cdk/host/restore.sh` with the latest S3 dump is simpler.
 
+## Shutdown and timeouts
+
+The API handles `SIGTERM` and `SIGINT` (what `docker stop` sends): it stops the background workers, stops accepting
+connections, lets requests in flight finish, closes the database pool, and exits, forcing an exit after 8 seconds so it
+beats Docker's 10-second kill. An uncaught exception is logged and handled the same way (exit status 1, so the restart
+policy starts a fresh process); an unhandled promise rejection is only logged.
+
+Every outbound call gives up rather than hanging: database connects after 10 seconds, SMTP connects and greetings after 10
+and a silent SMTP socket after 30 (`api/src/email/transport.js`, shared by every mailer), Stripe calls after 20 seconds
+(with two retries), and the MCP server's and the web app's calls to the API after 30 and 15 seconds.
+
 ## Releases and versions
 
 Every deploy of the default branch is a release, numbered **`YYYY.MM.NNN`**: the year and month (UTC) and the count of

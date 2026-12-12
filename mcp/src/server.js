@@ -31,6 +31,8 @@ export function resolveApiUrl(apiUrl, requestPath) {
     : new URL(requestPath.slice(1), baseUrl);
 }
 
+const requestTimeoutMs = 30_000;
+
 export async function callBizApi({
   apiUrl,
   token,
@@ -54,7 +56,9 @@ export async function callBizApi({
   const response = await fetchImpl(url, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    // A stalled API must not leave the assistant waiting forever.
+    signal: AbortSignal.timeout(requestTimeoutMs)
   });
   const text = await response.text();
   let data = text;

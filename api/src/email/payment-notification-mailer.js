@@ -1,25 +1,10 @@
-import nodemailer from 'nodemailer';
+import { getSmtpTransporter } from './transport.js';
 import { companyEmailFrom, companyInfo, displayId } from '@seferbiz/company';
 
-let transporter;
 const trailingSlashPattern = /\/$/;
 
 function getTransporter() {
-  if (!process.env.SMTP_HOST) {
-    throw new Error('Payment notification delivery is not configured (SMTP_HOST is required)');
-  }
-  if (!transporter) {
-    const port = Number(process.env.SMTP_PORT || 587);
-    transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port,
-      secure: process.env.SMTP_SECURE === 'true' || port === 465,
-      ...(process.env.SMTP_USER ? {
-        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' }
-      } : {})
-    });
-  }
-  return transporter;
+  return getSmtpTransporter('Payment notification delivery');
 }
 
 const methodLabels = { us_bank_account: 'ACH', card: 'Card' };
