@@ -41,7 +41,7 @@ test('people are one list field in their own section', () => {
 
 test('the contact and accounting emails are gone from the form: people replace them', () => {
   const names = clientFields(clients).map((field) => field.name);
-  for (const name of ['contact', 'accounting_emails', 'email_accounting', 'email_accounting_2', 'email_accounting_3']) assert.equal(names.includes(name), false, name);
+  for (const name of ['contact', 'accounting_emails', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'email']) assert.equal(names.includes(name), false, name);
   assert.equal(clientFields(clients).some((field) => field.type === 'emails'), false);
 });
 

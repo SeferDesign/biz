@@ -34,7 +34,7 @@ export function createInvoicePdf({ invoice, client, lines }) {
       const billingDetails = [
         client.name || 'Client',
         client.contact,
-        client.email || client.email_accounting,
+        client.email,
         formatMailingAddress(client)
       ].filter(Boolean).join('\n');
       document.font('Helvetica-Bold').fontSize(9).fillColor('#19372f').text('BILL TO', margin, 174);

@@ -48,30 +48,22 @@ struct ModelTests {
         #expect(page.items.first?.isBillable == true)
     }
 
-    @Test func clientAddressAndEmails() throws {
+    @Test func clientAddress() throws {
         let client: Client = try decode("""
-        {"id": 1, "name": "Alpha", "address1": "100 Plaza", "address2": "Suite 2", "city": "Springfield", "state": "IL", "zipcode": "62701",
-         "email_accounting": "a@x.example", "email": "a@x.example", "email_accounting_2": "b@x.example"}
+        {"id": 1, "name": "Alpha", "address1": "100 Plaza", "address2": "Suite 2", "city": "Springfield", "state": "IL", "zipcode": "62701"}
         """)
         #expect(client.mailingAddress == "100 Plaza\nSuite 2\nSpringfield, IL 62701")
-        #expect(client.accountingEmails == ["a@x.example", "b@x.example"])
-    }
-
-    @Test func clientPeople() throws {
-        let client: Client = try decode(#"{"id": 1, "people": [{"name": "Dana", "email": "d@x.example", "include_on_invoices": true}, {"name": "Sam", "email": null, "include_on_invoices": false}]}"#)
-        #expect(client.people == [Person(name: "Dana", email: "d@x.example", includeOnInvoices: true), Person(name: "Sam", email: nil, includeOnInvoices: false)])
-        let portal: Client = try decode(#"{"id": 2, "name": "Alpha"}"#)
-        #expect(portal.people == nil)
     }
 
     @Test func invoiceEmailsComeFromThePeopleIncludedOnInvoices() throws {
-        let client: Client = try decode(#"{"id": 1, "contact": "Old Contact", "email_accounting": "legacy@x.example", "people": [{"name": "Left out", "email": "out@x.example", "include_on_invoices": false}, {"name": "Dana", "email": "dana@x.example", "include_on_invoices": true}, {"name": "No email", "email": null, "include_on_invoices": true}, {"name": "Sam", "email": "SAM@x.example", "include_on_invoices": true}, {"name": "Repeat", "email": "sam@x.example", "include_on_invoices": true}]}"#)
+        let client: Client = try decode(#"{"id": 1, "people": [{"name": "Left out", "email": "out@x.example", "include_on_invoices": false}, {"name": "Dana", "email": "dana@x.example", "include_on_invoices": true}, {"name": "No email", "email": null, "include_on_invoices": true}, {"name": "Sam", "email": "SAM@x.example", "include_on_invoices": true}, {"name": "Repeat", "email": "sam@x.example", "include_on_invoices": true}]}"#)
         #expect(client.invoiceEmails == ["dana@x.example", "SAM@x.example"])
         #expect(client.billingEmail == "dana@x.example")
         #expect(client.contactName == "Left out")
-        let legacy: Client = try decode(#"{"id": 2, "contact": "Old Contact", "email_accounting": "legacy@x.example", "people": []}"#)
-        #expect(legacy.invoiceEmails == ["legacy@x.example"])
-        #expect(legacy.contactName == "Old Contact")
+        let none: Client = try decode(#"{"id": 2, "people": []}"#)
+        #expect(none.invoiceEmails.isEmpty)
+        #expect(none.billingEmail == nil)
+        #expect(none.contactName == nil)
     }
 
     @Test func serverAddressesAreNormalized() {

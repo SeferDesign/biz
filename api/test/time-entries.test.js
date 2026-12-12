@@ -357,7 +357,7 @@ test('a client or invoice link can neither reach nor see anything about logged t
     assert.deepEqual(keysOf(response.body).filter((key) => /time|billable|archive|minute/i.test(key)), [], `${name} has a time field`);
   }
   // The client view is exactly the whitelisted fields, so a new column added to clients can never reach a client by accident.
-  assert.deepEqual(Object.keys(views['client page'].body).filter((key) => !['id', 'name', 'contact', 'site_url', 'address1', 'address2', 'city', 'state', 'zipcode', 'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3', 'payment_terms', 'email'].includes(key)), []);
+  assert.deepEqual(Object.keys(views['client page'].body).filter((key) => !['id', 'name', 'site_url', 'address1', 'address2', 'city', 'state', 'zipcode', 'international', 'intinfo', 'payment_terms', 'email'].includes(key)), []);
 
   // 3. The same requests as the signed-in owner do see the time data, so the checks above are not passing for lack of any.
   const owner = await request(app).get('/v1/time-entries');

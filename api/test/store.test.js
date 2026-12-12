@@ -75,7 +75,7 @@ test('invoice and client projections preserve aliases without loading full rows'
   await store.getPasswordResetUser('billing@example.test');
   assert.deepEqual(queries, [
     { sql: "SELECT `invoices`.`id`, `invoices`.`cost`, CASE WHEN paid THEN 'paid' ELSE status END AS status FROM invoices WHERE id = ?", values: [1] },
-    { sql: 'SELECT `c`.`name`, c.email_accounting AS email FROM clients c WHERE c.id = ?', values: [1] },
+    { sql: 'SELECT `c`.`name`, `c`.`people` FROM clients c WHERE c.id = ?', values: [1] },
     { sql: 'SELECT id, email FROM users WHERE email = ? LIMIT 1', values: ['billing@example.test'] }
   ]);
 });

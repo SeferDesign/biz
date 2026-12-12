@@ -45,7 +45,7 @@ export default function searchRouter(store) {
     for (const client of records.clients) {
       const people = parsePeople(client.people);
       const names = people.map((person) => person.name);
-      const rank = matchRank(query, [client.name], [...names, ...people.map((person) => person.email), client.email_accounting, client.city]);
+      const rank = matchRank(query, [client.name], [...names, ...people.map((person) => person.email), client.city]);
       if (rank) matches.push(result('Client', client.name || 'Unnamed client', [names[0], client.city, client.state].filter(Boolean).join(' · '), `/clients/${client.id}`, rank));
     }
 

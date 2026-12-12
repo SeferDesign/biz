@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { billingEmail } from '../src/people.js';
 import { recurringDate } from '../src/recurring/schedule.js';
 import { collectDueInvoiceRuns } from '../src/recurring/invoice-schedule.js';
 import { businessTime } from '../src/date.js';
@@ -11,8 +12,8 @@ const initialSnapshot = {
     { id: 3, client_id: 1, status: 'paid', total: 2150, cost: 2150, currency: 'USD', date: '2025-03-01', paiddate: '2025-03-15', paid: true, created_at: '2025-03-01T00:00:00Z' }
   ],
   clients: [
-    { id: 1, name: 'Acme Inc.', email: 'billing@acme.com', payment_terms: 'Net 15', created_at: '2025-01-01T00:00:00Z' },
-    { id: 2, name: 'Northwind', email: 'finance@northwind.example', payment_terms: 'Net 15', created_at: '2025-01-02T00:00:00Z' }
+    { id: 1, name: 'Acme Inc.', email: 'billing@acme.com', people: [{ name: 'Acme Billing', email: 'billing@acme.com', include_on_invoices: true }], payment_terms: 'Net 15', created_at: '2025-01-01T00:00:00Z' },
+    { id: 2, name: 'Northwind', email: 'finance@northwind.example', people: [{ name: 'Northwind Finance', email: 'finance@northwind.example', include_on_invoices: true }], payment_terms: 'Net 15', created_at: '2025-01-02T00:00:00Z' }
   ],
   lines: [
     { id: 1, invoice_id: 1, description: 'Design retainer', amount: 600, total: 600 },
@@ -723,14 +724,14 @@ export function createMemoryStore() {
         people: [],
         created_at: new Date().toISOString(),
         ...input,
-        email: input.email_accounting || input.email || null
+        email: billingEmail({ people: input.people })
       };
       snapshot.clients.push(client);
       return client;
     },
     async updateClient(id, input) {
       const client = await this.getClient(id);
-      if (client) Object.assign(client, input, { email: input.email_accounting ?? client.email });
+      if (client) Object.assign(client, input, input.people ? { email: billingEmail({ people: input.people }) } : {});
       return client;
     },
     async deleteClient(id) {

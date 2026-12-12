@@ -18,14 +18,13 @@ it is idempotent and must not grow.
 ## Client people
 
 A client's contacts are its `people`: a JSON list of `{ name, email, include_on_invoices }`. Invoice emails go to the first
-person included on invoices and are copied to the other included people. Migration `0012` filled `people` for every client
-from its old `contact` and `email_accounting`, `email_accounting_2` and `email_accounting_3` (email 1 takes the contact's
-name; the others are named after their address). To see what it will create before deploying, run
-`npm run db:preview-people --workspace @seferbiz/api` with the production `DATABASE_URL`.
+person included on invoices and are copied to the other included people. A client's `email` in API responses is that first
+person's address; it is worked out, not stored.
 
-Those columns are still there, but nothing writes `contact` any more, and the API keeps the three email columns equal to
-the first three included addresses so older readers (and older app builds, which still send them) keep working. A later
-change drops all four columns.
+Before people, a client had a `contact` name and up to three accounting emails (`email_accounting`, `_2`, `_3`).
+Migration `0012` built people from them (email 1 took the contact's name; the others were named after their address) and
+`0013` dropped the four columns. `api/src/db/legacy-people.js` keeps the conversion for those migrations and for importing
+the old Rails database; nothing else reads those fields. The API ignores them if an older client still sends them.
 
 ## Seeding
 

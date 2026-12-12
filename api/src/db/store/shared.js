@@ -1,7 +1,7 @@
 // Helpers and constants shared by the per-resource store modules.
 import { randomBytes } from 'node:crypto';
 import { escapeId } from 'mysql2';
-import { parsePeople } from '../../people.js';
+import { parsePeople, billingEmail } from '../../people.js';
 
 export const createAccessToken = () => randomBytes(24).toString('base64url');
 export const whitespacePattern = /\s+/;
@@ -10,7 +10,6 @@ export const snapshotTables = { clients: true, invoices: true, lines: true, expe
 export const invoiceStatusSql = "CASE WHEN paid THEN 'paid' ELSE status END AS status";
 export const paymentStatusSql = '(SELECT p.status FROM invoice_payments p WHERE p.invoice_id = invoices.id ORDER BY p.submitted_at DESC, p.id DESC LIMIT 1) AS payment_status';
 export const snapshotAliases = {
-  clients: { email: 'c.email_accounting AS email' },
   invoices: { total: 'cost AS total', status: invoiceStatusSql, payment_status: paymentStatusSql },
   lines: { amount: 'total AS amount' }
 };
@@ -18,20 +17,25 @@ export const snapshotAliases = {
 export function snapshotColumns(table, fields) {
   const alias = table === 'clients' ? 'c' : table;
   const aliases = snapshotAliases[table] || {};
-  return fields === true || !fields
-    ? [`${escapeId(alias)}.*`, ...Object.values(aliases)].join(', ')
-    : fields.map((field) => aliases[field] || escapeId(`${alias}.${field}`)).join(', ');
+  if (fields === true || !fields) return [`${escapeId(alias)}.*`, ...Object.values(aliases)].join(', ');
+  // A client's `email` is not a column: it is worked out from its people (see normalizeClient), so asking for it asks for them.
+  const wanted = table === 'clients' && fields.includes('email')
+    ? [...new Set([...fields.filter((field) => field !== 'email'), 'people'])]
+    : fields;
+  return wanted.map((field) => aliases[field] || escapeId(`${alias}.${field}`)).join(', ');
 }
 
 export const clientFields = [
-  'parent_id', 'name', 'contact', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
-  'international', 'intinfo', 'email_accounting', 'email_accounting_2', 'email_accounting_3',
+  'parent_id', 'name', 'site_url', 'address1', 'address2', 'zipcode', 'city', 'state',
+  'international', 'intinfo',
   'preferred_paymenttype', 'currentrate', 'federalein', 'payment_terms', 'time_billable', 'archive_time_on_invoice', 'people'
 ];
-// people is a JSON column; MySQL hands it back parsed, MariaDB as text, and a client with none has NULL.
+// people is a JSON column; MySQL hands it back parsed, MariaDB as text, and a client with none has NULL. `email`, the
+// client's billing address, is not stored: it is the first person included on invoices.
 export function normalizeClient(row) {
   if (!row || !Object.hasOwn(row, 'people')) return row;
-  return { ...row, people: parsePeople(row.people) };
+  const people = parsePeople(row.people);
+  return { ...row, people, email: billingEmail({ people }) };
 }
 
 const jsonFields = new Set(['goals_months', 'people']);

@@ -4,7 +4,7 @@ import { publicClient } from '../shared/public-views.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { invoiceClientFields, publicInvoice } from '../shared/public-views.js';
 import { historyFields, writeHistory } from '../shared/history.js';
-import { legacyEmailColumnNames, legacyEmailColumns, normalizePeople, peopleWithLegacyEmails } from '../../people.js';
+import { normalizePeople } from '../../people.js';
 
 const paymentTerms = new Set(['Net 15', 'Net 30', 'Net 60', 'Net 90']);
 const preferredPaymentMethods = new Set(['Check', 'Credit Card', 'Zelle', 'PayPal', 'Stripe', 'ACH', 'Cryptocurrency', 'Cash', 'Venmo', 'Other']);
@@ -23,22 +23,11 @@ function invalidTimeDefaults(body) {
   return ['time_billable', 'archive_time_on_invoice'].some((field) => body?.[field] !== undefined && typeof body[field] !== 'boolean');
 }
 
-// The client's people come from `people` (null clears it). Callers that predate people send the accounting emails instead:
-// those become the included people, in order. Either way the legacy email columns are rewritten to mirror the result.
-// Returns { input } with people and those columns filled in, or { error }.
-function withPeople(input, body, current) {
-  let people;
-  if (Object.hasOwn(body, 'people')) {
-    people = body.people === null ? [] : body.people;
-  } else if (legacyEmailColumnNames.some((key) => Object.hasOwn(body, key))) {
-    const emails = legacyEmailColumnNames.map((key) => (Object.hasOwn(body, key) ? body[key] : current?.[key]));
-    people = peopleWithLegacyEmails(current?.people ?? [], emails);
-  } else {
-    return { input };
-  }
-  const result = normalizePeople(people);
-  if (result.error) return { error: result.error };
-  return { input: { ...input, people: result.people, ...legacyEmailColumns(result.people) } };
+// The client's people come from `people` (null clears it). Returns { input } with the cleaned list, or { error }.
+function withPeople(input, body) {
+  if (!Object.hasOwn(body, 'people')) return { input };
+  const result = normalizePeople(body.people === null ? [] : body.people);
+  return result.error ? { error: result.error } : { input: { ...input, people: result.people } };
 }
 
 function normalizeClientInput(body) {
@@ -121,7 +110,7 @@ export default function clientsRouter(store) {
     if (invalidTimeDefaults(req.body)) return res.status(400).json({ error: 'Time defaults must be true or false' });
     const parentError = await invalidParent(store, null, normalizeClientInput(req.body).parent_id);
     if (parentError) return res.status(400).json({ error: parentError });
-    const resolved = withPeople(normalizeClientInput(req.body), req.body, null);
+    const resolved = withPeople(normalizeClientInput(req.body), req.body);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const client = await store.createClient(resolved.input);
     await writeHistory(store, req, { entityType: 'client', entityId: client.id, action: 'created', after: client, fields: historyFields.client });
@@ -146,7 +135,7 @@ export default function clientsRouter(store) {
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    const resolved = withPeople(normalizeClientInput(req.body), req.body);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
@@ -167,7 +156,7 @@ export default function clientsRouter(store) {
     }
     const current = await store.getClient(id);
     const before = current ? structuredClone(current) : null;
-    const resolved = withPeople(normalizeClientInput(req.body), req.body, current);
+    const resolved = withPeople(normalizeClientInput(req.body), req.body);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const client = await store.updateClient(id, resolved.input);
     if (!client) return res.status(404).json({ error: 'Client not found' });
