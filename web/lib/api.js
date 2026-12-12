@@ -6,6 +6,8 @@ if (!publicApiBaseUrl) {
 
 const apiBaseUrl = (process.env.API_INTERNAL_URL || publicApiBaseUrl).replace(/\/$/, '');
 
+// A page render waits on the API; give up instead of leaving the page hanging when the API stalls.
+const apiTimeoutMs = 15_000;
 const defaultApiVersion = 'v1';
 const surroundingSlashesPattern = /^\/+|\/+$/g;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,7 +27,7 @@ export async function getApiData(path, { version = defaultApiVersion, accessToke
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     const versionPrefix = version ? `/${String(version).replace(surroundingSlashesPattern, '')}` : '';
     const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
-    const response = await fetch(`${apiBaseUrl}${versionPrefix}${normalizedPath}`, { cache: 'no-store', headers });
+    const response = await fetch(`${apiBaseUrl}${versionPrefix}${normalizedPath}`, { cache: 'no-store', headers, signal: AbortSignal.timeout(apiTimeoutMs) });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       return { error: body?.error || `API returned ${response.status}`, status: response.status };

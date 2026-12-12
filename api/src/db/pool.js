@@ -16,6 +16,11 @@ export function createPool(connectionUrl) {
     database: decodeURIComponent(databaseUrl.pathname.slice(1)),
     waitForConnections: true,
     connectionLimit: 10,
+    // Fail a connect in seconds instead of hanging, and keep idle sockets alive so a firewall or the server does not drop
+    // them silently (which surfaces as ECONNRESET on the next query).
+    connectTimeout: 10_000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
     dateStrings: true,
     decimalNumbers: true
   });

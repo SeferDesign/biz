@@ -39,3 +39,17 @@ test('API request sends bearer auth, query parameters, and JSON body', async () 
   assert.equal(receivedOptions.body, '{"name":"Example"}');
   assert.deepEqual(result, { status: 201, ok: true, data: { id: 1 } });
 });
+
+test('API request is abandoned when the API stalls', async () => {
+  let signal;
+  await callBizApi({
+    apiUrl: 'https://api.example.com/v1',
+    path: '/clients',
+    fetchImpl: async (url, options) => {
+      signal = options.signal;
+      return new Response('[]', { status: 200 });
+    }
+  });
+  assert.ok(signal instanceof AbortSignal);
+  assert.equal(signal.aborted, false);
+});

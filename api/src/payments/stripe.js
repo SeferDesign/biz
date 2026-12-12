@@ -10,7 +10,9 @@ const methods = {
 };
 
 export function createStripeClient(secretKey = process.env.STRIPE_SECRET_KEY) {
-  return secretKey ? new Stripe(secretKey) : null;
+  // Fail a call in 20 seconds (the default is 80) and retry a network error or 5xx twice, with Stripe's own backoff. Writes carry
+  // an idempotency key from the SDK on retry, so a retried charge or session is not duplicated.
+  return secretKey ? new Stripe(secretKey, { timeout: 20_000, maxNetworkRetries: 2 }) : null;
 }
 
 export function invoiceAmountCents(invoice) {
