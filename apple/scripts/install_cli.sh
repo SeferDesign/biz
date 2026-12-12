@@ -18,11 +18,11 @@ if ! command -v cargo >/dev/null 2>&1; then
 fi
 
 source "$SCRIPT_DIR/version.sh"
+source "$SCRIPT_DIR/quiet.sh"
 release_version_settings
 export "${VERSION_SETTINGS[0]}"
 
-echo "Building biz ${BIZ_VERSION} (the first build takes a minute; later ones reuse the cache)..."
-cargo install --path "$REPO_ROOT/cli" --locked --force
+run_quiet "Building biz ${BIZ_VERSION} (the first build takes a minute)" cargo install --path "$REPO_ROOT/cli" --locked --force
 
 root="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}"
 echo "Installed: $("$root/bin/biz" --version) in $root/bin"

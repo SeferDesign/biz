@@ -82,6 +82,7 @@ check:
 	bash -n scripts/install_mac.sh
 	bash -n scripts/install_cli.sh
 	bash -n scripts/load_env.sh
+	bash -n scripts/quiet.sh
 	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
 	bash -n scripts/release_mac.sh
