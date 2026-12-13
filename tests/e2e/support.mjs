@@ -25,13 +25,15 @@ async function launch() {
   }
 }
 
-// Waits until React has attached its handlers to every interactive element on the page. On the dev server a form submitted
+// Waits until the page has streamed in (app/(app)/loading.js shows a "Loading" skeleton until then) and React has attached its
+// handlers to every interactive element on the page. On the dev server a form submitted
 // before that posts as a plain GET, and the test then waits for a response that never comes. Checking for it directly is
 // much quicker than waiting for the network to go quiet, which costs at least half a second on every page.
 export async function waitForHydration(page) {
   await page.waitForFunction(() => {
     const reactKey = (node, prefix) => Object.getOwnPropertyNames(node).some((key) => key.startsWith(prefix));
     return reactKey(document, '__reactContainer$')
+      && !document.querySelector('[role="status"][aria-label="Loading"]')
       && [...document.querySelectorAll('form, button, input, textarea, select')].every((element) => reactKey(element, '__reactProps$'));
   }, null, { timeout: 60000 });
 }
