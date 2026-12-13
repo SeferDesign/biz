@@ -19,6 +19,7 @@ function normalizeInvoiceInput(input = {}) {
   const normalized = { ...input };
   if (normalized.cost === undefined && normalized.total !== undefined) normalized.cost = normalized.total;
   delete normalized.total;
+  delete normalized.line_items;
   for (const field of ['scheduled_date', 'scheduled_time']) {
     if (normalized[field] === '') normalized[field] = null;
   }
@@ -54,6 +55,39 @@ function validateInvoiceInput(input, { partial = false } = {}) {
   return null;
 }
 
+// Parses an invoice's lines from a request body (`line_items`, or the whole body of PUT /invoices/:id/lines).
+// Returns { lines } ready for the store, or { error }.
+function parseLines(value) {
+  if (!Array.isArray(value)) return { error: 'Invoice lines must be an array' };
+  const invalid = value.some((line) => !line || typeof line !== 'object' || Array.isArray(line) ||
+    (line.description !== undefined && line.description !== null && typeof line.description !== 'string') ||
+    ['hours', 'rate', 'total', 'amount'].some((field) => line[field] !== undefined && line[field] !== null &&
+      line[field] !== '' && !isFiniteNumber(line[field])));
+  if (invalid) return { error: 'Invoice lines contain invalid values' };
+  return {
+    lines: value.map((line) => ({
+      description: line.description?.trim() || null,
+      hours: line.hours === '' ? null : line.hours,
+      rate: line.rate === '' ? null : line.rate,
+      total: line.total ?? line.amount ?? null,
+      hourly: line.hourly ?? null,
+      discount: Boolean(line.discount)
+    }))
+  };
+}
+
+// Replaces an invoice's lines and records it in the change history.
+async function replaceLines(store, req, invoiceId, lines) {
+  const beforeLines = structuredClone(await store.getInvoiceLines(invoiceId));
+  const updatedLines = await store.replaceInvoiceLines(invoiceId, lines);
+  if (!updatedLines) return null;
+  await writeHistory(store, req, {
+    entityType: 'invoice', entityId: invoiceId, action: 'lines_replaced', changeMode: 'updated',
+    before: { lines: beforeLines }, after: { lines: updatedLines }, fields: ['lines']
+  });
+  return updatedLines;
+}
+
 export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoiceEmail } = {}) {
   const router = Router();
 
@@ -78,12 +112,15 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const input = normalizeInvoiceInput(req.body);
     const error = validateInvoiceInput(input);
     if (error) return res.status(400).json({ error });
+    const parsedLines = req.body?.line_items === undefined ? null : parseLines(req.body.line_items);
+    if (parsedLines?.error) return res.status(400).json({ error: parsedLines.error });
     const client = await store.getClientName(Number(input.client_id));
     if (!client) return res.status(400).json({ error: 'Client not found' });
     const invoiceInput = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
     if (invoiceInput.status) invoiceInput.paid = invoiceInput.status === 'paid';
     const invoice = await store.createInvoice(invoiceInput);
     await writeHistory(store, req, { entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice });
+    if (parsedLines) await replaceLines(store, req, invoice.id, parsedLines.lines);
     // Opt in with archive_time: true to archive all of the client's open time (billable or not) on this invoice.
     if (req.body?.archive_time === true) await store.archiveTimeEntries(invoice.client_id, invoice.id);
     return res.status(201).json(withInvoiceDisplayIds(invoice, client?.name));
@@ -116,7 +153,9 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invoice id must be a positive integer' });
     const input = normalizeInvoiceInput(req.body);
-    if (!Object.keys(input).length) return res.status(400).json({ error: 'At least one invoice field is required' });
+    const parsedLines = req.body?.line_items === undefined ? null : parseLines(req.body.line_items);
+    if (parsedLines?.error) return res.status(400).json({ error: parsedLines.error });
+    if (!Object.keys(input).length && !parsedLines) return res.status(400).json({ error: 'At least one invoice field is required' });
     const error = validateInvoiceInput(input, { partial: true });
     if (error) return res.status(400).json({ error });
     if (input.client_id !== undefined && !await store.hasClient(Number(input.client_id))) {
@@ -131,6 +170,7 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const invoice = await store.updateInvoice(id, updates);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
     await writeHistory(store, req, { entityType: 'invoice', entityId: id, action: 'updated', before, after: invoice, fields: historyFields.invoice });
+    if (parsedLines) await replaceLines(store, req, id, parsedLines.lines);
     const client = invoice.client_id ? await store.getClientName(invoice.client_id) : null;
     return res.json(withInvoiceDisplayIds(invoice, client?.name));
   });
@@ -141,6 +181,8 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const input = normalizeInvoiceInput(req.body);
     const error = validateInvoiceInput(input);
     if (error) return res.status(400).json({ error });
+    const parsedLines = req.body?.line_items === undefined ? null : parseLines(req.body.line_items);
+    if (parsedLines?.error) return res.status(400).json({ error: parsedLines.error });
     if (!await store.hasClient(Number(input.client_id))) return res.status(400).json({ error: 'Client not found' });
     const updates = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
     updates.paid = updates.status ? updates.status === 'paid' : Boolean(updates.paid);
@@ -149,6 +191,7 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const invoice = await store.updateInvoice(id, updates);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
     await writeHistory(store, req, { entityType: 'invoice', entityId: id, action: 'updated', before, after: invoice, fields: historyFields.invoice });
+    if (parsedLines) await replaceLines(store, req, id, parsedLines.lines);
     const client = invoice.client_id ? await store.getClientName(invoice.client_id) : null;
     return res.json(withInvoiceDisplayIds(invoice, client?.name));
   });
@@ -242,27 +285,10 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
   router.put('/invoices/:invoice_id/lines', async (req, res) => {
     const invoiceId = parseId(req.params.invoice_id);
     if (!invoiceId) return res.status(400).json({ error: 'Invoice id must be a positive integer' });
-    if (!Array.isArray(req.body)) return res.status(400).json({ error: 'Invoice lines must be an array' });
-    const invalidLine = req.body.some((line) => !line || typeof line !== 'object' || Array.isArray(line) ||
-      (line.description !== undefined && line.description !== null && typeof line.description !== 'string') ||
-      ['hours', 'rate', 'total', 'amount'].some((field) => line[field] !== undefined && line[field] !== null &&
-        line[field] !== '' && !isFiniteNumber(line[field])));
-    if (invalidLine) return res.status(400).json({ error: 'Invoice lines contain invalid values' });
-    const lines = req.body.map((line) => ({
-      description: line.description?.trim() || null,
-      hours: line.hours === '' ? null : line.hours,
-      rate: line.rate === '' ? null : line.rate,
-      total: line.total ?? line.amount ?? null,
-      hourly: line.hourly ?? null,
-      discount: Boolean(line.discount)
-    }));
-    const beforeLines = structuredClone(await store.getInvoiceLines(invoiceId));
-    const updatedLines = await store.replaceInvoiceLines(invoiceId, lines);
+    const parsed = parseLines(req.body);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    const updatedLines = await replaceLines(store, req, invoiceId, parsed.lines);
     if (!updatedLines) return res.status(404).json({ error: 'Invoice not found' });
-    await writeHistory(store, req, {
-      entityType: 'invoice', entityId: invoiceId, action: 'lines_replaced', changeMode: 'updated',
-      before: { lines: beforeLines }, after: { lines: updatedLines }, fields: ['lines']
-    });
     return res.json(updatedLines);
   });
 

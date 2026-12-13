@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
 import { Spinner } from './ui/spinner.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Button } from './ui/button.js';
 import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
@@ -13,7 +14,7 @@ import { DatePicker } from './ui/date-picker.js';
 import { Combobox } from './ui/combobox.js';
 import { StatusBadge } from './ResourcePage.js';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.js';
-import { getPaginationItems, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from './ui/pagination.js';
+import { Paginator } from './ui/pagination.js';
 
 const blankExpense = () => ({ name: '', vendor_id: '', date: '', cost: '', account: 'Business', notes: '' });
 
@@ -45,15 +46,7 @@ function apiExpense(expense) {
 }
 
 async function requestExpenses(url, method, expenses) {
-  const response = await fetch(url, {
-    method,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ expenses })
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`);
-  return body.expenses;
+  return (await apiRequest(url, { method, body: { expenses } })).expenses;
 }
 
 function SheetCell({ label, type = 'text', value, onChange, vendors, step }) {
@@ -263,50 +256,12 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
           </Empty>
         )}
         {pageCount > 1 && (
-          <Pagination aria-label="Spreadsheet pagination">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  href="#"
-                  aria-disabled={currentPage === 1}
-                  tabIndex={currentPage === 1 ? -1 : undefined}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (currentPage > 1) setPage(currentPage - 1);
-                  }}
-                />
-              </PaginationItem>
-              {getPaginationItems(currentPage, pageCount).map((pageItem, index) => (
-                <PaginationItem key={`${pageItem}-${index}`}>
-                  {pageItem === 'ellipsis' ? (
-                    <PaginationEllipsis />
-                  ) : (
-                    <PaginationLink
-                      href="#"
-                      isActive={pageItem === currentPage}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        setPage(pageItem);
-                      }}
-                    >
-                      {pageItem}
-                    </PaginationLink>
-                  )}
-                </PaginationItem>
-              ))}
-              <PaginationItem>
-                <PaginationNext
-                  href="#"
-                  aria-disabled={currentPage === pageCount}
-                  tabIndex={currentPage === pageCount ? -1 : undefined}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (currentPage < pageCount) setPage(currentPage + 1);
-                  }}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+          <Paginator
+            label="Spreadsheet pagination"
+            currentPage={currentPage}
+            pageCount={pageCount}
+            linkProps={(target) => ({ href: '#', onClick: (event) => { event.preventDefault(); setPage(target); } })}
+          />
         )}
       </section>
 

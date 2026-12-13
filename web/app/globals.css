@@ -173,10 +173,6 @@
     @apply mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-6 sm:grid-cols-2;
   }
 
-  .password-change-form {
-    @apply max-w-3xl;
-  }
-
   .form-field {
     @apply grid min-w-0 content-start gap-2;
   }
@@ -636,9 +632,9 @@
 
 }
 
-/* Keyboard hints are meaningless on phones and tablets without a keyboard; KeyboardDetector reveals them if one is used. */
+/* Keyboard hints are meaningless on phones and tablets. */
 @media (hover: none) and (pointer: coarse) {
-  html:not([data-keyboard]) [data-keyboard-hint] {
+  [data-keyboard-hint] {
     display: none;
   }
 }

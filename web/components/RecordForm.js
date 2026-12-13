@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Save, Send, Trash2 } from 'lucide-react';
@@ -9,13 +9,13 @@ import { Input } from './ui/input.js';
 import { Textarea } from './ui/textarea.js';
 import { Combobox } from './ui/combobox.js';
 import { DatePicker } from './ui/date-picker.js';
-import { browserApiBaseUrl, formatMoney, nowInBusinessZone } from '../lib/api.js';
+import { formatMoney, nowInBusinessZone } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
 import { blankPerson, isBlankPerson, peopleListError, peoplePayload, peopleRows, personProblem, maxPeople } from '../lib/people.js';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from './ui/alert.js';
-import { Skeleton } from './ui/skeleton.js';
 import { Spinner } from './ui/spinner.js';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -29,7 +29,7 @@ function initialValue(field, initialValues) {
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
-export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, lineItemsInPayload = false, expandTemplates = true, initialLines = [], lineItemsEndpoint, emailEndpoint }) {
+export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, ruleLines = false, expandTemplates = true, initialLines = [], invoiceTemplates = [], emailEndpoint }) {
   const router = useRouter();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field, initialValues)])));
   const [lineItems, setLineItems] = useState(() => initialLines.map((line) => ({
@@ -38,38 +38,11 @@ export default function RecordForm({ title, description, fields, initialValues =
     rate: line.rate ?? '',
     total: line.total ?? line.amount ?? ''
   })));
-  const [saveEndpoint, setSaveEndpoint] = useState(endpoint);
-  const [saveMethod, setSaveMethod] = useState(method);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [activeOption, setActiveOption] = useState(null);
-  const [invoiceTemplates, setInvoiceTemplates] = useState([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-  const [templateLoading, setTemplateLoading] = useState(false);
-  const [templateError, setTemplateError] = useState('');
   const descriptionRef = useRef(null);
-
-  useEffect(() => {
-    setSelectedTemplateId('');
-    setInvoiceTemplates([]);
-    setTemplateError('');
-    if (!lineItemsEnabled || !values.client_id) return undefined;
-    let active = true;
-    setTemplateLoading(true);
-    fetch(`${browserApiBaseUrl}/invoice-templates?client_id=${encodeURIComponent(values.client_id)}`, { credentials: 'include' })
-      .then(async (response) => {
-        const body = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(body?.error || `Could not load templates (${response.status})`);
-        if (active) setInvoiceTemplates(body);
-      })
-      .catch((cause) => {
-        if (active) setTemplateError(cause.message);
-      })
-      .finally(() => {
-        if (active) setTemplateLoading(false);
-      });
-    return () => { active = false; };
-  }, [lineItemsEnabled, values.client_id]);
 
   function setField(name, value) {
     setValues((current) => {
@@ -85,7 +58,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   }
 
   function insertInvoiceTemplate() {
-    const template = invoiceTemplates.find((item) => String(item.id) === selectedTemplateId);
+    const template = [...globalInvoiceTemplates, ...clientInvoiceTemplates].find((item) => String(item.id) === selectedTemplateId);
     if (!template) return;
     const textarea = descriptionRef.current;
     const current = String(values.description || '');
@@ -130,7 +103,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           description: line.description.trim() || null,
           hours,
           rate,
-          total: line.total !== '' ? Number(line.total) : hours !== null && rate !== null ? hours * rate : lineItemsInPayload ? null : 0
+          total: line.total !== '' ? Number(line.total) : hours !== null && rate !== null ? hours * rate : ruleLines ? null : 0
         };
       });
   }
@@ -191,63 +164,22 @@ export default function RecordForm({ title, description, fields, initialValues =
     setSaving(true);
     try {
       const lines = lineItemsEnabled ? getLinePayload() : [];
-      const response = await fetch(saveEndpoint, {
-        method: saveMethod,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(lineItemsInPayload ? { ...getPayload(lines), line_items: lines } : getPayload(lines)), ...overrides })
+      const saved = await apiRequest(endpoint, {
+        method,
+        body: { ...getPayload(lines), ...(lineItemsEnabled ? { line_items: lines } : {}), ...overrides },
+        failure: 'Could not save record'
       });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(body?.error || `Could not save record (${response.status})`);
-        setSaving(false);
-        return;
-      }
-      const invoiceId = body?.id ?? initialValues.id;
-      if (lineItemsEnabled && !lineItemsInPayload) {
-        if (saveMethod === 'POST' && invoiceId) {
-          setSaveEndpoint(`${endpoint}/${invoiceId}`);
-          setSaveMethod('PATCH');
-        }
-        const linesResponse = await fetch(lineItemsEndpoint.replace(':id', encodeURIComponent(invoiceId)), {
-          method: 'PUT',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(lines)
-        });
-        const linesBody = await linesResponse.json().catch(() => null);
-        if (!linesResponse.ok) {
-          setError(linesBody?.error || 'Invoice saved, but its line items could not be saved. Try again.');
-          setSaving(false);
-          return;
-        }
-      }
-      if (emailEndpoint && (overrides.status ?? values.status) === 'sent' && initialValues.status !== 'sent') {
-        let emailResponse;
-        try {
-          emailResponse = await fetch(emailEndpoint.replace(':id', encodeURIComponent(invoiceId)), { method: 'POST', credentials: 'include' });
-        } catch {
-          setError('Invoice saved, but email delivery could not be reached. Try saving again.');
-          setSaving(false);
-          return;
-        }
-        const emailBody = await emailResponse.json().catch(() => null);
-        if (!emailResponse.ok) {
-          setError(emailBody?.error || 'Invoice saved, but the email could not be sent. Try saving again.');
-          setSaving(false);
-          return;
-        }
-      }
       const resourceLabel = title.replace(formTitlePrefixPattern, '');
-      if (saveMethod === 'POST') {
-        const recordName = String(body?.name ?? values.name ?? '').trim()
+      const created = method === 'POST';
+      const recordHref = created && createdRecordHref && saved?.id != null
+        ? createdRecordHref.replace(recordPlaceholderPattern, (placeholder, key) => encodeURIComponent(String(saved[key])))
+        : null;
+      if (created) {
+        const recordName = String(saved?.name ?? values.name ?? '').trim()
           || (values.year ? String(values.year) : '')
-          || (body?.display_id_number != null ? `${resourceLabel} ${body.display_id_number}` : '')
-          || (body?.display_id ? `${resourceLabel} ${body.display_id}` : '')
-          || `${resourceLabel}${body?.id != null ? ` #${body.id}` : ''}`;
-        const recordHref = createdRecordHref && body?.id != null
-          ? createdRecordHref.replace(recordPlaceholderPattern, (placeholder, key) => encodeURIComponent(String(body[key])))
-          : null;
+          || (saved?.display_id_number != null ? `${resourceLabel} ${saved.display_id_number}` : '')
+          || (saved?.display_id ? `${resourceLabel} ${saved.display_id}` : '')
+          || `${resourceLabel}${saved?.id != null ? ` #${saved.id}` : ''}`;
         toast.success(recordName, {
           description: `${resourceLabel} created`,
           ...(recordHref ? { action: { label: 'Open', onClick: () => router.push(recordHref) } } : {})
@@ -255,10 +187,19 @@ export default function RecordForm({ title, description, fields, initialValues =
       } else {
         toast.success(`${resourceLabel} updated`);
       }
-      router.push(returnTo);
-      router.refresh();
-    } catch {
-      setError('Could not reach the API. Check the API URL, CORS_ALLOWED_ORIGINS, and browser TLS trust.');
+      // The record is saved before it is emailed. If the email fails, go to the record, where it can be sent again.
+      let destination = returnTo;
+      if (emailEndpoint && (overrides.status ?? values.status) === 'sent' && initialValues.status !== 'sent') {
+        try {
+          await apiRequest(emailEndpoint.replace(':id', encodeURIComponent(saved?.id ?? initialValues.id)), { method: 'POST', failure: 'Could not send the email' });
+        } catch (cause) {
+          toast.error(`${resourceLabel} saved, but the email was not sent: ${cause.message} Send it again from the invoice.`);
+          destination = recordHref ?? destination;
+        }
+      }
+      router.push(destination);
+    } catch (cause) {
+      setError(cause.message);
       setSaving(false);
     }
   }
@@ -279,8 +220,9 @@ export default function RecordForm({ title, description, fields, initialValues =
   const selectedClientName = fields
     .find((field) => field.name === 'client_id')?.options
     ?.find((option) => String(option.value) === String(values.client_id))?.label;
+  // Templates for everyone, and the ones made for the chosen client.
   const globalInvoiceTemplates = invoiceTemplates.filter((template) => template.client_id == null);
-  const clientInvoiceTemplates = invoiceTemplates.filter((template) => template.client_id != null);
+  const clientInvoiceTemplates = invoiceTemplates.filter((template) => template.client_id != null && String(template.client_id) === String(values.client_id));
   const globalTemplateSelected = globalInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
   const clientTemplateSelected = clientInvoiceTemplates.some((template) => String(template.id) === selectedTemplateId);
 
@@ -370,17 +312,9 @@ export default function RecordForm({ title, description, fields, initialValues =
                     </Button>
                   </div>
                 )}
-                {templateLoading && (
-                  <div className="grid min-w-0 grid-cols-2 gap-2" role="status" aria-label="Loading invoice templates">
-                    <Skeleton className="h-10" />
-                    <Skeleton className="h-10" />
-                    <span className="sr-only">Loading invoice templates</span>
-                  </div>
-                )}
               </div>
               <Link href="/settings/templates">Manage templates</Link>
             </div>
-            {templateError && <Alert className="mt-2" variant="destructive"><AlertDescription>{templateError}</AlertDescription></Alert>}
             <Textarea
               ref={descriptionRef}
               id="invoice-description"
@@ -495,7 +429,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                 {busy ? 'Saving...' : isScheduled && option.scheduledLabel ? option.scheduledLabel : option.label}
               </Button>
             );
-          }) : <Button aria-busy={saving} disabled={saving} type="submit">{saving ? <Spinner /> : saveMethod === 'POST' ? <Plus className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}{saving ? 'Saving...' : submitLabel || 'Save record'}</Button>}
+          }) : <Button aria-busy={saving} disabled={saving} type="submit">{saving ? <Spinner /> : method === 'POST' ? <Plus className="size-4" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}{saving ? 'Saving...' : submitLabel || 'Save record'}</Button>}
           <Button asChild variant="link"><Link href={returnTo}>Cancel</Link></Button>
         </div>
       </form>

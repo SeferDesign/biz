@@ -1,0 +1,38 @@
+import Link from 'next/link';
+import { ResourcePage } from '../../../components/ResourcePage.js';
+import { NewIconButton } from '../../../components/NewButton.js';
+import { emptyValue, formatMoney, parsePage } from '../../../lib/api.js';
+import { getApiData } from '../../../lib/api-server.js';
+
+export const metadata = { title: 'Clients' };
+
+export default async function ClientsPage({ searchParams }) {
+  const params = await searchParams;
+  const page = parsePage(params?.page);
+  const result = await getApiData(`/clients?page=${page}`);
+  return (
+    <ResourcePage
+      title="Clients"
+      data={result.data?.items}
+      total={result.data?.total}
+      error={result.error}
+      countLabel="clients"
+      actionHref="/clients/new"
+      actionLabel="New Client"
+      pageHref="/clients"
+      page={page}
+      columns={[
+        { key: 'name', label: 'Company', render: (client) => <Link className="table-link" href={`/clients/${client.id}`}>{client.name || 'Unnamed client'}</Link> },
+        { key: 'contact', label: 'Contact' },
+        { key: 'email', label: 'Billing email', render: (client) => client.email || emptyValue },
+        { key: 'rate', label: 'Hourly rate', className: 'numeric-cell', render: (client) => client.currentrate ? formatMoney(client.currentrate) : emptyValue },
+        {
+          key: 'invoice_action',
+          label: 'New invoice',
+          className: 'action-cell',
+          render: (client) => <NewIconButton href={`/invoices/new?client_id=${encodeURIComponent(client.id)}`} label={`Create new invoice for ${client.name || 'this client'}`} />
+        }
+      ]}
+    />
+  );
+}

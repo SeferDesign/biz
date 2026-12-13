@@ -7,6 +7,7 @@
 - `build.env`: versions and ports shared by every compose file.
 - `.env.sample`: copy to `.env` for secrets and cloud endpoints.
 - `api/`, `web/`, `company/`, `mcp/`: the Express API, the Next.js client, shared company details, and the MCP server (npm workspaces).
+- `web/app/(app)/` is the signed-in app (and the public invoice and payment pages), with the sidebar shell in its layout; `web/app/(auth)/` holds the sign-in, password-reset and OAuth consent pages, which have no shell. `web/proxy.js` checks the session once per request and passes the user to the layout.
 - `api/src/db/store.js` and `api/src/db/store/`: the MySQL store. One module per resource (`invoices.js`, `expenses.js`, `users.js`, …) holds that resource's queries; `store.js` mixes them into the single `MySqlStore` class, and `shared.js` holds the helpers they share.
 - `cli/`: the `biz` command, a Rust program for offline-first time tracking. It is not part of the npm workspaces or the Docker images; install it with `npm run cli:install` and see [cli.md](cli.md).
 - `apple/`: the Sefer Biz app for iPhone, iPhone Duo, iPad and Mac (SwiftUI, one Xcode project). It is not part of the npm workspaces or the Docker images; see [apple.md](apple.md).

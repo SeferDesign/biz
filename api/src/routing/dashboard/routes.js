@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { withInvoiceDisplayIds } from '@seferbiz/company';
+import { estimateRuleAmount, withInvoiceDisplayIds } from '@seferbiz/company';
 import { businessDate } from '../../date.js';
 
 const overdueAfterDays = 30;
@@ -11,15 +11,6 @@ const idsFor = (keys, kind) => keys.filter((key) => key.startsWith(`${kind}:`)).
 
 function addDays(date, days) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-// What the next invoice from a rule will total; blank rates use the client's current rate.
-function estimateRuleAmount(rule, client) {
-  return money((rule.line_items || []).reduce((sum, line) => {
-    if (line.total != null) return sum + Number(line.total);
-    const rate = line.rate ?? client?.currentrate;
-    return line.hours != null && rate != null ? sum + Number(line.hours) * Number(rate) : sum;
-  }, 0));
 }
 
 async function buildTriage(store) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
@@ -25,26 +25,14 @@ export default function LoginForm({ returnTo }) {
     setSubmitting('password');
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch(`${browserApiBaseUrl}/auth/login`, {
+      await apiRequest('/auth/login', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: form.get('email'),
-          password: form.get('password'),
-          otp_attempt: form.get('otp_attempt')
-        })
+        body: { email: form.get('email'), password: form.get('password'), otp_attempt: form.get('otp_attempt') },
+        failure: 'Sign-in failed'
       });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(result?.error || 'Sign-in failed. Check your credentials and try again.');
-        setSubmitting('');
-        return;
-      }
       router.replace(returnTo);
-      router.refresh();
-    } catch {
-      setError('Authentication service is unavailable. Try again shortly.');
+    } catch (cause) {
+      setError(cause.message);
       setSubmitting('');
     }
   }
@@ -53,25 +41,14 @@ export default function LoginForm({ returnTo }) {
     setError('');
     setSubmitting('passkey');
     try {
-      const optionsResponse = await fetch(`${browserApiBaseUrl}/auth/passkeys/authentication/options`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
-      const optionsResult = await optionsResponse.json().catch(() => null);
-      if (!optionsResponse.ok) throw new Error(optionsResult?.error || 'Passkey sign-in is unavailable.');
+      const optionsResult = await apiRequest('/auth/passkeys/authentication/options', { method: 'POST', body: {}, failure: 'Passkey sign-in is unavailable' });
       const credential = await startAuthentication({ optionsJSON: optionsResult.publicKey });
-      const response = await fetch(`${browserApiBaseUrl}/auth/passkeys/authentication/verify`, {
+      await apiRequest('/auth/passkeys/authentication/verify', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ challenge_id: optionsResult.challenge_id, credential })
+        body: { challenge_id: optionsResult.challenge_id, credential },
+        failure: 'Passkey sign-in failed'
       });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(result?.error || 'Passkey sign-in failed. Try again.');
       router.replace(returnTo);
-      router.refresh();
     } catch (cause) {
       setError(cause.message || 'Passkey sign-in was cancelled or failed. Try again.');
     } finally {

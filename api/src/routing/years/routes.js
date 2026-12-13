@@ -44,6 +44,32 @@ export default function yearsRouter(store) {
       .sort((left, right) => right.year - left.year));
   });
 
+  // The strongest paid-income periods across all years: the top months, quarters and years by income received
+  // (invoices are counted in the month they were paid).
+  router.get('/years/best', async (req, res) => {
+    const snapshot = await store.getSnapshot({ years: ['id', 'year'], invoices: ['paiddate', 'paid', 'status', 'cost'] });
+    const incomeByPeriod = new Map();
+    for (const invoice of snapshot.invoices) {
+      if (!(invoice.paid === true || invoice.status === 'paid') || !invoice.paiddate) continue;
+      const [year, month] = String(invoice.paiddate).slice(0, 10).split('-').map(Number);
+      if (!year || !month) continue;
+      const amount = invoiceAmount(invoice);
+      for (const key of [`month:${year}:${month}`, `quarter:${year}:${Math.ceil(month / 3)}`, `year:${year}`]) {
+        incomeByPeriod.set(key, (incomeByPeriod.get(key) || 0) + amount);
+      }
+    }
+    const income = (key) => Math.round((incomeByPeriod.get(key) || 0) * 100) / 100;
+    const top = (rows, count) => rows.sort((left, right) => right.income - left.income).slice(0, count);
+    const years = snapshot.years;
+    return res.json({
+      months: top(years.flatMap(({ year }) => Array.from({ length: 12 }, (_, index) => (
+        { year, month: index + 1, income: income(`month:${year}:${index + 1}`) }))), 8),
+      quarters: top(years.flatMap(({ year }) => [1, 2, 3, 4].map((quarter) => (
+        { year, quarter, income: income(`quarter:${year}:${quarter}`) }))), 8),
+      years: top(years.map(({ year }) => ({ year, income: income(`year:${year}`) })), 4)
+    });
+  });
+
   router.get('/years/new', (req, res) => {
     res.json({ year: { year: new Date().getUTCFullYear(), taxrate: 0, goal_year: 0, goals_months: Array(12).fill(0) } });
   });

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
-import { browserApiBaseUrl, formatDateTime } from '../lib/api.js';
+import { formatDateTime } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Button } from './ui/button.js';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Spinner } from './ui/spinner.js';
@@ -20,19 +21,13 @@ export default function InvoiceEmailPanel({ invoiceId, initialSends = [], histor
     setSending(true);
     setError('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/invoices/${invoiceId}/email`, { method: 'POST', credentials: 'include' });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(body?.error || `Could not send invoice email (${response.status})`);
-        setSending(false);
-        return;
-      }
+      const body = await apiRequest(`/invoices/${invoiceId}/email`, { method: 'POST', failure: 'Could not send invoice email' });
       if (body?.email_send) setSends((current) => [body.email_send, ...current]);
       toast.success('Invoice email sent.');
-      setSending(false);
       router.refresh();
-    } catch {
-      setError('Could not reach the API. Check the API URL, CORS_ALLOWED_ORIGINS, and browser TLS trust.');
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
       setSending(false);
     }
   }

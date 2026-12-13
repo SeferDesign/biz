@@ -54,3 +54,14 @@ export function withInvoiceDisplayIds(invoice, clientName) {
     display_id: displayId(clientName, invoice.id)
   };
 }
+
+// What the next invoice from a recurring rule will total, in dollars and cents. A line with no total bills its hours at
+// the line's rate, or the client's current rate when the line has none.
+export function estimateRuleAmount(rule, client) {
+  const total = (rule.line_items || []).reduce((sum, line) => {
+    if (line.total != null) return sum + Number(line.total);
+    const rate = line.rate ?? client?.currentrate;
+    return line.hours != null && rate != null ? sum + Number(line.hours) * Number(rate) : sum;
+  }, 0);
+  return Math.round(total * 100) / 100;
+}

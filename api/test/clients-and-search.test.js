@@ -193,3 +193,26 @@ test('omni-search finds a client by the name or email of one of its people', asy
     assert.ok(response.body.results.some((item) => item.type === 'Client' && item.title === 'Findable Co' && item.detail.startsWith('Wanda Zxqv')), term);
   }
 });
+
+test('a client groups its parent, children and their invoices for staff only', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  const parent = await store.createClient({ name: 'Parent Org' });
+  const child = await store.createClient({ name: 'Child Org', parent_id: parent.id });
+  await store.createInvoice({ client_id: parent.id, date: '2026-01-01', cost: 10, status: 'sent' });
+  await store.createInvoice({ client_id: child.id, date: '2026-02-01', cost: 20, status: 'sent' });
+  await store.createInvoice({ client_id: child.id, date: '2026-03-01', cost: 30, status: 'draft' });
+
+  const family = await request(app).get(`/v1/clients/${parent.id}/family`);
+  const childFamily = await request(app).get(`/v1/clients/${child.id}/family`);
+  const own = await request(app).get(`/v1/clients/${parent.id}/invoices`);
+  const group = await request(app).get(`/v1/clients/${parent.id}/invoices?include_children=true`);
+  const withDrafts = await request(app).get(`/v1/clients/${child.id}/invoices?include_drafts=true`);
+
+  assert.deepEqual(family.body, { parent: null, children: [{ id: child.id, name: 'Child Org' }] });
+  assert.deepEqual(childFamily.body, { parent: { id: parent.id, name: 'Parent Org' }, children: [] });
+  assert.equal(own.body.length, 1);
+  assert.deepEqual(group.body.map((invoice) => Number(invoice.cost)).sort(), [10, 20]);
+  assert.equal(withDrafts.body.length, 2);
+  assert.equal((await request(app).get('/v1/clients/9999/family')).status, 404);
+});

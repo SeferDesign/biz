@@ -95,4 +95,30 @@ function PaginationEllipsis({ className, ...props }) {
   );
 }
 
-export { getPaginationItems, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious };
+// Previous, page numbers and Next in one. linkProps(page) gives each link's props: a real `href` (and `scroll`) for pages
+// kept in the URL, or an `href="#"` with an `onClick` for pages kept in state.
+function Paginator({ currentPage, pageCount, linkProps, label = 'Pagination' }) {
+  const atStart = currentPage === 1;
+  const atEnd = currentPage === pageCount;
+  return (
+    <Pagination aria-label={label}>
+      <PaginationContent>
+        <PaginationItem>
+          <PaginationPrevious {...linkProps(Math.max(1, currentPage - 1))} aria-disabled={atStart} tabIndex={atStart ? -1 : undefined} />
+        </PaginationItem>
+        {getPaginationItems(currentPage, pageCount).map((page, index) => (
+          <PaginationItem key={`${page}-${index}`}>
+            {page === 'ellipsis' ? <PaginationEllipsis /> : (
+              <PaginationLink {...linkProps(page)} isActive={page === currentPage}>{page}</PaginationLink>
+            )}
+          </PaginationItem>
+        ))}
+        <PaginationItem>
+          <PaginationNext {...linkProps(Math.min(pageCount, currentPage + 1))} aria-disabled={atEnd} tabIndex={atEnd ? -1 : undefined} />
+        </PaginationItem>
+      </PaginationContent>
+    </Pagination>
+  );
+}
+
+export { Paginator };

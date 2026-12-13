@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useState } from 'react';
 import { getBreadcrumbItems } from '../lib/breadcrumbs.js';
 import { BreadcrumbProvider, useBreadcrumbLabel } from './BreadcrumbLabel.js';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { iconColors } from '../lib/icon-colors.js';
 import {
   Building2,
@@ -24,8 +24,6 @@ import {
   History
 } from 'lucide-react';
 import OmniSearch from './OmniSearch.js';
-import KeyboardDetector from './KeyboardDetector.js';
-import Brand from './Brand.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
   Sidebar,
@@ -212,24 +210,10 @@ function Breadcrumbs({ pathname }) {
   );
 }
 
-export default function AppShell({ children, user, avatarUrl, version }) {
+export default function AppShell({ children, user, avatarUrl, version, sidebarOpen = true }) {
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
-  if (['/login', '/forgot-password', '/reset-password', '/oauth/authorize', '/oauth/device'].includes(pathname)) return children;
-  // Visitors without a session only reach public pages and access-token record links.
-  if (!user?.email) {
-    return (
-      <div className="min-h-svh bg-background">
-        <header className="border-b border-border bg-background">
-          <div className="mx-auto flex h-16 w-full max-w-7xl items-center px-4 md:px-6 [&_img]:h-8 [&_img]:w-auto">
-            <Brand classes="inline-flex items-center" />
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-7xl space-y-6 px-4 pb-8 pt-6 md:px-6 md:pt-8">{children}</main>
-      </div>
-    );
-  }
   const accountHref = '/settings/account/profile';
   const accountActive = pathname.startsWith('/settings/account');
   const fullName = [user?.first_name, user?.last_name]
@@ -243,19 +227,14 @@ export default function AppShell({ children, user, avatarUrl, version }) {
 
   async function signOut() {
     setSigningOut(true);
-    try {
-      await fetch(`${browserApiBaseUrl}/auth/logout`, { method: 'POST', credentials: 'include' });
-    } catch {
-      // Session cleanup is handled by the API; continue to login screen either way.
-    }
+    // Session cleanup is handled by the API; continue to the login screen either way.
+    await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
     router.replace('/login');
-    router.refresh();
   }
 
   return (
     <BreadcrumbProvider>
-    <KeyboardDetector />
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={sidebarOpen}>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <TeamSwitcher />

@@ -799,6 +799,16 @@ paths:
       responses:
         '200':
           description: Client portal access token
+  /clients/{id}/family:
+    get:
+      summary: Get a client's parent and direct children
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: The parent (or null) and the children, each as an id and name
+        '404':
+          description: Client not found
   /clients/{id}/invoices:
     get:
       summary: List issued invoices for a client
@@ -807,6 +817,16 @@ paths:
         - RecordAccessToken: []
       parameters:
         - $ref: '#/components/parameters/IdParam'
+        - name: include_children
+          in: query
+          description: Also list the invoices of the client's direct children. Ignored for a client's own access token.
+          schema:
+            type: boolean
+        - name: include_drafts
+          in: query
+          description: Also list unsent drafts. Ignored for a client's own access token.
+          schema:
+            type: boolean
       responses:
         '200':
           description: Client invoice list
@@ -827,6 +847,13 @@ paths:
       responses:
         '201':
           description: Year created
+  /years/best:
+    get:
+      summary: Rank the strongest paid-income periods
+      description: The top 8 months, top 8 quarters and top 4 years by income received, counting each invoice in the period it was paid.
+      responses:
+        '200':
+          description: Ranked `months`, `quarters` and `years`, each with its `income`
   /years/new:
     get:
       summary: Get defaults for a new year
@@ -1738,6 +1765,11 @@ components:
       properties:
         client_id:
           type: integer
+        line_items:
+          type: array
+          description: Replaces all of the invoice's lines in the same request (POST, PATCH and PUT). Omit to leave the lines alone.
+          items:
+            $ref: '#/components/schemas/InvoiceLineInput'
         status:
           type: string
         date:

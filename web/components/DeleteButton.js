@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiRequest } from '../lib/api-client.js';
 import { Button } from './ui/button.js';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Spinner } from './ui/spinner.js';
@@ -28,19 +29,12 @@ export default function DeleteButton({ endpoint, returnTo, label = 'Delete recor
     setDeleting(true);
     setError('');
     try {
-      const response = await fetch(endpoint, { method: 'DELETE', credentials: 'include' });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        setError(body?.error || `Could not delete record (${response.status})`);
-        setDeleting(false);
-        return;
-      }
+      await apiRequest(endpoint, { method: 'DELETE', failure: 'Could not delete record' });
       toast.success(`${label} completed.`);
       setOpen(false);
       router.push(returnTo);
-      router.refresh();
-    } catch {
-      setError('Could not reach the API. Check the API URL, CORS_ALLOWED_ORIGINS, and browser TLS trust.');
+    } catch (cause) {
+      setError(cause.message);
       setDeleting(false);
     }
   }

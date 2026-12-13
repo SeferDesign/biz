@@ -95,10 +95,12 @@ export const invoicesMethods = {
     return rows[0];
   },
 
-  async getClientInvoices(clientId) {
+  // Drafts are left out unless includeDrafts is set: they are not yet the client's to see.
+  async getClientInvoices(clientId, { includeDrafts = false } = {}) {
     const [rows] = await this.database.execute(
       `SELECT invoices.*, cost AS total, ${invoiceStatusSql}, ${paymentStatusSql}
-       FROM invoices WHERE client_id = ? AND (paid OR status <> 'draft') ORDER BY date DESC, id DESC`, [clientId]
+       FROM invoices WHERE client_id = ? ${includeDrafts ? '' : "AND (paid OR status <> 'draft')"}
+       ORDER BY date DESC, id DESC`, [clientId]
     );
     return rows;
   },

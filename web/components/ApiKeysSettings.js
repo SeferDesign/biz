@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Copy, KeyRound, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { browserApiBaseUrl, businessTimeZone } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
@@ -55,20 +56,6 @@ function generateApiKeyValue() {
   return `sbk_${suffix}`;
 }
 
-async function requestJson(path, options) {
-  const response = await fetch(path, {
-    credentials: 'include',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {})
-    }
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`);
-  return body;
-}
-
 const mcpUrl = `${browserApiBaseUrl}/mcp`;
 
 async function copyMcpUrl() {
@@ -102,10 +89,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     setError('');
     setMessage('');
     try {
-      const created = await requestJson(`${browserApiBaseUrl}/auth/api-keys`, {
-        method: 'POST',
-        body: JSON.stringify({ label: newLabel, key: newKey, scope: newScope })
-      });
+      const created = await apiRequest('/auth/api-keys', { method: 'POST', body: { label: newLabel, key: newKey, scope: newScope } });
       setKeys((previous) => [created, ...previous]);
       setNewLabel('');
       setNewKey('');
@@ -123,10 +107,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     setError('');
     setMessage('');
     try {
-      const updated = await requestJson(`${browserApiBaseUrl}/auth/api-keys/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ label, key, scope })
-      });
+      const updated = await apiRequest(`/auth/api-keys/${id}`, { method: 'PATCH', body: { label, key, scope } });
       setKeys((previous) => previous.map((entry) => (entry.id === id ? updated : entry)));
       toast.success('API key updated.');
     } catch (cause) {
@@ -141,11 +122,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     setError('');
     setMessage('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/auth/api-keys/${id}`, { method: 'DELETE', credentials: 'include' });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error || `Request failed (${response.status})`);
-      }
+      await apiRequest(`/auth/api-keys/${id}`, { method: 'DELETE' });
       setKeys((previous) => previous.filter((entry) => entry.id !== id));
       toast.success('API key deleted.');
     } catch (cause) {
@@ -159,11 +136,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     setBusy(`disconnect:${id}`);
     setError('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/auth/oauth/grants/${id}`, { method: 'DELETE', credentials: 'include' });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error || `Request failed (${response.status})`);
-      }
+      await apiRequest(`/auth/oauth/grants/${id}`, { method: 'DELETE' });
       setGrants((previous) => previous.filter((entry) => entry.id !== id));
       toast.success('App disconnected.');
     } catch (cause) {
