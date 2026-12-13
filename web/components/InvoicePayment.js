@@ -6,7 +6,8 @@ import { ArrowRight, Check, Copy, CreditCard, Landmark } from 'lucide-react';
 import { Spinner } from './ui/spinner.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
 import { Separator } from './ui/separator.js';
-import { browserApiBaseUrl, formatMoney } from '../lib/api.js';
+import { formatMoney } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { paymentIconColors } from '../lib/icon-colors.js';
 import { companyInfo, displayIdNumber } from '@seferbiz/company';
 import { toast } from 'sonner';
@@ -44,12 +45,12 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
     setPendingMethod(method);
     setError('');
     try {
-      const response = await fetch(
-        `${browserApiBaseUrl}/invoices/${invoiceId}/checkout?access_token=${encodeURIComponent(accessToken)}`,
-        { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method }) }
-      );
-      const body = await response.json().catch(() => null);
-      if (!response.ok || !body?.url) throw new Error(body?.error || `Checkout could not be started (${response.status})`);
+      const body = await apiRequest(`/invoices/${invoiceId}/checkout?access_token=${encodeURIComponent(accessToken)}`, {
+        method: 'POST',
+        body: { method },
+        failure: 'Checkout could not be started'
+      });
+      if (!body?.url) throw new Error('Checkout could not be started.');
       if (new URL(body.url).origin !== 'https://checkout.stripe.com') throw new Error('Unexpected checkout address.');
       window.location.assign(body.url);
     } catch (checkoutError) {

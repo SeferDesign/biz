@@ -7,11 +7,11 @@ function roundMoney(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-export function isPaidInvoice(invoice) {
-  return invoice.paid === true || invoice.status === 'paid';
+function isPaidInvoice(invoice) {
+  return invoice.status === 'paid';
 }
 
-export function invoiceAmount(invoice) {
+function invoiceAmount(invoice) {
   return Number(invoice.cost ?? invoice.total ?? 0);
 }
 
@@ -35,12 +35,12 @@ export function calendarMonths(year) {
   return Array.from({ length: 12 }, (_, index) => monthEntry(new Date(Date.UTC(year, index, 1)), shortMonthName));
 }
 
-export function daysInYear(year) {
+function daysInYear(year) {
   return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / dayMs;
 }
 
 // Counts today as elapsed; past years are complete and future years have not started.
-export function daysElapsed(year, now = new Date()) {
+function daysElapsed(year, now = new Date()) {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const elapsed = Math.floor((today - Date.UTC(year, 0, 1)) / dayMs) + 1;
   return Math.min(Math.max(elapsed, 0), daysInYear(year));
@@ -71,7 +71,7 @@ export function onOrBefore(records, dateOf, now = new Date()) {
   return records.filter((record) => String(dateOf(record) || '').slice(0, 10) <= today);
 }
 
-export function totalsByMonth(records, dateOf, amountOf) {
+function totalsByMonth(records, dateOf, amountOf) {
   const totals = new Map();
   for (const record of records) {
     const key = String(dateOf(record) || '').slice(0, 7);

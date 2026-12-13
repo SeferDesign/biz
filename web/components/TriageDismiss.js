@@ -3,21 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Undo2, X } from 'lucide-react';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Button } from './ui/button.js';
-
-async function request(method, body) {
-  const response = await fetch(`${browserApiBaseUrl}/triage/dismissals`, {
-    method,
-    credentials: 'include',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new Error(data?.error || `Request failed (${response.status})`);
-  }
-}
 
 export function DismissButton({ itemKey, label }) {
   const router = useRouter();
@@ -28,7 +15,7 @@ export function DismissButton({ itemKey, label }) {
     setBusy(true);
     setError('');
     try {
-      await request('POST', { item_key: itemKey });
+      await apiRequest('/triage/dismissals', { method: 'POST', body: { item_key: itemKey } });
       router.refresh();
     } catch (cause) {
       setError(cause.message);
@@ -56,7 +43,7 @@ export function RestoreDismissed({ count }) {
     setBusy(true);
     setError('');
     try {
-      await request('DELETE');
+      await apiRequest('/triage/dismissals', { method: 'DELETE' });
       router.refresh();
     } catch (cause) {
       setError(cause.message);

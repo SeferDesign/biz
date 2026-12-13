@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pause, Play } from 'lucide-react';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Button } from './ui/button.js';
 
 export default function RecurringRuleActions({ id, active, resource = 'recurring-expenses', noun = 'recurring expense' }) {
@@ -17,14 +17,7 @@ export default function RecurringRuleActions({ id, active, resource = 'recurring
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/${resource}/${id}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active: nextActive })
-      });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`);
+      await apiRequest(`/${resource}/${id}`, { method: 'PATCH', body: { active: nextActive } });
       router.refresh();
     } catch (cause) {
       setError(cause.message);

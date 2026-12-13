@@ -4,7 +4,7 @@ import { formatMailingAddress } from '@seferbiz/company';
 import { DetailGrid, ResourcePage, StatusBadge } from '../../../../components/ResourcePage.js';
 import NewButton from '../../../../components/NewButton.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
-import ClientPortalLinkPanel from '../../../../components/ClientPortalLinkPanel.js';
+import LinkPanel from '../../../../components/LinkPanel.js';
 import Notice from '../../../../components/Notice.js';
 import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, paidInvoicesByYear, parsePage, invoiceDisplayStatus } from '../../../../lib/api.js';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../../../components/ui/table.js';
@@ -38,7 +38,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
   const invoices = (invoiceResult.data || []).sort(newestInvoicesFirst);
   const outstandingByCurrency = new Map();
   for (const invoice of invoices) {
-    if (invoice.status === 'draft' || invoice.paid || invoice.status === 'paid') continue;
+    if (invoice.status === 'draft' || invoice.status === 'paid') continue;
     const currency = invoice.currency || 'USD';
     outstandingByCurrency.set(currency, (outstandingByCurrency.get(currency) || 0) + Number(invoice.cost ?? invoice.total ?? 0));
   }
@@ -119,7 +119,14 @@ export default async function ClientDetailPage({ params, searchParams }) {
         )}
       </div>
       <DetailGrid hideHeading={Boolean(accessToken)} sections={sections} />
-      {!accessToken && <ClientPortalLinkPanel clientId={client.id} initialAccessToken={client.access_token} />}
+      {!accessToken && <LinkPanel
+        title="Client portal link"
+        note="Anyone with this link can view this client’s invoices and balances"
+        noun="client portal link"
+        createPath={`/clients/${client.id}/access-token`}
+        linkPath={`/clients/${client.id}`}
+        initialAccessToken={client.access_token}
+      />}
       {!accessToken && !invoiceResult.error && paidByYear.rows.length > 0 && (
         <section className="detail-section">
           <div className="section-heading"><h2>By year</h2></div>

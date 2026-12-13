@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.js';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card.js';
 import { Separator } from './ui/separator.js';
-import { getPaginationItems, Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from './ui/pagination.js';
+import { Paginator } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
 export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page', scrollToTop = true }) {
@@ -69,37 +69,12 @@ export function ResourcePage({ title, description, data, error, columns, renderR
         </div>
       )}
       {pageHref && pageCount > 1 && !error && (
-        <Pagination aria-label="Record pagination">
-          <PaginationContent>
-            <PaginationItem>
-              <PaginationPrevious
-                href={hrefForPage(Math.max(1, currentPage - 1))}
-                scroll={scrollToTop}
-                aria-disabled={currentPage === 1}
-                tabIndex={currentPage === 1 ? -1 : undefined}
-              />
-            </PaginationItem>
-            {getPaginationItems(currentPage, pageCount).map((pageItem, index) => (
-              <PaginationItem key={`${pageItem}-${index}`}>
-                {pageItem === 'ellipsis' ? (
-                  <PaginationEllipsis />
-                ) : (
-                  <PaginationLink href={hrefForPage(pageItem)} scroll={scrollToTop} isActive={pageItem === currentPage}>
-                    {pageItem}
-                  </PaginationLink>
-                )}
-              </PaginationItem>
-            ))}
-            <PaginationItem>
-              <PaginationNext
-                href={hrefForPage(Math.min(pageCount, currentPage + 1))}
-                scroll={scrollToTop}
-                aria-disabled={currentPage === pageCount}
-                tabIndex={currentPage === pageCount ? -1 : undefined}
-              />
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
+        <Paginator
+          label="Record pagination"
+          currentPage={currentPage}
+          pageCount={pageCount}
+          linkProps={(page) => ({ href: hrefForPage(page), scroll: scrollToTop })}
+        />
       )}
     </>
   );

@@ -56,7 +56,7 @@ function nextWithUser(request, user) {
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
   // The Apple app association file must be public and must never redirect: Apple's servers fetch it without a session.
-  if (['/healthz', '/login', '/forgot-password', '/reset-password', '/payment', '/payments', '/.well-known/apple-app-site-association'].includes(pathname) || pathname.startsWith('/api/')) {
+  if (['/healthz', '/login', '/forgot-password', '/reset-password', '/payment', '/payments', '/.well-known/apple-app-site-association'].includes(pathname)) {
     return nextWithUser(request);
   }
 

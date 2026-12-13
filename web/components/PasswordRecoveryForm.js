@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { useRouter } from 'next/navigation';
 import Brand from './Brand.js';
 import { companyInfo } from '@seferbiz/company';
@@ -14,17 +14,7 @@ import { Card, CardContent, CardHeader } from './ui/card.js';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Spinner } from './ui/spinner.js';
 
-async function submitJson(url, body) {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const result = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(result?.error || `Request failed (${response.status})`);
-  return result;
-}
+const submitJson = (url, body) => apiRequest(url, { method: 'POST', body });
 
 export function ForgotPasswordForm() {
   const [message, setMessage] = useState('');
@@ -38,7 +28,7 @@ export function ForgotPasswordForm() {
     setMessage('');
     const email = new FormData(event.currentTarget).get('email');
     try {
-      const result = await submitJson(`${browserApiBaseUrl}/auth/password-reset`, { email });
+      const result = await submitJson('/auth/password-reset', { email });
       setMessage(result.message);
     } catch (cause) {
       setError(cause.message);
@@ -81,7 +71,7 @@ export function ResetPasswordForm({ token }) {
       return;
     }
     try {
-      const result = await submitJson(`${browserApiBaseUrl}/auth/password-reset/confirm`, { token, password });
+      const result = await submitJson('/auth/password-reset/confirm', { token, password });
       toast.success(result.message || 'Password updated.');
       router.replace('/login');
       router.refresh();

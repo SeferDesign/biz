@@ -8,7 +8,8 @@ import { Badge } from './ui/badge.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
 import { Alert, AlertDescription } from './ui/alert.js';
 import { Separator } from './ui/separator.js';
-import { browserApiBaseUrl, businessTimeZone } from '../lib/api.js';
+import { businessTimeZone } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { Spinner } from './ui/spinner.js';
 
 const stateLabels = {
@@ -54,9 +55,7 @@ export default function BackupStatus({ status }) {
     setRequestMessage('');
     setRequestError('');
     try {
-      const response = await fetch(`${browserApiBaseUrl}/system/backup`, { method: 'POST', credentials: 'include' });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || `Could not queue backup (${response.status})`);
+      await apiRequest('/system/backup', { method: 'POST', failure: 'Could not queue backup' });
       setRequestQueued(true);
       setRequestMessage('Backup request queued. Refresh status to check progress.');
       router.refresh();

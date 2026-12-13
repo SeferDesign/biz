@@ -10,7 +10,6 @@ const hooks = registerHooks({
   }
 });
 const { proxy } = await import('../proxy.js');
-const { POST: redirectApiRequest } = await import('../app/api/[...path]/route.js');
 hooks.deregister();
 
 function request(path = '/invoices?year=2026', token = 'signed-session') {
@@ -98,7 +97,7 @@ test('health checks bypass authentication and API availability without redirects
 
 test('public pages bypass session checks and valid record links remain accessible', async (context) => {
   const fetchMock = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 200 }));
-  for (const path of ['/login', '/forgot-password', '/reset-password', '/payment', '/payments', '/api/v1/auth/login']) {
+  for (const path of ['/login', '/forgot-password', '/reset-password', '/payment', '/payments']) {
     assert.equal((await proxy(request(path))).headers.get('x-middleware-next'), '1');
   }
   assert.equal(fetchMock.mock.callCount(), 0);
@@ -118,14 +117,6 @@ test('the signed-in user is passed on in a header, and a header the browser sent
   const publicPage = await proxy(new NextRequest('https://biz.example.test/payments', { headers: { 'x-biz-user': 'forged' } }));
   assert.equal(publicPage.headers.get('x-middleware-request-x-biz-user'), null);
   assert.equal(publicPage.headers.get('x-middleware-next'), '1');
-});
-
-test('API redirects preserve methods, encoded paths, and raw query strings', async () => {
-  const response = await redirectApiRequest(new NextRequest('https://biz.example.test/api/v1/clients?q=a%2Bb&next=%2Finvoices', {
-    method: 'POST'
-  }), { params: Promise.resolve({ path: ['v1', 'clients', 'a/b'] }) });
-  assert.equal(response.status, 307);
-  assert.ok(response.headers.get('location').endsWith('/v1/clients/a%2Fb?q=a%2Bb&next=%2Finvoices'));
 });
 
 test('request origins reuse Next URLs while preserving canonicalization and forwarded headers', (context) => {

@@ -1,6 +1,6 @@
 // Time is stored and synced as whole minutes. These convert to and from what people type and read.
 
-export const maxMinutes = 24 * 60;
+const maxMinutes = 24 * 60;
 
 const clockPattern = /^(\d+):(\d{1,2})$/;
 const hoursPattern = /^(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?$/i;

@@ -18,9 +18,9 @@ export const rangePresets = [
   { value: 'ytd', label: 'This year' },
   { value: 'all', label: 'All time' }
 ];
-export const defaultRange = '90d';
+const defaultRange = '90d';
 
-export function parseDate(value) {
+function parseDate(value) {
   return datePattern.test(value || '') ? Date.parse(`${value}T00:00:00Z`) : NaN;
 }
 
@@ -28,7 +28,7 @@ export function isoDate(time) {
   return new Date(time).toISOString().slice(0, 10);
 }
 
-export function addDays(date, days) {
+function addDays(date, days) {
   return isoDate(parseDate(date) + days * dayMs);
 }
 
@@ -37,7 +37,7 @@ function addMonths(date, months) {
   return isoDate(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + months, parsed.getUTCDate()));
 }
 
-export function daysBetween(from, to) {
+function daysBetween(from, to) {
   return Math.round((parseDate(to) - parseDate(from)) / dayMs);
 }
 
@@ -69,7 +69,7 @@ export function resolveRange({ range, from, to } = {}, today) {
   return { preset: preset.value, from: addDays(addMonths(today, -preset.months), 1), to: today };
 }
 
-export function sumMinutes(entries) {
+function sumMinutes(entries) {
   return entries.reduce((total, entry) => total + Number(entry.minutes || 0), 0);
 }
 

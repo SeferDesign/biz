@@ -100,7 +100,8 @@ export function invoiceDisplayStatus(invoice) {
 }
 
 export function invoiceStatus(invoice) {
-  const status = invoice.status || (invoice.paid ? 'paid' : 'draft');
+  // The API always reports a paid invoice as 'paid', so status alone says whether it is.
+  const status = invoice.status || 'draft';
   return status !== 'paid' && invoice.payment_status === 'processing' ? 'processing' : status;
 }
 
@@ -108,14 +109,13 @@ export function newestExpensesFirst(left, right) {
   return String(right.date || '').localeCompare(String(left.date || '')) || Number(right.id) - Number(left.id);
 }
 
+const invoiceStatusOrder = { draft: 0, sent: 1, paid: 2 };
+const statusRank = (invoice) => invoiceStatusOrder[String(invoice.status || 'draft').toLowerCase()] ?? 3;
+
 export function newestInvoicesFirst(left, right) {
   const dateOrder = String(right.date || '').localeCompare(String(left.date || ''));
   if (dateOrder) return dateOrder;
-
-  const statusOrder = { draft: 0, sent: 1, paid: 2 };
-  const leftStatus = String(left.status || (left.paid ? 'paid' : 'draft')).toLowerCase();
-  const rightStatus = String(right.status || (right.paid ? 'paid' : 'draft')).toLowerCase();
-  return (statusOrder[leftStatus] ?? 3) - (statusOrder[rightStatus] ?? 3) || Number(right.id) - Number(left.id);
+  return statusRank(left) - statusRank(right) || Number(right.id) - Number(left.id);
 }
 
 // Paid invoices grouped by the year they were paid (the invoice date if no paid date was recorded), newest year first.
@@ -130,7 +130,7 @@ export function paidInvoicesByYear(invoices) {
   const years = new Map();
   const total = empty();
   for (const invoice of invoices) {
-    if (!(invoice.paid || invoice.status === 'paid')) continue;
+    if (invoice.status !== 'paid') continue;
     const year = String(invoice.paiddate || invoice.date || '').slice(0, 4);
     if (!year) continue;
     if (!years.has(year)) years.set(year, { year, ...empty() });
@@ -146,8 +146,5 @@ export function paidInvoicesByYear(invoices) {
 }
 
 export function invoicesByStatusFirst(left, right) {
-  const statusOrder = { draft: 0, sent: 1, paid: 2 };
-  const leftStatus = String(left.status || (left.paid ? 'paid' : 'draft')).toLowerCase();
-  const rightStatus = String(right.status || (right.paid ? 'paid' : 'draft')).toLowerCase();
-  return (statusOrder[leftStatus] ?? 3) - (statusOrder[rightStatus] ?? 3) || newestInvoicesFirst(left, right);
+  return statusRank(left) - statusRank(right) || newestInvoicesFirst(left, right);
 }

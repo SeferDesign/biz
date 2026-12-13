@@ -79,7 +79,7 @@ test('invoice list groups drafts, sent, and paid before sorting newest first wit
     { id: 1, date: '2026-01-03', status: 'paid' },
     { id: 2, date: '2026-01-03', status: 'sent' },
     { id: 3, date: '2026-01-01', status: 'draft' },
-    { id: 4, date: '2026-01-04', paid: true },
+    { id: 4, date: '2026-01-04', status: 'paid' },
     { id: 5, date: '2026-01-02' },
     { id: 6, date: '2026-01-03', status: 'SENT', payment_status: 'processing' },
     { id: 7, date: '2026-01-04', status: 'sent' },

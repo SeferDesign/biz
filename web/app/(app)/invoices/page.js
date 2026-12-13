@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { estimateRuleAmount } from '@seferbiz/company';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import InvoiceActions from '../../../components/InvoiceActions.js';
 import { Badge } from '../../../components/ui/badge.js';
@@ -29,15 +30,6 @@ function invoicesHref(filterKey, statusKey) {
   if (statusKey !== 'all') params.set('status', statusKey);
   const query = params.toString();
   return query ? `/invoices?${query}` : '/invoices';
-}
-
-// Estimated amount of an invoice a rule will create; blank rates use the client's rate.
-function scheduledAmount(rule, client) {
-  return (rule.line_items || []).reduce((sum, line) => {
-    if (line.total != null) return sum + Number(line.total);
-    const rate = line.rate ?? client?.currentrate;
-    return line.hours != null && rate != null ? sum + Number(line.hours) * Number(rate) : sum;
-  }, 0);
 }
 
 async function getScheduledRules() {
@@ -98,7 +90,7 @@ export default async function InvoicesPage({ searchParams }) {
               return client ? <Link className="table-link" href={`/clients/${client.id}`}>{client.name}</Link> : emptyValue;
             } },
             { key: 'status', label: 'Status', render: (rule) => <Badge variant="secondary">{rule.delivery === 'send' ? 'Scheduled to send' : 'Scheduled draft'}</Badge> },
-            { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (rule) => formatMoney(scheduledAmount(rule, clientsById.get(Number(rule.client_id))), rule.currency) }
+            { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (rule) => formatMoney(estimateRuleAmount(rule, clientsById.get(Number(rule.client_id))), rule.currency) }
           ]}
         />
       )}

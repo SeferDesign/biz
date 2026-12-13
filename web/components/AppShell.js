@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useState } from 'react';
 import { getBreadcrumbItems } from '../lib/breadcrumbs.js';
 import { BreadcrumbProvider, useBreadcrumbLabel } from './BreadcrumbLabel.js';
-import { browserApiBaseUrl } from '../lib/api.js';
+import { apiRequest } from '../lib/api-client.js';
 import { iconColors } from '../lib/icon-colors.js';
 import {
   Building2,
@@ -24,7 +24,6 @@ import {
   History
 } from 'lucide-react';
 import OmniSearch from './OmniSearch.js';
-import KeyboardDetector from './KeyboardDetector.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
   Sidebar,
@@ -228,18 +227,14 @@ export default function AppShell({ children, user, avatarUrl, version }) {
 
   async function signOut() {
     setSigningOut(true);
-    try {
-      await fetch(`${browserApiBaseUrl}/auth/logout`, { method: 'POST', credentials: 'include' });
-    } catch {
-      // Session cleanup is handled by the API; continue to login screen either way.
-    }
+    // Session cleanup is handled by the API; continue to the login screen either way.
+    await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
     router.replace('/login');
     router.refresh();
   }
 
   return (
     <BreadcrumbProvider>
-    <KeyboardDetector />
     <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>

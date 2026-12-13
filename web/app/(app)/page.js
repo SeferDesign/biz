@@ -117,12 +117,6 @@ export default async function Home() {
                     {formatMoney(row.net)}
                   </span>
                 </p>
-								{/* {row.goal && (
-									<p className="flex w-full items-center justify-between gap-2 text-muted-foreground italic">
-										<span>Goal</span>
-										<span className="font-mono tabular-nums text-end">{formatMoney(row.goal)}</span>
-									</p>
-								)} */}
               </CardFooter>
             </Card>
           ))}

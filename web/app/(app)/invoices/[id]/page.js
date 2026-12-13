@@ -7,7 +7,7 @@ import ResourceActions from '../../../../components/ResourceActions.js';
 import InvoiceActions from '../../../../components/InvoiceActions.js';
 import InvoiceEmailPanel from '../../../../components/InvoiceEmailPanel.js';
 import InvoicePayment from '../../../../components/InvoicePayment.js';
-import ClientLinkPanel from '../../../../components/ClientLinkPanel.js';
+import LinkPanel from '../../../../components/LinkPanel.js';
 import Notice from '../../../../components/Notice.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card.js';
 import { Button } from '../../../../components/ui/button.js';
@@ -48,7 +48,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
   const paymentOptions = paymentOptionsResult.data;
   const paymentStatus = paymentResult?.data?.status;
   const payments = paymentsResult.data || [];
-  const isPaid = invoice.paid === true || invoice.paid === 1 || invoice.status === 'paid';
+  const isPaid = invoice.status === 'paid';
   const billedTo = invoice.client;
   const billedToAddress = billedTo && formatMailingAddress(billedTo);
   const detailItems = accessToken
@@ -202,7 +202,14 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           <Button asChild variant="link" size="sm"><Link href="/payments">View all payment options</Link></Button>
         </div>
       )}
-      {!accessToken && <ClientLinkPanel invoiceId={invoice.id} initialAccessToken={invoice.access_token} />}
+      {!accessToken && <LinkPanel
+        title="Client link"
+        note="Anyone with this link can view and pay this invoice"
+        noun="client invoice link"
+        createPath={`/invoices/${invoice.id}/access-token`}
+        linkPath={`/invoices/${invoice.id}`}
+        initialAccessToken={invoice.access_token}
+      />}
       {!accessToken && <InvoiceEmailPanel invoiceId={invoice.id} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />}
     </>
   );
