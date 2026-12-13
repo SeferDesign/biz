@@ -106,6 +106,20 @@ test('public pages bypass session checks and valid record links remain accessibl
   assert.equal(fetchMock.mock.callCount(), 1);
 });
 
+test('the signed-in user is passed on in a header, and a header the browser sent is never trusted', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () => Response.json({ user: { id: 1, email: 'rob@example.test', first_name: 'Rób', last_name: '' } }));
+  const forged = new NextRequest('https://biz.example.test/invoices', {
+    headers: { Cookie: 'biz_session=signed-session', 'x-biz-user': encodeURIComponent('{"email":"attacker@example.test"}') }
+  });
+  const signedIn = await proxy(forged);
+  const forwarded = signedIn.headers.get('x-middleware-request-x-biz-user');
+  assert.deepEqual(JSON.parse(decodeURIComponent(forwarded)), { email: 'rob@example.test', first_name: 'Rób', last_name: '' });
+
+  const publicPage = await proxy(new NextRequest('https://biz.example.test/payments', { headers: { 'x-biz-user': 'forged' } }));
+  assert.equal(publicPage.headers.get('x-middleware-request-x-biz-user'), null);
+  assert.equal(publicPage.headers.get('x-middleware-next'), '1');
+});
+
 test('API redirects preserve methods, encoded paths, and raw query strings', async () => {
   const response = await redirectApiRequest(new NextRequest('https://biz.example.test/api/v1/clients?q=a%2Bb&next=%2Finvoices', {
     method: 'POST'

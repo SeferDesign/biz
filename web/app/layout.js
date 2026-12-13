@@ -1,7 +1,4 @@
-import AppShell from '../components/AppShell.js';
 import { Toaster } from '../components/ui/sonner.js';
-import { createHash } from 'node:crypto';
-import { getApiData } from '../lib/api-server.js';
 import './globals.css';
 import { companyInfo } from '@seferbiz/company';
 
@@ -18,16 +15,12 @@ export const metadata = {
   }
 };
 
-export default async function RootLayout({ children }) {
-  const session = await getApiData('/auth/session');
-  const email = session.data?.user?.email?.trim().toLowerCase();
-  const avatarUrl = email
-    ? `https://www.gravatar.com/avatar/${createHash('sha256').update(email).digest('hex')}?d=404&s=80`
-    : undefined;
+// The signed-in app is in app/(app) and the sign-in pages in app/(auth); each group has its own layout.
+export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <AppShell user={session.data?.user} avatarUrl={avatarUrl} version={process.env.APP_VERSION || 'dev'}>{children}</AppShell>
+        {children}
         <Toaster />
       </body>
     </html>

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sessionUserHeader } from './lib/session-header.js';
 const recordLinkPattern = /^\/(?:clients|invoices)\/\d+$/;
 
 const apiBaseUrl = (
@@ -7,14 +8,16 @@ const apiBaseUrl = (
   'http://api:3000'
 ).replace(/\/$/, '');
 
-async function isValidSession(token) {
+// { user } for a valid session (user is undefined if the API sent no body), false for a rejected one, and null when the
+// API could not be reached or failed, so a blip never signs anyone out.
+async function checkSession(token) {
   try {
     const response = await fetch(`${apiBaseUrl}/v1/auth/session`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(5000)
     });
-    if (response.ok) return true;
+    if (response.ok) return { user: (await response.json().catch(() => null))?.user };
     if (response.status === 401 || response.status === 403) return false;
     return null;
   } catch {
@@ -39,18 +42,29 @@ async function isValidRecordLink(request) {
   }
 }
 
+// Passes the request on with the signed-in user (or nothing) in a header the layout reads, so it does not ask the API
+// again. A header the browser sent itself is always dropped first.
+function nextWithUser(request, user) {
+  const headers = new Headers(request.headers);
+  headers.delete(sessionUserHeader);
+  if (user) headers.set(sessionUserHeader, encodeURIComponent(JSON.stringify({
+    email: user.email, first_name: user.first_name, last_name: user.last_name
+  })));
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
   // The Apple app association file must be public and must never redirect: Apple's servers fetch it without a session.
   if (['/healthz', '/login', '/forgot-password', '/reset-password', '/payment', '/payments', '/.well-known/apple-app-site-association'].includes(pathname) || pathname.startsWith('/api/')) {
-    return NextResponse.next();
+    return nextWithUser(request);
   }
 
   const sessionToken = request.cookies.get('biz_session')?.value;
   if (sessionToken) {
-    const validSession = await isValidSession(sessionToken);
-    if (validSession) return NextResponse.next();
-    if (validSession === null) {
+    const session = await checkSession(sessionToken);
+    if (session) return nextWithUser(request, session.user);
+    if (session === null) {
       return new NextResponse('Service temporarily unavailable. Please try again shortly.', {
         status: 503,
         headers: {
@@ -61,7 +75,7 @@ export async function proxy(request) {
       });
     }
   }
-  if (await isValidRecordLink(request)) return NextResponse.next();
+  if (await isValidRecordLink(request)) return nextWithUser(request);
 
   const loginUrl = request.nextUrl.clone();
   loginUrl.pathname = '/login';

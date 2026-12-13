@@ -65,3 +65,25 @@ test('year CSV exports list paid invoices and expenses', async () => {
   assert.equal((await request(app).get('/v1/years/1900/income/csv')).status, 404);
   assert.equal(toCsv(['A', 'B'], [['x, "y"', '=SUM(1)'], [-5, null]]), 'A,B\r\n"x, ""y""",\'=SUM(1)\r\n-5,\r\n');
 });
+
+test('best performances rank paid income by the month, quarter and year it was paid', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  await store.createYear({ year: 2024, taxrate: 0, goal_year: 0, goals_months: Array(12).fill(0) });
+  const client = await store.createClient({ name: 'Ranker' });
+  const paid = (paiddate, cost) => store.createInvoice({ client_id: client.id, date: '2024-01-01', cost, paid: true, status: 'paid', paiddate });
+  await paid('2024-02-10', 500);
+  await paid('2024-03-20', 300);
+  await paid('2024-05-02', 100);
+  await store.createInvoice({ client_id: client.id, date: '2024-02-01', cost: 9999, status: 'sent' });
+
+  const { status, body } = await request(app).get('/v1/years/best');
+
+  assert.equal(status, 200);
+  const incomes = (rows) => rows.map((row) => row.income);
+  assert.deepEqual(body.months.find((row) => row.year === 2024 && row.month === 2), { year: 2024, month: 2, income: 500 });
+  assert.deepEqual(body.quarters.find((row) => row.year === 2024 && row.quarter === 1), { year: 2024, quarter: 1, income: 800 });
+  assert.deepEqual(body.years.find((row) => row.year === 2024), { year: 2024, income: 900 });
+  assert.equal(body.months.length, 8);
+  for (const rows of [body.months, body.quarters, body.years]) assert.deepEqual(incomes(rows), incomes(rows).toSorted((a, b) => b - a));
+});

@@ -91,9 +91,9 @@ export function createMemoryStore() {
     async getInvoiceLine(invoiceId, id) {
       return snapshot.lines.find((item) => item.invoice_id === Number(invoiceId) && item.id === Number(id));
     },
-    async getClientInvoices(clientId) {
+    async getClientInvoices(clientId, { includeDrafts = false } = {}) {
       return snapshot.invoices.filter((invoice) => invoice.client_id === Number(clientId) &&
-        (invoice.paid || invoice.status !== 'draft'))
+        (includeDrafts || invoice.paid || invoice.status !== 'draft'))
         .toSorted((left, right) => String(right.date || '').localeCompare(String(left.date || '')) || right.id - left.id);
     },
     async getUserByEmail(email) {

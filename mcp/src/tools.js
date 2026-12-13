@@ -239,11 +239,12 @@ export const tools = [
   // ---- Write: invoices ----
   {
     name: 'create_invoice', access: 'write', annotations: additive, title: 'Create an invoice',
-    description: 'Create an invoice for a client. It starts as a draft unless you give a status. Add line items with replace_invoice_lines, and send it with email_invoice. Set archive_time to true to put all of the client\'s open time on this invoice.',
+    description: 'Create an invoice for a client. It starts as a draft unless you give a status. Give line_items to create its lines in the same call (or add them later with replace_invoice_lines), and send it with email_invoice. Set archive_time to true to put all of the client\'s open time on this invoice.',
     input: {
       client_id: invoiceFields.client_id, date: invoiceFields.date, cost: invoiceFields.cost,
       ...optional({ description: invoiceFields.description, currency: invoiceFields.currency, scheduled_date: invoiceFields.scheduled_date, scheduled_time: invoiceFields.scheduled_time }),
       status: z.enum(['draft', 'sent', 'paid']).optional(),
+      line_items: z.array(invoiceLine).optional().describe('The invoice\'s lines, in order'),
       archive_time: z.boolean().optional().describe('Archive all of the client\'s open time on this invoice')
     },
     request: (args) => ({ method: 'POST', path: '/invoices', body: args })

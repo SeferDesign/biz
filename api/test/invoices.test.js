@@ -344,3 +344,38 @@ test('invoice lines can be replaced on edit and invalid replacements are rejecte
   assert.deepEqual((await request(app).put(endpoint).send([])).body, []);
   assert.equal((await request(app).put('/v1/invoices/999/lines').send([])).status, 404);
 });
+
+test('an invoice can be created and updated together with its line items', async () => {
+  const app = createTestApp();
+  const lines = [{ description: 'Design', hours: 2, rate: 100, total: 200 }, { description: ' Hosting ', total: 50 }];
+
+  const created = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2026-03-01', cost: 250, line_items: lines });
+  assert.equal(created.status, 201);
+  const saved = (await request(app).get(`/v1/invoices/${created.body.id}/lines`)).body;
+  assert.deepEqual(saved.map((line) => [line.description, Number(line.total)]), [['Design', 200], ['Hosting', 50]]);
+
+  const patched = await request(app).patch(`/v1/invoices/${created.body.id}`).send({ cost: 100, line_items: [{ description: 'Only', total: 100 }] });
+  assert.equal(patched.status, 200);
+  assert.deepEqual((await request(app).get(`/v1/invoices/${created.body.id}/lines`)).body.map((line) => line.description), ['Only']);
+
+  // Lines alone are enough for a PATCH; an invoice that is left unchanged keeps its fields.
+  const linesOnly = await request(app).patch(`/v1/invoices/${created.body.id}`).send({ line_items: [] });
+  assert.equal(linesOnly.status, 200);
+  assert.deepEqual((await request(app).get(`/v1/invoices/${created.body.id}/lines`)).body, []);
+  assert.equal(Number(linesOnly.body.cost), 100);
+});
+
+test('invalid line items reject the whole invoice save', async () => {
+  const app = createTestApp();
+  const before = (await request(app).get('/v1/invoices')).body.length;
+
+  const create = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2026-03-01', cost: 10, line_items: [{ hours: 'lots' }] });
+  const notAnArray = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2026-03-01', cost: 10, line_items: 'x' });
+  const patch = await request(app).patch('/v1/invoices/1').send({ cost: 1, line_items: [{ total: 'x' }] });
+
+  assert.equal(create.status, 400);
+  assert.equal(notAnArray.status, 400);
+  assert.equal(patch.status, 400);
+  assert.equal((await request(app).get('/v1/invoices')).body.length, before);
+  assert.notEqual(Number((await request(app).get('/v1/invoices/1')).body.cost), 1);
+});

@@ -62,7 +62,7 @@ function loadComponent(filename) {
 }
 
 test('history renders an expandable feed with filtered pagination and one-sided creation/deletion diffs', async () => {
-  const HistoryPage = loadComponent(path.join(webRoot, 'app/history/page.js')).default;
+  const HistoryPage = loadComponent(path.join(webRoot, 'app/(app)/history/page.js')).default;
   const markup = renderToStaticMarkup(await HistoryPage({ searchParams: Promise.resolve({ entity_type: 'expense' }) }));
   assert.equal(markup.includes('<table'), false);
   assert.equal((markup.match(/<details/g) || []).length, 3);

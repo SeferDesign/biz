@@ -90,17 +90,40 @@ export default function clientsRouter(store) {
     return res.json({ access_token: accessToken });
   });
 
+  // The client's parent and direct children (id and name only), for linking between related organizations.
+  router.get('/clients/:id/family', async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Client id must be a positive integer' });
+    if (req.recordAccess) return res.status(403).json({ error: 'Forbidden' });
+    const clients = (await store.getSnapshot({ clients: ['id', 'name', 'parent_id'] })).clients;
+    const client = clients.find((item) => Number(item.id) === id);
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+    const parent = client.parent_id == null ? null : clients.find((item) => Number(item.id) === Number(client.parent_id));
+    return res.json({
+      parent: parent ? { id: parent.id, name: parent.name } : null,
+      children: clients.filter((item) => Number(item.parent_id) === id).map((item) => ({ id: item.id, name: item.name }))
+    });
+  });
+
+  // Staff can add include_drafts=true for unsent drafts too, and include_children=true for the invoices of the client's
+  // direct children (a client that bills as a group). A client's own link never gets either.
   router.get('/clients/:id/invoices', async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Client id must be a positive integer' });
     const client = await (req.recordAccess ? store.getClient(id, invoiceClientFields) : store.getClientName(id));
     if (!client) return res.status(404).json({ error: 'Client not found' });
-    const invoices = (await store.getClientInvoices(id))
-      .map((invoice) => {
-        const invoiceWithDisplayIds = withInvoiceDisplayIds(invoice, client.name);
+    const members = [{ id, name: client.name }];
+    if (req.query.include_children === 'true' && !req.recordAccess) {
+      const clients = (await store.getSnapshot({ clients: ['id', 'name', 'parent_id'] })).clients;
+      members.push(...clients.filter((item) => Number(item.parent_id) === id).map((item) => ({ id: item.id, name: item.name })));
+    }
+    const groups = await Promise.all(members.map(async (member) => (
+      (await store.getClientInvoices(member.id, { includeDrafts: req.query.include_drafts === 'true' && !req.recordAccess })).map((invoice) => {
+        const invoiceWithDisplayIds = withInvoiceDisplayIds(invoice, member.name);
         return req.recordAccess ? publicInvoice(invoiceWithDisplayIds, client) : invoiceWithDisplayIds;
-      });
-    return res.json(invoices);
+      })
+    )));
+    return res.json(groups.flat());
   });
 
   router.post('/clients', async (req, res) => {
