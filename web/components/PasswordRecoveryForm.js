@@ -74,7 +74,6 @@ export function ResetPasswordForm({ token }) {
       const result = await submitJson('/auth/password-reset/confirm', { token, password });
       toast.success(result.message || 'Password updated.');
       router.replace('/login');
-      router.refresh();
     } catch (cause) {
       setError(cause.message);
     } finally {

@@ -31,27 +31,26 @@ function SidebarProvider({ defaultOpen = true, className, style, children, ...pr
     return () => mediaQuery.removeEventListener('change', updateIsMobile);
   }, []);
 
+  // The collapsed state is remembered in a cookie that the app layout reads, so a reload draws the sidebar the same way.
+  function toggleSidebar() {
+    if (isMobile) {
+      setOpenMobile((current) => !current);
+      return;
+    }
+    setOpen(!open);
+    document.cookie = `sidebar_state=${!open}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  }
+
   useEffect(() => {
     function handleKeyDown(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
         event.preventDefault();
-        if (isMobile) setOpenMobile((current) => !current);
-        else setOpen((current) => !current);
+        toggleSidebar();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMobile]);
-
-  function toggleSidebar() {
-    if (isMobile) setOpenMobile((current) => !current);
-    else {
-      setOpen((current) => {
-        document.cookie = `sidebar_state=${!current}; path=/; max-age=${60 * 60 * 24 * 7}`;
-        return !current;
-      });
-    }
-  }
+  });
 
   return (
     <SidebarContext.Provider value={{ state, open, setOpen, openMobile, setOpenMobile, isMobile, toggleSidebar }}>

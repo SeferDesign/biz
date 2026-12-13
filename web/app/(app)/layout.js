@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { cookies } from 'next/headers';
 import AppShell from '../../components/AppShell.js';
 import Brand from '../../components/Brand.js';
 import { getSessionUser } from '../../lib/session.js';
@@ -22,8 +23,10 @@ export default async function AppLayout({ children }) {
 
   const email = user.email.trim().toLowerCase();
   const avatarUrl = `https://www.gravatar.com/avatar/${createHash('sha256').update(email).digest('hex')}?d=404&s=80`;
+  // The sidebar remembers whether it was collapsed, so it is drawn that way from the first paint.
+  const sidebarOpen = (await cookies()).get('sidebar_state')?.value !== 'false';
   return (
-    <AppShell user={user} avatarUrl={avatarUrl} version={process.env.APP_VERSION || 'dev'}>
+    <AppShell user={user} avatarUrl={avatarUrl} version={process.env.APP_VERSION || 'dev'} sidebarOpen={sidebarOpen}>
       {children}
     </AppShell>
   );

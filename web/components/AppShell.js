@@ -210,7 +210,7 @@ function Breadcrumbs({ pathname }) {
   );
 }
 
-export default function AppShell({ children, user, avatarUrl, version }) {
+export default function AppShell({ children, user, avatarUrl, version, sidebarOpen = true }) {
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -230,12 +230,11 @@ export default function AppShell({ children, user, avatarUrl, version }) {
     // Session cleanup is handled by the API; continue to the login screen either way.
     await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
     router.replace('/login');
-    router.refresh();
   }
 
   return (
     <BreadcrumbProvider>
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={sidebarOpen}>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <TeamSwitcher />

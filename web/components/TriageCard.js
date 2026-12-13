@@ -26,7 +26,7 @@ function Section({ icon: Icon, iconClass, title, count, total, href, linkLabel, 
 
 function Row({ href, primary, secondary, amount, dismissKey }) {
   return (
-    <li className="flex items-center justify-between gap-2">
+    <li className="flex items-center justify-between gap-2 has-[[data-dismissed]]:hidden">
       <div className="min-w-0">
         <Link className="table-link block truncate" href={href}>{primary}</Link>
         <span className="block truncate text-xs text-muted-foreground">{secondary}</span>
@@ -60,7 +60,7 @@ export default function TriageCard({ triage }) {
         {failedRules.length > 0 && (
           <ul className="space-y-1 rounded-md border border-danger/20 bg-danger-soft p-3 text-sm text-danger" role="alert">
             {failedRules.map((rule) => (
-              <li className="flex items-start gap-2" key={rule.id}>
+              <li className="flex items-start gap-2 has-[[data-dismissed]]:hidden" key={rule.id}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <Link className="font-medium underline" href={`/invoices/recurring/${rule.id}/edit`}>{rule.name}</Link>

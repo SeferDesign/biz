@@ -33,7 +33,6 @@ export default function DeleteButton({ endpoint, returnTo, label = 'Delete recor
       toast.success(`${label} completed.`);
       setOpen(false);
       router.push(returnTo);
-      router.refresh();
     } catch (cause) {
       setError(cause.message);
       setDeleting(false);

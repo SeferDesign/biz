@@ -31,7 +31,6 @@ export default function LoginForm({ returnTo }) {
         failure: 'Sign-in failed'
       });
       router.replace(returnTo);
-      router.refresh();
     } catch (cause) {
       setError(cause.message);
       setSubmitting('');
@@ -50,7 +49,6 @@ export default function LoginForm({ returnTo }) {
         failure: 'Passkey sign-in failed'
       });
       router.replace(returnTo);
-      router.refresh();
     } catch (cause) {
       setError(cause.message || 'Passkey sign-in was cancelled or failed. Try again.');
     } finally {
