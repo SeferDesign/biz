@@ -7,9 +7,9 @@ export DEVICE_ID SIMULATOR_ID
 help:
 	@printf '%s\n' \
 		'make dev             Watch edits, rebuild, and relaunch in the configured iOS simulator' \
-		'make install         Install on the iPhone, then the Mac; attempt both even on failure' \
+		'make install         Install the iPhone app, the Mac app and biz side by side; each runs to the end even if another fails' \
 		'make install-iphone  Build, install, and launch on every configured iPhone (DEVICE_ID, comma-separated)' \
-		'make install-mac     Archive the Release macOS app, install it into /Applications, and install the biz command (SKIP_CLI=1 skips it)' \
+		'make install-mac     Build the Release macOS app, install it into /Applications, and install the biz command (SKIP_CLI=1 skips it)' \
 		'make install-cli     Install just the biz command, from this checkout, at the app version' \
 		'make install-simulator SIMULATOR_ID=<UDID>  Build, install, and launch in the iOS Simulator' \
 		'make simulators      List available simulators and their identifiers' \
@@ -38,11 +38,15 @@ beta-mac:
 release-mac:
 	bash ./scripts/release_mac.sh
 
+# The iPhone app, the Mac app and biz build side by side (they share no build output); the Mac app skips biz here
+# because it has its own step. Each runs to the end even if another fails, and make fails if any did.
 install:
-	@status=0; \
-		$(MAKE) install-iphone || status=1; \
-		$(MAKE) install-mac || status=1; \
-		exit $$status
+	@fail=0; \
+		$(MAKE) --no-print-directory install-iphone & ios=$$!; \
+		SKIP_CLI=1 $(MAKE) --no-print-directory install-mac & mac=$$!; \
+		$(MAKE) --no-print-directory install-cli & cli=$$!; \
+		wait $$ios || fail=1; wait $$mac || fail=1; wait $$cli || fail=1; \
+		exit $$fail
 
 install-iphone:
 	./scripts/install_iphone.sh
@@ -77,7 +81,6 @@ build-mac:
 
 check:
 	bash -n scripts/install_simulator.sh
-	bash -n scripts/install_device.sh
 	bash -n scripts/install_iphone.sh
 	bash -n scripts/install_mac.sh
 	bash -n scripts/install_cli.sh

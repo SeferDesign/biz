@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Archives the Release macOS app and installs it into /Applications (or DESTINATION_DIR), then installs the biz command
+# Builds the Release macOS app and installs it into /Applications (or DESTINATION_DIR), then installs the biz command
 # from this checkout (see install_cli.sh; SKIP_CLI=1 skips it).
 
 set -euo pipefail
@@ -21,23 +21,24 @@ if [[ ! -d "$DESTINATION_DIR" ]]; then
   exit 1
 fi
 
-ARCHIVE_PATH="$APPLE_DIR/build/archives/SeferBiz-$(date +%Y%m%d-%H%M%S).xcarchive"
-mkdir -p "$(dirname "$ARCHIVE_PATH")"
-
 release_version_settings
+# Incremental Swift compilation keeps -O but uses every core and only rebuilds what changed. It gives up some cross-file
+# inlining, which a local install does not need; the TestFlight and release builds keep whole-module.
+SPEED=(SWIFT_COMPILATION_MODE=incremental)
 run_quiet "Building Sefer Biz (Release)" xcodebuild \
   -project "$PROJECT" \
   -scheme SeferBiz \
   -configuration Release \
   -destination 'generic/platform=macOS' \
-  -archivePath "$ARCHIVE_PATH" \
+  -derivedDataPath "$APPLE_DIR/build/mac-install" \
   -allowProvisioningUpdates \
+  "${SPEED[@]}" \
   ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
-  archive
+  build
 
-SOURCE_APP="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -type d -name '*.app' | head -n 1 || true)"
-if [[ -z "$SOURCE_APP" || ! -d "$SOURCE_APP" ]]; then
-  echo "Could not find the archived .app in $ARCHIVE_PATH/Products/Applications" >&2
+SOURCE_APP="$APPLE_DIR/build/mac-install/Build/Products/Release/Sefer Biz.app"
+if [[ ! -d "$SOURCE_APP" ]]; then
+  echo "Could not find the built app at $SOURCE_APP" >&2
   exit 1
 fi
 
