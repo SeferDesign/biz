@@ -2,6 +2,13 @@
   "$schema": "https://t3.codes/schema/t3.json",
   "scripts": [
     {
+      "name": "Set up worktree",
+      "command": "scripts/worktree-setup.sh",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
       "name": "Install on iPhone",
       "command": "make -C apple install-iphone"
     },
@@ -12,6 +19,12 @@
     {
       "name": "Run in simulator",
       "command": "make -C apple dev"
+    },
+    {
+      "name": "Start local stack",
+      "command": "npm start",
+      "icon": "play",
+      "previewUrl": "https://biz.loc:9443"
     }
   ]
 }
