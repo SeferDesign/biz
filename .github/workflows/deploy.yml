@@ -198,7 +198,7 @@ jobs:
     permissions:
       contents: write
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       # The team is no secret: it is in every signed copy of the app.
       DEVELOPMENT_TEAM: 62K6R35656
       SIGNING_READY: ${{ secrets.DEVELOPER_ID_CERT_P12 != '' && secrets.DEVELOPER_ID_CERT_PASSWORD != '' && secrets.DEVELOPER_ID_PROFILE != '' && secrets.ASC_KEY_P8 != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
