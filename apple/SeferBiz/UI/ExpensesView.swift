@@ -18,10 +18,10 @@ struct ExpensesView: View {
     @State private var creating: FormTarget<Expense>?
 
     var body: some View {
-        MasterDetail(emptyTitle: "Select an expense", emptyImage: "receipt") { selection in
+        MasterDetail(emptyTitle: "Select an expense", emptyImage: "receipt-text") { selection in
             PagedList<Expense, _, _>(path: "/expenses", query: filter.query, emptyTitle: "No \(filter.rawValue.lowercased()) expenses", selection: selection, header: { _ in
                 Section {
-                    Button { creating = FormTarget() } label: { Label("New Expense", systemImage: "plus.circle.fill") }
+                    Button { creating = FormTarget() } label: { Label("New Expense", menuIcon: "circle-plus") }
                     Picker("Show", selection: $filter) {
                         ForEach(ExpenseFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -42,8 +42,8 @@ struct ExpensesView: View {
             .navigationTitle("Expenses")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("More", systemImage: "ellipsis.circle") {
-                        Button("Recurring expenses", systemImage: "arrow.triangle.2.circlepath") { selection.wrappedValue = .recurringExpenses }
+                    Menu("More", icon: "ellipsis") {
+                        Button("Recurring expenses", icon: "repeat") { selection.wrappedValue = .recurringExpenses }
                     }
                 }
             }
@@ -75,7 +75,7 @@ struct ExpenseDetailView: View {
                 if let rule = bundle.rule, expense.planned, Int(((expense.cost ?? 0) * 100).rounded()) != Int(((rule.cost ?? 0) * 100).rounded()) {
                     Section {
                         Label("This occurrence is \(Format.money(expense.cost)); the current rule amount is \(Format.money(rule.cost)). This change applies to this occurrence only.",
-                              systemImage: "exclamationmark.triangle")
+                              icon: "triangle-alert")
                             .foregroundStyle(Theme.warning)
                     }
                 }
@@ -93,7 +93,7 @@ struct ExpenseDetailView: View {
             .navigationTitle(expense.name ?? "Expense")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit", systemImage: "pencil") { editing = FormTarget(record: expense) }
+                    Button("Edit", icon: "pencil") { editing = FormTarget(record: expense) }
                 }
             }
         }
@@ -112,7 +112,7 @@ struct RecurringExpensesView: View {
             return try await (rules, Dictionary(vendors.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }))
         }) { rules, vendors in
             List {
-                if rules.isEmpty { Text("No recurring expenses.").foregroundStyle(.secondary) }
+                if rules.isEmpty { Text("No recurring expenses.").foregroundStyle(Theme.secondary) }
                 ForEach(rules) { rule in
                     VStack(alignment: .leading, spacing: 8) {
                         Button { editing = FormTarget(record: rule) } label: {
@@ -140,7 +140,7 @@ struct RecurringExpensesView: View {
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Recurring Expense", systemImage: "plus") { editing = FormTarget() }
+                Button("New Recurring Expense", icon: "plus") { editing = FormTarget() }
             }
         }
         .sheet(item: $editing) { RecurringExpenseFormView(target: $0) }

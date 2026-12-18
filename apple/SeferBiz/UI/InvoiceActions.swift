@@ -28,14 +28,14 @@ struct InvoiceActionsSection: View {
                         confirmSend = true
                     } label: {
                         HStack {
-                            Label("Send Invoice", systemImage: "paperplane")
+                            Label("Send Invoice", menuIcon: "send")
                             if isSending { Spacer(); ProgressView() }
                         }
                     }
                     .disabled(isSending)
                 }
                 if canMarkPaid {
-                    Button { showPaid = true } label: { Label("Mark as Paid", systemImage: "checkmark.circle") }
+                    Button { showPaid = true } label: { Label("Mark as Paid", menuIcon: "circle-check") }
                         .disabled(isSending)
                 }
             }
@@ -104,7 +104,7 @@ private struct MarkPaidSheet: View {
                     }
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.danger) }
+                    Section { Label(error, icon: "triangle-alert").foregroundStyle(Theme.danger) }
                 }
             }
             .formStyle(.grouped)

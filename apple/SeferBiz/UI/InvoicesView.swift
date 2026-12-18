@@ -43,10 +43,10 @@ struct InvoicesView: View {
     @State private var creating: FormTarget<InvoiceEditing>?
 
     var body: some View {
-        MasterDetail(emptyTitle: "Select an invoice", emptyImage: "doc.text") { selection in
+        MasterDetail(emptyTitle: "Select an invoice", emptyImage: "file-text") { selection in
             PagedList<Invoice, _, _>(path: "/invoices", query: filter.query.merging(statusFilter.query) { $1 }, emptyTitle: "No \(statusFilter == .all ? "" : statusFilter.rawValue.lowercased() + " ")\(filter.rawValue.lowercased()) invoices", selection: selection, header: { _ in
                 Section {
-                    Button { creating = FormTarget() } label: { Label("New Invoice", systemImage: "plus.circle.fill") }
+                    Button { creating = FormTarget() } label: { Label("New Invoice", menuIcon: "circle-plus") }
                     Picker("Show", selection: $filter) {
                         ForEach(InvoiceFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -65,9 +65,9 @@ struct InvoicesView: View {
             .navigationTitle("Invoices")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("More", systemImage: "ellipsis.circle") {
-                        Button("Recurring invoices", systemImage: "arrow.triangle.2.circlepath") { selection.wrappedValue = .recurringInvoices }
-                        Button("Templates", systemImage: "text.badge.plus") { selection.wrappedValue = .templates }
+                    Menu("More", icon: "ellipsis") {
+                        Button("Recurring invoices", icon: "repeat") { selection.wrappedValue = .recurringInvoices }
+                        Button("Templates", icon: "list-plus") { selection.wrappedValue = .templates }
                     }
                 }
             }
@@ -85,7 +85,7 @@ private struct ScheduledRulesSection: View {
     var body: some View {
         Group {
             if !rules.isEmpty {
-                Text("Scheduled by recurring rules").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Scheduled by recurring rules").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                 ForEach(rules) { rule in
                     let client = rule.clientId.flatMap { clients[$0] }
                     MoneyRow(
@@ -148,7 +148,7 @@ struct InvoiceDetailView: View {
             InvoiceDetailContent(bundle: bundle)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", systemImage: "pencil") { editing = FormTarget(record: InvoiceEditing(invoice: bundle.invoice, lines: bundle.lines)) }
+                        Button("Edit", icon: "pencil") { editing = FormTarget(record: InvoiceEditing(invoice: bundle.invoice, lines: bundle.lines)) }
                     }
                 }
         }
@@ -160,7 +160,7 @@ struct InvoiceDetailView: View {
                 Button {
                     Task { await loadPDF() }
                 } label: {
-                    if isLoadingPDF { ProgressView() } else { Label("PDF", systemImage: "arrow.down.doc") }
+                    if isLoadingPDF { ProgressView() } else { Label("PDF", menuIcon: "file-down") }
                 }
                 .disabled(isLoadingPDF)
             }
@@ -216,13 +216,13 @@ private struct InvoiceDetailContent: View {
                 Section("Description") { Text(description).textSelection(.enabled) }
             }
             Section("Itemized services") {
-                if bundle.lines.isEmpty { Text("No line items.").foregroundStyle(.secondary) }
+                if bundle.lines.isEmpty { Text("No line items.").foregroundStyle(Theme.secondary) }
                 ForEach(bundle.lines) { line in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description?.nilIfBlank ?? Format.emptyValue)
                             if let hours = line.hours, let rate = line.rate, rate > 0 {
-                                Text("\(hours.formatted()) h × \(Format.money(rate))").font(.caption).foregroundStyle(.secondary)
+                                Text("\(hours.formatted()) h × \(Format.money(rate))").font(Theme.tiny).foregroundStyle(Theme.secondary)
                             }
                         }
                         Spacer(minLength: 8)
@@ -242,8 +242,8 @@ private struct InvoiceDetailContent: View {
                                 Text(Format.money(payment.amount, currency: payment.currency)).monospacedDigit()
                             }
                             Text("Submitted \(Format.dateTime(payment.submittedAt))" + (payment.completedAt == nil ? "" : " · completed \(Format.dateTime(payment.completedAt))"))
-                                .font(.caption).foregroundStyle(.secondary)
-                            if let failure = payment.failureMessage?.nilIfBlank { Text(failure).font(.caption).foregroundStyle(Theme.danger) }
+                                .font(Theme.tiny).foregroundStyle(Theme.secondary)
+                            if let failure = payment.failureMessage?.nilIfBlank { Text(failure).font(Theme.tiny).foregroundStyle(Theme.danger) }
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -272,21 +272,21 @@ struct RecurringInvoicesView: View {
             return try await (rules, Dictionary(clients.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
         }) { rules, clients in
             List {
-                if rules.isEmpty { Text("No recurring invoices.").foregroundStyle(.secondary) }
+                if rules.isEmpty { Text("No recurring invoices.").foregroundStyle(Theme.secondary) }
                 ForEach(rules) { rule in
                     VStack(alignment: .leading, spacing: 8) {
                         Button { editing = FormTarget(record: rule) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(rule.name).font(.body.weight(.medium))
+                                    Text(rule.name).font(Theme.rowTitle)
                                     Spacer()
                                     StatusBadge(status: rule.statusLabel)
                                 }
-                                Text(rule.clientId.flatMap { clients[$0]?.displayName } ?? Format.emptyValue).font(.subheadline)
-                                Text(rule.schedule).font(.caption).foregroundStyle(.secondary)
+                                Text(rule.clientId.flatMap { clients[$0]?.displayName } ?? Format.emptyValue).font(Theme.small)
+                                Text(rule.schedule).font(Theme.tiny).foregroundStyle(Theme.secondary)
                                 Text("\(rule.delivery == "send" ? "Create and send" : "Draft") · \(rule.archiveTime?.isOn == true ? "archives logged time" : "leaves time open") · next run \(Format.day(rule.nextDate))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                if let error = rule.lastError?.nilIfBlank { Text(error).font(.caption).foregroundStyle(Theme.danger) }
+                                    .font(Theme.tiny).foregroundStyle(Theme.secondary)
+                                if let error = rule.lastError?.nilIfBlank { Text(error).font(Theme.tiny).foregroundStyle(Theme.danger) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)
@@ -296,7 +296,7 @@ struct RecurringInvoicesView: View {
                         if rule.isActive || rule.nextDate != nil {
                             PauseResumeButton(resource: "recurring-invoices", id: rule.id, isActive: rule.isActive)
                         } else {
-                            Text("Ended").font(.caption).foregroundStyle(.secondary)
+                            Text("Ended").font(Theme.tiny).foregroundStyle(Theme.secondary)
                         }
                     }
                     .padding(.vertical, 2)
@@ -307,7 +307,7 @@ struct RecurringInvoicesView: View {
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Recurring Invoice", systemImage: "plus") { editing = FormTarget() }
+                Button("New Recurring Invoice", icon: "plus") { editing = FormTarget() }
             }
         }
         .sheet(item: $editing) { RecurringInvoiceFormView(target: $0) }
@@ -326,7 +326,7 @@ struct TemplatesView: View {
             let global = templates.filter { $0.clientId == nil }.sorted { $0.name < $1.name }
             let byClient = Dictionary(grouping: templates.filter { $0.clientId != nil }, by: { $0.clientId! })
             List {
-                if templates.isEmpty { Text("No invoice templates yet.").foregroundStyle(.secondary) }
+                if templates.isEmpty { Text("No invoice templates yet.").foregroundStyle(Theme.secondary) }
                 if !global.isEmpty {
                     Section("Global templates") { ForEach(global) { row($0) } }
                 }
@@ -341,7 +341,7 @@ struct TemplatesView: View {
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Template", systemImage: "plus") { editing = FormTarget() }
+                Button("New Template", icon: "plus") { editing = FormTarget() }
             }
         }
         .sheet(item: $editing) { TemplateFormView(target: $0) }
@@ -350,8 +350,8 @@ struct TemplatesView: View {
     private func row(_ template: InvoiceTemplate) -> some View {
         Button { editing = FormTarget(record: template) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(template.name).font(.body.weight(.medium))
-                if let description = template.description?.nilIfBlank { Text(description).font(.subheadline).foregroundStyle(.secondary).lineLimit(3) }
+                Text(template.name).font(Theme.rowTitle)
+                if let description = template.description?.nilIfBlank { Text(description).font(Theme.small).foregroundStyle(Theme.secondary).lineLimit(3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)

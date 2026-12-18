@@ -29,8 +29,8 @@ private struct TriageCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(triage.failedRules) { rule in
                     HStack(alignment: .top) {
-                        Label("\(rule.name): \(rule.lastError ?? "failed")", systemImage: "exclamationmark.triangle.fill")
-                            .font(.subheadline)
+                        Label("\(rule.name): \(rule.lastError ?? "failed")", icon: "triangle-alert")
+                            .font(Theme.small)
                             .foregroundStyle(Theme.danger)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         dismissButton(rule.dismissKey, label: "\(rule.name) error")
@@ -39,26 +39,26 @@ private struct TriageCard: View {
                     .background(Theme.danger.opacity(0.12), in: .rect(cornerRadius: 10))
                 }
                 AdaptiveGrid(minimum: 300) {
-                    group("Drafts to send", icon: "doc.badge.ellipsis", tint: Theme.warning, count: triage.drafts.count, total: triage.drafts.total) {
+                    group("Drafts to send", icon: "file-pen", tint: Theme.warning, count: triage.drafts.count, total: triage.drafts.total) {
                         ForEach(triage.drafts.items.prefix(maxRows)) { item in
                             invoiceRow(item, secondary: "\(item.label) · \(Format.day(item.date))")
                         }
                         more(triage.drafts.count)
                     }
-                    group("Unpaid after \(triage.overdueAfterDays) days", icon: "exclamationmark.triangle", tint: Theme.danger,
+                    group("Unpaid after \(triage.overdueAfterDays) days", icon: "triangle-alert", tint: Theme.danger,
                           count: triage.overdue.count, total: triage.overdue.total) {
                         ForEach(triage.overdue.items.prefix(maxRows)) { item in
                             invoiceRow(item, secondary: "\(item.label) · \(item.daysOld ?? 0) days old")
                         }
                         more(triage.overdue.count)
                     }
-                    group("Upcoming", icon: "calendar.badge.clock", tint: Theme.info, count: triage.scheduledCount, total: nil) {
+                    group("Upcoming", icon: "calendar-clock", tint: Theme.info, count: triage.scheduledCount, total: nil) {
                         ForEach(triage.scheduled.prefix(maxRows)) { item in scheduledRow(item) }
                         more(triage.scheduledCount)
                     }
                 }
                 if triage.dismissedCount > 0 {
-                    Button("Restore \(triage.dismissedCount) dismissed", systemImage: "arrow.uturn.backward") { Task { await restore() } }
+                    Button("Restore \(triage.dismissedCount) dismissed", icon: "undo-2") { Task { await restore() } }
                         .font(.footnote)
                 }
             }
@@ -73,9 +73,9 @@ private struct TriageCard: View {
     private func dismissButton(_ key: String?, label: String) -> some View {
         Group {
             if let key {
-                Button { Task { await dismiss(key) } } label: { Image(systemName: "xmark") }
+                Button { Task { await dismiss(key) } } label: { Lucide("x", size: 12) }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondary)
                     .accessibilityLabel("Dismiss \(label)")
             }
         }
@@ -108,12 +108,12 @@ private struct TriageCard: View {
         if count > 0 {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+                    Label(title, icon: icon).font(Theme.small.weight(.semibold)).foregroundStyle(tint)
                     Spacer()
-                    Text("\(count)").font(.caption.weight(.medium)).padding(.horizontal, 8).padding(.vertical, 2)
+                    Text("\(count)").font(Theme.tiny.weight(.medium)).padding(.horizontal, 8).padding(.vertical, 2)
                         .background(.fill.tertiary, in: .capsule)
                 }
-                if let total { Text("\(Format.money(total)) total").font(.caption).foregroundStyle(.secondary) }
+                if let total { Text("\(Format.money(total)) total").font(Theme.tiny).foregroundStyle(Theme.secondary) }
                 rows()
             }
             .padding(14)
@@ -152,7 +152,7 @@ private struct TriageCard: View {
     @ViewBuilder
     private func more(_ count: Int) -> some View {
         if count > maxRows {
-            Text("and \(count - maxRows) more").font(.caption).foregroundStyle(.secondary)
+            Text("and \(count - maxRows) more").font(Theme.tiny).foregroundStyle(Theme.secondary)
         }
     }
 }
@@ -167,7 +167,7 @@ private struct FinanceCards: View {
 
     var body: some View {
         AdaptiveGrid(minimum: 300) {
-            StatCard(title: "Receivable", value: Format.money(summary.openInvoices?.total), systemImage: "wallet.bifold", tint: Theme.warning,
+            StatCard(title: "Receivable", value: Format.money(summary.openInvoices?.total), icon: "wallet", tint: Theme.warning,
                      badge: nil) {
                 CardLine(label: "Outstanding balance", value: "\(summary.openInvoices?.count ?? 0) \(summary.openInvoices?.count == 1 ? "invoice" : "invoices")")
             }
@@ -182,7 +182,7 @@ private struct FinanceCards: View {
             )
             periodCard(
                 title: String(summary.year),
-                icon: "calendar.badge.clock",
+                icon: "calendar-clock",
                 revenue: summary.yearRevenue,
                 expenses: summary.yearExpenses,
                 goal: yearRecord?.goalYear,
@@ -195,7 +195,7 @@ private struct FinanceCards: View {
     @ViewBuilder
     private func periodCard(title: String, icon: String, revenue: Double, expenses: Double, goal: Double?, projected: Double?, route: Route?) -> some View {
         let progress = (goal ?? 0) > 0 ? Int((revenue / goal! * 100).rounded()) : nil
-        let card = StatCard(title: title, value: Format.money(revenue), systemImage: icon, tint: Theme.info,
+        let card = StatCard(title: title, value: Format.money(revenue), icon: icon, tint: Theme.info,
                             badge: progress.map { "\($0)% of goal" } ?? "no goal") {
             VStack(spacing: 6) {
                 if let projected { CardLine(label: "Projected", value: Format.money(projected)) }
@@ -236,7 +236,7 @@ private struct RecentInvoices: View {
     var body: some View {
         SectionCard(title: "Recent invoices") {
             if invoices.isEmpty {
-                Text("No invoices yet.").foregroundStyle(.secondary)
+                Text("No invoices yet.").foregroundStyle(Theme.secondary)
             } else {
                 VStack(spacing: 0) {
                     ForEach(invoices) { invoice in

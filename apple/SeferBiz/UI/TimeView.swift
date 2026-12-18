@@ -34,7 +34,7 @@ struct TimeView: View {
         MasterDetail(emptyTitle: "Select a time entry", emptyImage: "clock") { selection in
             PagedList<TimeEntry, _, _>(path: "/time-entries", query: query, emptyTitle: "No time logged", selection: selection, header: { loader in
                 Section {
-                    Button { logging = TimeEntryFormTarget() } label: { Label("Log Time", systemImage: "plus.circle.fill") }
+                    Button { logging = TimeEntryFormTarget() } label: { Label("Log Time", menuIcon: "circle-plus") }
                     Picker("Status", selection: $status) { ForEach(TimeStatusFilter.allCases) { Text($0.rawValue).tag($0) } }
                     Picker("Billing", selection: $billing) { ForEach(TimeBillingFilter.allCases) { Text($0.rawValue).tag($0) } }
                     if let minutes = loader.totalMinutes {
@@ -55,10 +55,10 @@ struct TimeView: View {
             .navigationTitle("Time")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Log Time", systemImage: "plus") { logging = TimeEntryFormTarget() }
+                    Button("Log Time", icon: "plus") { logging = TimeEntryFormTarget() }
                 }
                 ToolbarItem(placement: .secondaryAction) {
-                    Button("Charts", systemImage: "chart.bar") { selection.wrappedValue = .timeCharts }
+                    Button("Charts", icon: "chart-column") { selection.wrappedValue = .timeCharts }
                 }
             }
         }
@@ -92,7 +92,7 @@ struct TimeEntryDetailView: View {
             .navigationTitle("\(entry.clientName ?? "Time entry") · \(Format.shortDay(entry.date))")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit", systemImage: "pencil") { editing = TimeEntryFormTarget(entry: entry) }
+                    Button("Edit", icon: "pencil") { editing = TimeEntryFormTarget(entry: entry) }
                 }
             }
         }

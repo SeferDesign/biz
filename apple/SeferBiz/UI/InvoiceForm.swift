@@ -133,7 +133,7 @@ struct InvoiceFormView: View {
                         DatePicker("Paid on", selection: $paidDate, displayedComponents: .date)
                         OptionPicker(title: "Payment method", selection: $method, options: PaymentMethod.all, noneLabel: "Not set")
                     }
-                    if willEmail { Text("Saving emails this invoice to \(recipients).").font(.footnote).foregroundStyle(.secondary) }
+                    if willEmail { Text("Saving emails this invoice to \(recipients).").font(.footnote).foregroundStyle(Theme.secondary) }
                 }
             }
         }

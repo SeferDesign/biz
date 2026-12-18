@@ -77,14 +77,16 @@ struct MasterDetail<Master: View>: View {
         let selection = router.selection(for: section)
         NavigationSplitView {
             master(selection)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 520)
+                .navigationSplitViewColumnWidth(min: 340, ideal: 440, max: 560)
+                // The window's own sidebar has the toggle; a second one for this list would be a button that hides nothing useful.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack {
                 Group {
                     if let selected = selection.wrappedValue {
                         RouteScreen(route: selected)
                     } else {
-                        ContentUnavailableView(emptyTitle, systemImage: emptyImage)
+                        EmptyState(emptyTitle, icon: emptyImage)
                     }
                 }
                 .navigationDestination(for: Route.self) { RouteScreen(route: $0) }

@@ -20,16 +20,27 @@ struct SignInView: View {
         NavigationStack {
             Form {
                 Section {
+                    VStack(spacing: 10) {
+                        Lucide("landmark", size: 30).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                        Text("Sefer Biz").font(Theme.title).tracking(-0.5).foregroundStyle(Theme.primary)
+                        Text("Invoices, time and expenses for Sefer Design Co.").font(Theme.body).foregroundStyle(Theme.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .listRowBackground(Color.clear)
+                }
+                Section {
                     Button {
                         Task { await signIn() }
                     } label: {
                         HStack {
                             Spacer()
-                            if isWorking { ProgressView() } else { Text("Sign In").fontWeight(.semibold) }
+                            if isWorking { ProgressView() } else { Text("Sign In").fontWeight(.semibold).foregroundStyle(Theme.onAccent) }
                             Spacer()
                         }
                     }
                     .disabled(isWorking)
+                    .listRowBackground(Theme.accent)
                 } footer: {
                     Text("Signing in opens the Biz sign-in page in a secure sheet, so saved passwords, passkeys and two-factor codes work as they do on the web. This device then shows up under Settings › API Keys › Connected apps, where you can disconnect it at any time.")
                 }
@@ -46,7 +57,7 @@ struct SignInView: View {
                 }
 
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.danger) }
+                    Section { Label(error, icon: "triangle-alert").foregroundStyle(Theme.danger) }
                         .accessibilityAddTraits(.isStaticText)
                 }
 
@@ -74,13 +85,19 @@ struct SignInView: View {
                 }
                 #endif
             }
-            .formStyle(.grouped)
+            .pageForm()
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-            .background(Theme.groupedBackground)
+            .background(Theme.canvas)
             .navigationTitle("Sefer Biz")
         }
         .onAppear(perform: prefill)
+        #if DEBUG
+        // SEFERBIZ_AUTOSIGNIN=1 (with the prefill variables) signs in at launch, for screenshots and UI checks.
+        .task {
+            if ProcessInfo.processInfo.environment["SEFERBIZ_AUTOSIGNIN"] == "1", !password.isEmpty { await signInWithPassword() }
+        }
+        #endif
     }
 
     private func prefill() {

@@ -58,21 +58,21 @@ struct TimeChartsView: View {
         let summary = TimeStats.summarize(entries)
         let from = range.start(today: today) ?? entries.map(\.date).min() ?? today
         if entries.isEmpty {
-            ContentUnavailableView("No time logged", systemImage: "clock", description: Text("Nothing was logged in this range."))
+            EmptyState("No time logged", icon: "clock", detail: "Nothing was logged in this range.")
         } else {
             AdaptiveGrid(minimum: 150) {
                 StatCard(title: "Total", value: "\(Format.hours(summary.totalMinutes)) h") {
-                    Text("\(summary.entryCount) entries").font(.caption).foregroundStyle(.secondary)
+                    Text("\(summary.entryCount) entries").font(Theme.tiny).foregroundStyle(Theme.secondary)
                 }
                 StatCard(title: "Billable", value: "\(Format.hours(summary.billableMinutes)) h") {
-                    Text("\(Format.hours(summary.unbillableMinutes)) h unbillable").font(.caption).foregroundStyle(.secondary)
+                    Text("\(Format.hours(summary.unbillableMinutes)) h unbillable").font(Theme.tiny).foregroundStyle(Theme.secondary)
                 }
                 StatCard(title: "Active days", value: String(summary.activeDays)) {
-                    Text("\(Format.hours(summary.averagePerActiveDay)) h per active day").font(.caption).foregroundStyle(.secondary)
+                    Text("\(Format.hours(summary.averagePerActiveDay)) h per active day").font(Theme.tiny).foregroundStyle(Theme.secondary)
                 }
                 if let busiest = summary.busiestDay {
                     StatCard(title: "Busiest day", value: "\(Format.hours(busiest.minutes)) h") {
-                        Text(Format.day(busiest.date)).font(.caption).foregroundStyle(.secondary)
+                        Text(Format.day(busiest.date)).font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
                 }
             }
@@ -130,14 +130,14 @@ private struct ClientRanking: View {
                 NavigationLink(value: Route.client(row.id)) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(row.name).font(.body.weight(.medium))
+                            Text(row.name).font(Theme.rowTitle)
                             Spacer()
                             Text("\(Format.hours(row.minutes)) h").monospacedDigit()
                             Text(String(format: "%.0f%%", total > 0 ? Double(row.minutes) / Double(total) * 100 : 0))
-                                .foregroundStyle(.secondary).frame(minWidth: 36, alignment: .trailing)
+                                .foregroundStyle(Theme.secondary).frame(minWidth: 36, alignment: .trailing)
                         }
                         ProgressView(value: Double(row.minutes), total: top).tint(Theme.palette[index % Theme.palette.count])
-                        Text("\(Format.hours(row.billableMinutes)) h billable · \(row.days) days").font(.caption).foregroundStyle(.secondary)
+                        Text("\(Format.hours(row.billableMinutes)) h billable · \(row.days) days").font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
                 }
                 .buttonStyle(.plain)
@@ -178,12 +178,12 @@ private struct CalendarHeatmap: View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(firstYear...max(firstYear, lastYear)).reversed(), id: \.self) { year in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(String(year)).font(.subheadline.weight(.semibold))
+                    Text(String(year)).font(Theme.small.weight(.semibold))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: gap) {
                             ForEach(weeks(year: year, totals: totals)) { week in
                                 VStack(spacing: gap) {
-                                    Text(week.monthLabel ?? " ").font(.system(size: 9)).foregroundStyle(.secondary).frame(height: 12).fixedSize()
+                                    Text(week.monthLabel ?? " ").font(.system(size: 9)).foregroundStyle(Theme.secondary).frame(height: 12).fixedSize()
                                     ForEach(0..<7, id: \.self) { row in
                                         block(week.days[row], thresholds: thresholds)
                                     }

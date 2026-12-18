@@ -20,6 +20,8 @@ fi
 
 source "$SCRIPT_DIR/load_env.sh"
 source "$SCRIPT_DIR/quiet.sh"
+source "$SCRIPT_DIR/local_signing.sh"
+use_local_signing "$APPLE_DIR"
 load_device_env "$CONFIG_PATH"
 
 if [[ ! "$SIMULATOR_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then

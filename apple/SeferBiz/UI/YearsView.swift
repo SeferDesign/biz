@@ -13,15 +13,15 @@ struct YearsView: View {
                             HStack {
                                 Text(String(year.year)).font(.title3.weight(.semibold))
                                 Spacer()
-                                Text(Format.money(year.incomeTotal)).monospacedDigit().font(.body.weight(.medium))
+                                Text(Format.money(year.incomeTotal)).monospacedDigit().font(Theme.rowTitle)
                             }
                             HStack {
                                 Text("Goal \(Format.money(year.goalYear)) · \(Format.percent(year.taxrate)) tax")
                                 Spacer()
                                 Text("\(Format.money(year.expensesTotal)) expenses").monospacedDigit()
                             }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(Theme.tiny)
+                            .foregroundStyle(Theme.secondary)
                         }
                         .padding(.vertical, 2)
                         .accessibilityElement(children: .combine)
@@ -29,7 +29,7 @@ struct YearsView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("New Year", systemImage: "plus") {
+                        Button("New Year", icon: "plus") {
                             let latest = years.map(\.year).max() ?? (Calendar.current.component(.year, from: Date()) - 1)
                             creating = FormTarget(presetId: latest + 1)
                         }
@@ -64,7 +64,7 @@ struct YearDetailView: View {
             YearDetailContent(bundle: bundle)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.year) }
+                        Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.year) }
                     }
                 }
         }
@@ -94,13 +94,13 @@ private struct YearDetailContent: View {
 
         PageScroll {
             AdaptiveGrid(minimum: 150) {
-                StatCard(title: "Paid income", value: Format.money(record.incomeTotal), systemImage: "arrow.down.circle", tint: Theme.revenue)
-                StatCard(title: "Expenses", value: Format.money(record.expensesTotal), systemImage: "arrow.up.circle", tint: Theme.expenses)
-                StatCard(title: "Net income", value: Format.money(record.netIncome), systemImage: "equal.circle", tint: Theme.info)
-                if let projected { StatCard(title: "Projected run rate", value: Format.money(projected), systemImage: "chart.line.uptrend.xyaxis", tint: Theme.info) }
-                StatCard(title: "Tax rate", value: Format.percent(record.taxrate), systemImage: "percent", tint: Theme.warning)
-                StatCard(title: "Estimated tax", value: Format.money(record.taxOwed), systemImage: "building.columns", tint: Theme.warning)
-                StatCard(title: "Annual goal", value: Format.money(record.goalYear), systemImage: "target", tint: Theme.goal)
+                StatCard(title: "Paid income", value: Format.money(record.incomeTotal), icon: "circle-arrow-down", tint: Theme.revenue)
+                StatCard(title: "Expenses", value: Format.money(record.expensesTotal), icon: "circle-arrow-up", tint: Theme.expenses)
+                StatCard(title: "Net income", value: Format.money(record.netIncome), icon: "equal", tint: Theme.info)
+                if let projected { StatCard(title: "Projected run rate", value: Format.money(projected), icon: "chart-line", tint: Theme.info) }
+                StatCard(title: "Tax rate", value: Format.percent(record.taxrate), icon: "percent", tint: Theme.warning)
+                StatCard(title: "Estimated tax", value: Format.money(record.taxOwed), icon: "landmark", tint: Theme.warning)
+                StatCard(title: "Annual goal", value: Format.money(record.goalYear), icon: "target", tint: Theme.goal)
             }
 
             SectionCard(title: "Monthly", note: "Average is the monthly revenue run rate from income collected to date") {
@@ -113,7 +113,7 @@ private struct YearDetailContent: View {
                     ForEach(Finance.quarterlyTaxes(monthly, taxRate: record.taxrate)) { quarter in
                         StatCard(title: "Quarter \(quarter.number)", value: Format.money(quarter.paymentEstimate)) {
                             VStack(spacing: 6) {
-                                Text("\(quarter.firstMonth) – \(quarter.lastMonth)").font(.caption).foregroundStyle(.secondary)
+                                Text("\(quarter.firstMonth) – \(quarter.lastMonth)").font(Theme.tiny).foregroundStyle(Theme.secondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 CardLine(label: "Income", value: Format.money(quarter.income))
                                 CardLine(label: "Tax estimate", value: Format.money(quarter.taxEstimate))
@@ -126,7 +126,7 @@ private struct YearDetailContent: View {
 
             SectionCard(title: "Expenses by category", note: "To date") {
                 if categories.isEmpty {
-                    Text("No expenses to date.").foregroundStyle(.secondary)
+                    Text("No expenses to date.").foregroundStyle(Theme.secondary)
                 } else {
                     CategoryDonut(categories: categories, year: record.year)
                 }
@@ -139,7 +139,7 @@ private struct YearDetailContent: View {
 
             SectionCard(title: "Paid invoices by client") {
                 if bundle.income.clients.isEmpty {
-                    Text("No client invoices were paid this year.").foregroundStyle(.secondary)
+                    Text("No client invoices were paid this year.").foregroundStyle(Theme.secondary)
                 } else {
                     rows {
                         ForEach(bundle.income.clients) { client in
@@ -232,9 +232,9 @@ private struct CategoryDonut: View {
                     Text(item.name)
                     Spacer(minLength: 8)
                     Text(Format.money(item.value)).monospacedDigit()
-                    Text(String(format: "%.0f%%", total > 0 ? item.value / total * 100 : 0)).foregroundStyle(.secondary).frame(minWidth: 36, alignment: .trailing)
+                    Text(String(format: "%.0f%%", total > 0 ? item.value / total * 100 : 0)).foregroundStyle(Theme.secondary).frame(minWidth: 36, alignment: .trailing)
                 }
-                .font(.subheadline)
+                .font(Theme.small)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -253,7 +253,7 @@ private struct ExpenseMonthsChart: View {
                     .foregroundStyle(Theme.revenue.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, alignment: .trailing) {
-                        Text("Average \(Format.compactMoney(average))").font(.caption2).foregroundStyle(.secondary)
+                        Text("Average \(Format.compactMoney(average))").font(.caption2).foregroundStyle(Theme.secondary)
                     }
             }
             ForEach(rows) { row in

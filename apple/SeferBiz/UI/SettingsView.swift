@@ -21,36 +21,39 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Account") {
-                DetailLine(label: "Signed in as", value: session.email)
-                DetailLine(label: "Server", value: session.serverAddress)
-                if let webURL { Link("Open on the web", destination: webURL) }
-            }
-            if session.isSignedIn {
-                Section {
-                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
-                } footer: {
-                    Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
+            Group {
+                Section("Account") {
+                    DetailLine(label: "Signed in as", value: session.email)
+                    DetailLine(label: "Server", value: session.serverAddress)
+                    if let webURL { Link("Open on the web", destination: webURL) }
                 }
-            }
-            Section("About") {
-                DetailLine(label: "Version", value: release)
-                DetailLine(label: "Build", value: build)
-            }
-            #if os(macOS)
-            if updater.isEnabled {
-                Section {
-                    Toggle("Install updates automatically", isOn: $updater.installsAutomatically)
-                    Button("Check for Updates…") { updater.checkForUpdates() }
-                } header: {
-                    Text("Updates")
-                } footer: {
-                    Text("Sefer Biz checks for a new release every few hours. Turned off, it asks before installing one.")
+                if session.isSignedIn {
+                    Section {
+                        Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                    } footer: {
+                        Text("This device’s API key stays valid until you revoke it under Settings › API keys on the web.")
+                    }
                 }
+                Section("About") {
+                    DetailLine(label: "Version", value: release)
+                    DetailLine(label: "Build", value: build)
+                }
+                #if os(macOS)
+                if updater.isEnabled {
+                    Section {
+                        Toggle("Install updates automatically", isOn: $updater.installsAutomatically)
+                        Button("Check for Updates…") { updater.checkForUpdates() }
+                    } header: {
+                        Text("Updates")
+                    } footer: {
+                        Text("Sefer Biz checks for a new release every few hours. Turned off, it asks before installing one.")
+                    }
+                }
+                #endif
             }
-            #endif
+            .listRowBackground(Theme.raised)
         }
-        .formStyle(.grouped)
+        .pageForm()
         .navigationTitle("Settings")
         .confirmationDialog("Sign out of Sefer Biz?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { session.signOut() }

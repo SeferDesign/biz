@@ -9,6 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/version.sh"
 source "$SCRIPT_DIR/quiet.sh"
+source "$SCRIPT_DIR/local_signing.sh"
+use_local_signing "$APPLE_DIR"
 PROJECT="$APPLE_DIR/SeferBiz.xcodeproj"
 DESTINATION_DIR="${DESTINATION_DIR:-/Applications}"
 
@@ -43,6 +45,8 @@ if [[ ! -d "$SOURCE_APP" ]]; then
 fi
 
 DEST_APP="$DESTINATION_DIR/$(basename "$SOURCE_APP")"
+# A running copy keeps the old binary open; ask it to quit (not kill it) before it is replaced. If it stays running, the old copy is left alone.
+"$SCRIPT_DIR/quit_mac.sh"
 if [[ -w "$DESTINATION_DIR" ]]; then
   rm -rf "$DEST_APP"
   ditto "$SOURCE_APP" "$DEST_APP"
