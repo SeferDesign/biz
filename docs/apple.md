@@ -157,7 +157,8 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make run` | Builds the Debug Mac app (signed with your team when there is one) and opens it from `apple/build/`, without touching `/Applications` |
 | `make icons` | Rebuilds the Lucide icons in the asset catalog from `scripts/lucide.py` ([Look](#look)) |
 | `make install-simulator` | One build, install and launch in the `.env` simulator |
-| `make install-iphone` | Builds, installs and launches on every `DEVICE_ID` |
+| `make install-iphone` | Builds, installs and launches on every `DEVICE_ID`; when a phone cannot be reached it sends the build over Tailscale instead (`IPHONE_FALLBACK=0` turns that off) |
+| `make send-iphone`, `make send-iphone-stop` | Builds the iPhone app and serves an install page on your tailnet, with no cable and no TestFlight; `-stop` ends it ([below](#away-from-home)) |
 | `make release-mac` | Builds the downloadable Mac app (Developer ID, notarized) and its update feed into `apple/build/release/` ([below](#downloadable-mac-app-and-automatic-updates)) |
 | `make install-mac` | Builds the Release Mac app (incremental Swift compilation, so a rebuild after an edit takes seconds), installs it into `/Applications`, then installs the `biz` command ([cli.md](cli.md)) from the same checkout; `SKIP_CLI=1` leaves `biz` out |
 | `make install-cli` | Installs just `biz`, at the same version as the app (needs Rust; without it `install-mac` still installs the app and says so) |
@@ -166,6 +167,12 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make build-ios`, `make build-mac` | Debug builds, for checking that it compiles (the Mac one is signed with your team when `LocalSigning.xcconfig` has one) |
 | `make check` | Script syntax and whitespace |
 | `make beta-ios`, `make beta-mac`, `make beta` | Archive and upload to TestFlight (below) |
+
+### Away from home
+
+`make send-iphone` builds the iPhone and iPad app signed for development (the same Debug build as `make install-iphone`, in a folder of its own that is kept, so a rebuild takes seconds) and hands it to [tailflight](https://github.com/SeferDesign/tailflight), which serves an install page on your tailnet with `tailscale serve` (HTTPS with a real certificate, tailnet only, never public). Open the address it prints (`https://<this-mac>.<tailnet>.ts.net:38453`) on the iPhone with Tailscale on and tap **Install**; iOS installs the app over the one already there. The page shows the app's name and icon, its version, build and when it was built, and how to install.
+
+Install tailflight once with `pipx install git+https://github.com/SeferDesign/tailflight` (or set `TAILFLIGHT` to a checkout's `bin/tailflight`). It needs Tailscale on the Mac with **HTTPS Certificates** turned on (admin console, DNS), the phone registered on your developer account (a first `make install-iphone` does that), and the Mac awake and online while it installs. It stops serving by itself after `OTA_MINUTES` (10; `0` keeps it up), and each send starts the time again; `make send-iphone-stop` ends it sooner. `OTA_PORT` (38453; never 443) and `OTA_LOCAL_PORT` (38454) change the ports, `OTA_BUILD=0 make send-iphone` serves the last build again (after a restart). A development profile lasts a year, so the app stops opening then until you send a new build.
 
 CI (`.github/workflows/apple.yml`) runs `make check`, `make test-mac` and `make build-ios` on every pull request that touches `apple/`.
 

@@ -3,6 +3,8 @@
 # Builds, installs and launches the app on a physical iPhone (DEVICE_ID from .env).
 # DEVICE_ID may list several comma-separated identifiers; the app goes to each one, and a device that is
 # unreachable (asleep, away) is reported without stopping the rest.
+# When a phone cannot be reached or the install fails (not when the build fails), the build is sent over Tailscale instead
+# (scripts/ota.sh): open the address it prints on the iPhone and tap Install. IPHONE_FALLBACK=0 turns that off.
 
 set -euo pipefail
 
@@ -44,6 +46,7 @@ for id in "${IDS[@]}"; do
   fi
 done
 
+# Returns 1 when the phone cannot be reached or installed on, and 2 when the build itself fails.
 install_on() {
   local device="$1"
 
@@ -66,12 +69,12 @@ install_on() {
     -allowProvisioningUpdates \
     -allowProvisioningDeviceRegistration \
     ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
-    build || return 1
+    build || return 2
 
   local app_path="$DERIVED_DATA/Build/Products/Debug-iphoneos/Sefer Biz.app"
   if [[ ! -d "$app_path" ]]; then
     echo "Built app not found: $app_path" >&2
-    return 1
+    return 2
   fi
 
   if ! run_quiet "Installing on $device" xcrun devicectl device install app --device "$device" "$app_path" 2>/dev/null; then
@@ -86,16 +89,24 @@ install_on() {
 
 succeeded=()
 failed=()
+unreachable=0
 for id in "${IDS[@]}"; do
-  if install_on "$id"; then
+  status=0
+  install_on "$id" || status=$?
+  if [[ $status -eq 0 ]]; then
     succeeded+=("$id")
   else
     failed+=("$id")
+    [[ $status -eq 2 ]] || unreachable=1
   fi
 done
 
 echo "Installed on ${#succeeded[@]} of ${#IDS[@]} iPhone(s)."
 if [[ ${#failed[@]} -gt 0 ]]; then
   echo "Failed: ${failed[*]}" >&2
+  if [[ $unreachable -eq 1 && "${IPHONE_FALLBACK:-1}" != "0" ]]; then
+    echo "Sending the build over Tailscale instead..." >&2
+    bash "$SCRIPT_DIR/ota.sh" publish && exit 0
+  fi
   exit 1
 fi

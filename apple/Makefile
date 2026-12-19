@@ -2,13 +2,15 @@ PROJECT := SeferBiz.xcodeproj
 SCHEME  := SeferBiz
 export DEVICE_ID SIMULATOR_ID
 
-.PHONY: help run icons beta beta-ios beta-mac release-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+.PHONY: help run icons beta beta-ios beta-mac release-mac dev install install-iphone send-iphone send-iphone-stop install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
 
 help:
 	@printf '%s\n' \
 		'make dev             Watch edits, rebuild, and relaunch in the configured iOS simulator' \
 		'make install         Install the iPhone app, the Mac app and biz side by side; each runs to the end even if another fails' \
 		'make install-iphone  Build, install, and launch on every configured iPhone (DEVICE_ID, comma-separated)' \
+		'make send-iphone     Build the iPhone app and serve it on your tailnet: open the printed address on the iPhone and tap Install (no cable, no TestFlight)' \
+		'make send-iphone-stop  Stop serving that build' \
 		'make install-mac     Build the Release macOS app, install it into /Applications, and install the biz command (SKIP_CLI=1 skips it)' \
 		'make install-cli     Install just the biz command, from this checkout, at the app version' \
 		'make install-simulator SIMULATOR_ID=<UDID>  Build, install, and launch in the iOS Simulator' \
@@ -53,6 +55,12 @@ install:
 install-iphone:
 	./scripts/install_iphone.sh
 
+send-iphone:
+	bash ./scripts/ota.sh publish
+
+send-iphone-stop:
+	bash ./scripts/ota.sh stop
+
 install-mac:
 	./scripts/install_mac.sh
 
@@ -88,6 +96,7 @@ icons:
 check:
 	bash -n scripts/install_simulator.sh
 	bash -n scripts/install_iphone.sh
+	bash -n scripts/ota.sh
 	bash -n scripts/install_mac.sh
 	bash -n scripts/install_cli.sh
 	bash -n scripts/load_env.sh
