@@ -72,24 +72,53 @@ struct MasterDetail<Master: View>: View {
     let emptyTitle: String
     let emptyImage: String
     @ViewBuilder let master: (Binding<Route?>) -> Master
+    #if os(macOS)
+    @State private var listPath: [Route] = []
+    #endif
 
     var body: some View {
         let selection = router.selection(for: section)
+        #if os(macOS)
+        // A split view nested in the window's own would squeeze its list and shift its toolbar, so the Mac lays the two panes out itself.
+        HSplitView {
+            NavigationStack(path: $listPath) {
+                master(selection)
+                    // A row is a link; here it selects the record in the pane beside the list instead of pushing it on the list's own stack.
+                    .navigationDestination(for: Route.self) { _ in Color.clear }
+            }
+            .onChange(of: listPath) {
+                if let route = listPath.last {
+                    selection.wrappedValue = route
+                    listPath = []
+                }
+            }
+            .frame(minWidth: 320, idealWidth: 380, maxWidth: 440)
+            detail(selection)
+                .frame(minWidth: 420, maxWidth: .infinity)
+        }
+        #else
         NavigationSplitView {
             master(selection)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 520)
+                .navigationSplitViewColumnWidth(min: 340, ideal: 440, max: 560)
+                // The window's own sidebar has the toggle; a second one for this list would be a button that hides nothing useful.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
-            NavigationStack {
-                Group {
-                    if let selected = selection.wrappedValue {
-                        RouteScreen(route: selected)
-                    } else {
-                        ContentUnavailableView(emptyTitle, systemImage: emptyImage)
-                    }
-                }
-                .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
-            }
-            .id(selection.wrappedValue)
+            detail(selection)
         }
+        #endif
+    }
+
+    private func detail(_ selection: Binding<Route?>) -> some View {
+        NavigationStack {
+            Group {
+                if let selected = selection.wrappedValue {
+                    RouteScreen(route: selected)
+                } else {
+                    EmptyState(emptyTitle, icon: emptyImage)
+                }
+            }
+            .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
+        }
+        .id(selection.wrappedValue)
     }
 }

@@ -82,14 +82,14 @@ struct LineItemsEditor: View {
             ForEach($lines) { $line in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Line \((lines.firstIndex(where: { $0.id == line.id }) ?? 0) + 1)").font(.caption).foregroundStyle(.secondary)
+                        Text("Line \((lines.firstIndex(where: { $0.id == line.id }) ?? 0) + 1)").font(Theme.tiny).foregroundStyle(Theme.secondary)
                         Spacer()
                         if lines.count > 1 {
                             Button("Remove", role: .destructive) {
                                 lines.removeAll { $0.id == line.id }
                                 onEdit()
                             }
-                            .font(.caption)
+                            .font(Theme.tiny)
                             .buttonStyle(.borderless)
                         }
                     }
@@ -99,7 +99,7 @@ struct LineItemsEditor: View {
                         amountField("Rate", text: $line.rateText)
                         if line.isWorkedOut {
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("Amount").font(.caption2).foregroundStyle(.secondary)
+                                Text("Amount").font(.caption2).foregroundStyle(Theme.secondary)
                                 Text(Format.money(line.total, currency: currency)).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
                             }
                         } else {
@@ -107,12 +107,12 @@ struct LineItemsEditor: View {
                         }
                     }
                     if !line.isValid {
-                        Text("Hours, rate and amount must be numbers.").font(.caption).foregroundStyle(Theme.danger)
+                        Text("Hours, rate and amount must be numbers.").font(Theme.tiny).foregroundStyle(Theme.danger)
                     }
                 }
                 .onChange(of: line) { onEdit() }
             }
-            Button { lines.append(LineDraft()); onEdit() } label: { Label("Add Line Item", systemImage: "plus.circle") }
+            Button { lines.append(LineDraft()); onEdit() } label: { Label("Add Line Item", menuIcon: "circle-plus") }
             if showsTotal {
                 LabeledContent("Total") { Text(Format.money(lines.total, currency: currency)).monospacedDigit().fontWeight(.semibold) }
             }
@@ -125,7 +125,7 @@ struct LineItemsEditor: View {
 
     private func amountField(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(title).font(.caption2).foregroundStyle(Theme.secondary)
             TextField(title, text: text, prompt: Text("0"))
                 .multilineTextAlignment(.trailing)
                 #if os(iOS)
@@ -155,7 +155,7 @@ struct TemplateMenu: View {
                 Button(template.name) { insert(template) }
             }
         } label: {
-            Label("Insert Template", systemImage: "text.badge.plus")
+            Label("Insert Template", menuIcon: "list-plus")
         }
         .disabled(templates.isEmpty)
         .task(id: clientId) { await load() }

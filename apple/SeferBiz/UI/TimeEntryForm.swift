@@ -100,7 +100,7 @@ struct TimeEntryFormView: View {
                     Text("Billable").fontWeight(.bold).frame(minWidth: 56, alignment: .trailing)
                     Text("Unbillable").frame(minWidth: 56, alignment: .trailing)
                 }
-                .font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                .font(Theme.tiny).foregroundStyle(Theme.secondary).accessibilityHidden(true)
                 ForEach(rows) { row in
                     openTimeRow(row.clientName ?? "Client \(row.clientId)", billable: row.openBillableMinutes, unbillable: row.openUnbillableMinutes)
                 }

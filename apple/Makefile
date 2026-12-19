@@ -2,7 +2,7 @@ PROJECT := SeferBiz.xcodeproj
 SCHEME  := SeferBiz
 export DEVICE_ID SIMULATOR_ID
 
-.PHONY: help beta beta-ios beta-mac release-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+.PHONY: help run icons beta beta-ios beta-mac release-mac dev install install-iphone install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
 
 help:
 	@printf '%s\n' \
@@ -15,7 +15,9 @@ help:
 		'make simulators      List available simulators and their identifiers' \
 		'make devices         List available devices and their identifiers' \
 		'make build-ios       Build Debug for iOS Simulator without installing' \
-		'make build-mac       Build Debug for macOS without signing or installing' \
+		'make build-mac       Build Debug for macOS (signed with your team when SeferBiz/LocalSigning.xcconfig has one) without installing' \
+		'make run             Build the Debug Mac app and open it (it is not installed into /Applications)' \
+		'make icons           Rebuild the Lucide icons in the asset catalog from scripts/lucide.py' \
 		'make check           Check script syntax and patch whitespace' \
 		'make test            Run the unit tests on the Mac (make test-ios runs them in the configured simulator)' \
 		'make beta            Archive and upload the iOS and macOS builds to TestFlight (one shared build number)' \
@@ -75,9 +77,13 @@ build-ios:
 		CODE_SIGNING_ALLOWED=NO build
 
 build-mac:
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
-		-destination 'generic/platform=macOS' -derivedDataPath build/macos \
-		CODE_SIGNING_ALLOWED=NO build
+	bash ./scripts/build_mac.sh
+
+run: build-mac
+	open "build/macos/Build/Products/Debug/Sefer Biz.app"
+
+icons:
+	python3 ./scripts/lucide.py
 
 check:
 	bash -n scripts/install_simulator.sh
@@ -89,6 +95,10 @@ check:
 	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
 	bash -n scripts/release_mac.sh
+	bash -n scripts/local_signing.sh
+	bash -n scripts/quit_mac.sh
+	bash -n scripts/build_mac.sh
+	python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" scripts/lucide.py
 	python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" scripts/dev_simulator.py
 	git diff --check
 

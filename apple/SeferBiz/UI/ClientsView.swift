@@ -4,19 +4,19 @@ struct ClientsView: View {
     @State private var creating: FormTarget<Client>?
 
     var body: some View {
-        MasterDetail(emptyTitle: "Select a client", emptyImage: "person.2") { selection in
+        MasterDetail(emptyTitle: "Select a client", emptyImage: "users") { selection in
             PagedList<Client, EmptyView, _>(path: "/clients", emptyTitle: "No clients yet", selection: selection, header: { _ in EmptyView() }) { client in
                 NavigationLink(value: Route.client(client.id)) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(client.displayName).font(.body.weight(.medium))
-                        if let contact = client.contactName { Text(contact).font(.subheadline).foregroundStyle(.secondary) }
+                        Text(client.displayName).font(Theme.rowTitle)
+                        if let contact = client.contactName { Text(contact).font(Theme.small).foregroundStyle(Theme.secondary) }
                         HStack {
                             Text(client.billingEmail ?? Format.emptyValue)
                             Spacer()
                             if let rate = client.currentrate, rate > 0 { Text("\(Format.money(rate))/h").monospacedDigit() }
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(Theme.tiny)
+                        .foregroundStyle(Theme.secondary)
                     }
                     .padding(.vertical, 2)
                 }
@@ -24,7 +24,7 @@ struct ClientsView: View {
             .navigationTitle("Clients")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Client", systemImage: "plus") { creating = FormTarget() }
+                    Button("New Client", icon: "plus") { creating = FormTarget() }
                 }
             }
         }
@@ -56,13 +56,13 @@ struct ClientDetailView: View {
             ClientDetailContent(bundle: bundle)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.client) }
+                        Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.client) }
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button("New Invoice", systemImage: "doc.badge.plus") { invoicing = FormTarget(presetId: id) }
+                        Button("New Invoice", icon: "file-plus") { invoicing = FormTarget(presetId: id) }
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Log Time", systemImage: "clock.badge.plus") { logging = TimeEntryFormTarget(clientId: id) }
+                        Button("Log Time", icon: "clock-plus") { logging = TimeEntryFormTarget(clientId: id) }
                     }
                 }
         }
@@ -110,7 +110,7 @@ private struct ClientDetailContent: View {
                         VStack(alignment: .trailing) {
                             if let email = person.email?.nilIfBlank { Text(email).textSelection(.enabled) }
                             if person.includeOnInvoices && person.email?.nilIfBlank != nil {
-                                Text(index == recipient ? "Invoice recipient" : "Copied on invoices").font(.caption).foregroundStyle(.secondary)
+                                Text(index == recipient ? "Invoice recipient" : "Copied on invoices").font(Theme.tiny).foregroundStyle(Theme.secondary)
                             }
                         }
                     }
@@ -150,7 +150,7 @@ private struct ClientDetailContent: View {
             }
             Section("Invoices") {
                 if invoices.isEmpty {
-                    Text("No invoices yet.").foregroundStyle(.secondary)
+                    Text("No invoices yet.").foregroundStyle(Theme.secondary)
                 }
                 ForEach(invoices) { invoice in
                     NavigationLink(value: Route.invoice(invoice.id)) { InvoiceRow(invoice: invoice, showClient: false) }
@@ -171,7 +171,7 @@ private struct PaidYearRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.year)
-                Text(row.count == 1 ? "1 invoice" : "\(row.count) invoices").font(.caption).foregroundStyle(.secondary)
+                Text(row.count == 1 ? "1 invoice" : "\(row.count) invoices").font(Theme.tiny).foregroundStyle(Theme.secondary)
             }
         }
         .accessibilityElement(children: .combine)

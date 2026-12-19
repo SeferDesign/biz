@@ -27,6 +27,20 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
   - Prefer curly-brace syntax over alternative syntax.
   - Models and the API client are `nonisolated`; UI is main-actor by default.
 
+**Look (shared with the pm app, see [docs/apple.md](../docs/apple.md#look))**
+  - Linear's, set in SF Pro: calm and roomy, 14 pt text, 28 pt page titles, hairline dividers, capsule chips, one teal accent.
+    Use `Theme`, `Components` and `ButtonStyles` rather than new styling. A line between two parts of a page is `Hairline()`,
+    never `Divider()` (which paints the system's separator as well and comes out about twice as dark as the card borders).
+  - Icons are Lucide's, as on the web: `Lucide("name")`, `Label("Title", icon: "name")`, `Button("Title", icon: "name")`
+    (`UI/Icon.swift`), never an SF Symbol. A new icon goes in the list in `scripts/lucide.py`; run `make icons`.
+  - Keep AppKit in `SeferBiz/Mac/` (or behind `#if os(macOS)`) and UIKit behind `#if !os(macOS)`; differences go in
+    `Core/Platform.swift`. The Mac has one window (`Window`), so a `seferbiz://` link never opens a second.
+  - Builds from a worktree link to the main checkout's `SeferBiz/LocalSigning.xcconfig` (`scripts/local_signing.sh`). Never `pkill`
+    the app to replace it; `scripts/quit_mac.sh` asks it to quit.
+  - Debug builds only: `SEFERBIZ_AUTOSIGNIN=1` (with the `SEFERBIZ_SERVER`, `_EMAIL` and `_PASSWORD` prefill variables) signs in at
+    launch, and on the Mac `SEFERBIZ_TOUR_DIR=<folder inside the app's container>` visits each section and names it in `<folder>/step`, for a script to
+    capture the window (`Mac/DebugSnapshots.swift`).
+
 **Accessibility:** aim for WCAG 2.1 AA: labels on charts (`accessibilityLabel`/`accessibilityChartDescriptor`), combined
 elements for rows, no colour-only status (statuses are text badges).
 

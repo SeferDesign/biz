@@ -254,7 +254,7 @@ struct PauseResumeButton: View {
         Button {
             Task { await toggle() }
         } label: {
-            if isWorking { ProgressView() } else { Label(isActive ? "Pause" : "Resume", systemImage: isActive ? "pause" : "play") }
+            if isWorking { ProgressView() } else { Label(isActive ? "Pause" : "Resume", menuIcon: isActive ? "circle-pause" : "circle-play") }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)

@@ -4,7 +4,7 @@ struct VendorsView: View {
     @State private var creating: FormTarget<Vendor>?
 
     var body: some View {
-        MasterDetail(emptyTitle: "Select a vendor", emptyImage: "building.2") { selection in
+        MasterDetail(emptyTitle: "Select a vendor", emptyImage: "building-2") { selection in
             PagedList<Vendor, EmptyView, _>(path: "/vendors", emptyTitle: "No vendors yet", selection: selection, header: { _ in EmptyView() }) { vendor in
                 NavigationLink(value: Route.vendor(vendor.id)) {
                     MoneyRow(
@@ -18,7 +18,7 @@ struct VendorsView: View {
             .navigationTitle("Vendors")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Vendor", systemImage: "plus") { creating = FormTarget() }
+                    Button("New Vendor", icon: "plus") { creating = FormTarget() }
                 }
             }
         }
@@ -51,7 +51,7 @@ struct VendorDetailView: View {
                     DetailLine(label: "Recorded spend", value: Format.money(bundle.expenses.reduce(0) { $0 + ($1.cost ?? 0) }))
                 }
                 Section("Expenses") {
-                    if bundle.expenses.isEmpty { Text("No expenses yet.").foregroundStyle(.secondary) }
+                    if bundle.expenses.isEmpty { Text("No expenses yet.").foregroundStyle(Theme.secondary) }
                     ForEach(bundle.expenses) { expense in
                         NavigationLink(value: Route.expense(expense.id)) {
                             MoneyRow(primary: expense.name ?? Format.emptyValue, secondary: expense.account?.nilIfBlank,
@@ -63,10 +63,10 @@ struct VendorDetailView: View {
             .navigationTitle(bundle.vendor.name)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit", systemImage: "pencil") { editing = FormTarget(record: bundle.vendor) }
+                    Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.vendor) }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Expense", systemImage: "plus") { addingExpense = FormTarget(presetId: bundle.vendor.id) }
+                    Button("New Expense", icon: "plus") { addingExpense = FormTarget(presetId: bundle.vendor.id) }
                 }
             }
         }

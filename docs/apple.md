@@ -60,6 +60,25 @@ open "seferbiz://invoice/279"                                    # Mac
 xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
 ```
 
+## Look
+
+The Apple apps share one look with pm (SDC-268): Linear's, set in SF Pro. Calm and roomy rather than dense: 14 pt text (a tenth
+larger on iPhone and iPad), a 28 pt page title, one 40 pt line per record (44 pt on a touch screen), hairline dividers, capsule
+labels, a quiet sidebar, and one deep teal accent (`Theme.accent`, `AccentColor` in the asset catalog). The colors that mean
+money (revenue, expenses, goal) and a record's status keep their own muted palette.
+
+- **Tokens and parts:** `UI/Theme.swift` (colors, type, row heights), `UI/Components.swift` (`Hairline`, `Chip`, `StatusBadge`,
+  `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`) and `UI/ButtonStyles.swift` (`.quiet`, `.prominent`, `.hover`).
+  A line between two parts of a page is `Hairline()`, never `Divider()`.
+- **Icons** are [Lucide](https://lucide.dev)'s, as on the web, never an SF Symbol: `Lucide("name")`, `Label("Title", icon: "name")`,
+  `Button("Title", icon: "name")` (`UI/Icon.swift`). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds
+  `Assets.xcassets/Lucide` (it downloads `lucide-static`, so needs `npm`).
+- **Navigation:** a sidebar once the window is 700 pt wide or more (the Mac, an iPad, an unfolded Duo), a tab bar on a phone
+  (`UI/RootView.swift`). The Mac has one window (`Window`, not `WindowGroup`), so a `seferbiz://` link never opens a second.
+- **Project layout:** `App/` (the app and its scenes), `Core/` (models, API, platform differences in `Platform.swift`),
+  `UI/` (SwiftUI), `Mac/` (AppKit and Mac-only code: Sparkle, the menu icons, `DebugSnapshots.swift`). New Swift files are picked
+  up automatically (synchronised folders); do not edit `project.pbxproj` for them.
+
 ## Layout on each device
 
 - **Folded iPhone Duo or any iPhone:** a tab bar (extra sections fall into More); each list opens its records one after
@@ -126,12 +145,17 @@ cd apple
 cp .env.sample .env      # SIMULATOR_ID from `make simulators`, DEVICE_ID from `make devices` (comma-separate several)
 ```
 
-Your Apple Team ID goes in `apple/SeferBiz/LocalSigning.xcconfig` (git-ignored): `DEVELOPMENT_TEAM = ABCDE12345`.
+Your Apple Team ID goes in `apple/SeferBiz/LocalSigning.xcconfig` (git-ignored): `DEVELOPMENT_TEAM = ABCDE12345`. In a git
+worktree, where git-ignored files do not exist, the build scripts link to the main checkout's copy
+(`scripts/local_signing.sh`), so a build from a worktree is signed with your team too (the Keychain, and so the sign-in,
+belongs to the code signature; an ad hoc build cannot use it).
 The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 
 | Command | What it does |
 | --- | --- |
 | `make dev` | Rebuilds and relaunches in the simulator on every edit; app data and the sign-in survive |
+| `make run` | Builds the Debug Mac app (signed with your team when there is one) and opens it from `apple/build/`, without touching `/Applications` |
+| `make icons` | Rebuilds the Lucide icons in the asset catalog from `scripts/lucide.py` ([Look](#look)) |
 | `make install-simulator` | One build, install and launch in the `.env` simulator |
 | `make install-iphone` | Builds, installs and launches on every `DEVICE_ID` |
 | `make release-mac` | Builds the downloadable Mac app (Developer ID, notarized) and its update feed into `apple/build/release/` ([below](#downloadable-mac-app-and-automatic-updates)) |
@@ -139,7 +163,7 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make install-cli` | Installs just `biz`, at the same version as the app (needs Rust; without it `install-mac` still installs the app and says so) |
 | `make install` | iPhone, Mac and `biz`, built side by side; each runs to the end even if another fails. Also works from the repository root |
 | `make test` | Unit tests (Swift Testing) on the Mac; `make test-ios` runs them in the simulator |
-| `make build-ios`, `make build-mac` | Unsigned Debug builds, for checking that it compiles |
+| `make build-ios`, `make build-mac` | Debug builds, for checking that it compiles (the Mac one is signed with your team when `LocalSigning.xcconfig` has one) |
 | `make check` | Script syntax and whitespace |
 | `make beta-ios`, `make beta-mac`, `make beta` | Archive and upload to TestFlight (below) |
 

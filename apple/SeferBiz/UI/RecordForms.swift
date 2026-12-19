@@ -147,10 +147,10 @@ struct ClientFormView: View {
                 ForEach($people) { $person in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Person \((people.firstIndex(where: { $0.id == person.id }) ?? 0) + 1)").font(.caption).foregroundStyle(.secondary)
+                            Text("Person \((people.firstIndex(where: { $0.id == person.id }) ?? 0) + 1)").font(Theme.tiny).foregroundStyle(Theme.secondary)
                             Spacer()
                             Button("Remove", role: .destructive) { people.removeAll { $0.id == person.id } }
-                                .font(.caption)
+                                .font(Theme.tiny)
                                 .buttonStyle(.borderless)
                         }
                         TextField("Name", text: $person.name)
@@ -167,7 +167,7 @@ struct ClientFormView: View {
                     }
                 }
                 if people.count < PersonDraft.limit {
-                    Button { people.append(PersonDraft()) } label: { Label("Add Person", systemImage: "plus.circle") }
+                    Button { people.append(PersonDraft()) } label: { Label("Add Person", menuIcon: "circle-plus") }
                 }
             } header: {
                 Text("People")

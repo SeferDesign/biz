@@ -47,7 +47,7 @@ struct FormSheet<Content: View>: View {
                 content
 
                 if let text = error ?? message {
-                    Section { Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.danger) }
+                    Section { Label(text, icon: "triangle-alert").foregroundStyle(Theme.danger) }
                 }
 
                 Section {

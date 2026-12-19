@@ -64,6 +64,8 @@ else
 fi
 
 # LocalSigning.xcconfig is git-ignored, so on CI it is missing (and sed fails); DEVELOPMENT_TEAM comes from the workflow.
+source "$root/scripts/local_signing.sh"
+use_local_signing "$root"
 team="$(sed -nE 's/^DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]+).*/\1/p' SeferBiz/LocalSigning.xcconfig Config/Base.xcconfig 2>/dev/null | head -1 || true)"
 team="${DEVELOPMENT_TEAM:-$team}"
 [[ -n "$team" ]] || { echo "Set DEVELOPMENT_TEAM (environment, or apple/SeferBiz/LocalSigning.xcconfig)." >&2; exit 1; }

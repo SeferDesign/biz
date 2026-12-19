@@ -48,6 +48,8 @@ for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH; do
 done
 [[ -f "$ASC_KEY_PATH" ]] || { echo "No API key file at $ASC_KEY_PATH." >&2; exit 1; }
 
+source "$root/scripts/local_signing.sh"
+use_local_signing "$root"
 team="$(sed -nE 's/^DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]+).*/\1/p' SeferBiz/LocalSigning.xcconfig Config/Base.xcconfig 2>/dev/null | head -1)"
 [[ -n "$team" ]] || { echo "Set DEVELOPMENT_TEAM in apple/SeferBiz/LocalSigning.xcconfig." >&2; exit 1; }
 

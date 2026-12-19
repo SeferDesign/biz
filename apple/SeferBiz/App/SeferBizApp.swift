@@ -8,17 +8,17 @@ struct SeferBizApp: App {
     @State private var updater = AppUpdater.shared
     #endif
 
+    #if os(macOS)
     var body: some Scene {
-        WindowGroup {
+        // One window (`Window`, not `WindowGroup`), so a seferbiz:// link goes to it instead of opening a second.
+        Window("Sefer Biz", id: "main") {
             RootView()
                 .environment(session)
                 .environment(router)
+                #if DEBUG
+                .task { await DebugSnapshots.runIfRequested(router: router, session: session) }
+                #endif
         }
-        #if os(macOS)
-        // A seferbiz:// link goes to the open window instead of making a new one.
-        .handlesExternalEvents(matching: ["*"])
-        #endif
-        #if os(macOS)
         .defaultSize(width: 1180, height: 780)
         .commands {
             // Sefer Biz > Check for Updates…, in the downloaded app only (see AppUpdater).
@@ -28,15 +28,21 @@ struct SeferBizApp: App {
                 }
             }
         }
-        #endif
 
-        #if os(macOS)
         // The standard Settings window: Sefer Biz > Settings… and Command-comma.
         Settings {
             SettingsView()
                 .environment(session)
                 .frame(width: 460, height: updater.isEnabled ? 560 : 420)
         }
-        #endif
     }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+                .environment(router)
+        }
+    }
+    #endif
 }

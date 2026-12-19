@@ -25,12 +25,8 @@ struct Loaded<Value: Sendable, Content: View>: View {
             case .loaded(let value):
                 content(value)
             case .failed(let message):
-                ContentUnavailableView {
-                    Label("Couldn’t load", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try Again") { Task { await refresh() } }
+                EmptyState("Couldn’t load", icon: "triangle-alert", detail: message) {
+                    Button("Try Again") { Task { await refresh() } }.buttonStyle(.quiet)
                 }
             }
         }
@@ -146,6 +142,7 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
             header(loader)
             ForEach(loader.items) { item in
                 row(item)
+                    .frame(minHeight: Theme.rowHeight)
                     .onAppear {
                         if item.id == loader.items.last?.id { Task { await loadMore() } }
                     }
@@ -154,19 +151,16 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
                 ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
             }
         }
+        .quietList()
         .overlay {
             if !loader.hasLoaded {
                 ProgressView()
             } else if let error = loader.error, loader.items.isEmpty {
-                ContentUnavailableView {
-                    Label("Couldn’t load", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Try Again") { Task { await reload() } }
+                EmptyState("Couldn’t load", icon: "triangle-alert", detail: error) {
+                    Button("Try Again") { Task { await reload() } }.buttonStyle(.quiet)
                 }
             } else if loader.items.isEmpty {
-                ContentUnavailableView(emptyTitle, systemImage: "tray")
+                EmptyState(emptyTitle, icon: "inbox")
             }
         }
         .task(id: Key(path: path, query: query, dataVersion: session.dataVersion)) { await Task { await reload() }.value }
@@ -186,6 +180,38 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
 
 // MARK: Building blocks
 
+/// A hairline between two parts of a page. It takes the axis of its stack (a line across a `VStack`, a line down an `HStack`) like
+/// `Divider`, but draws only `Theme.divider`: a `Divider` paints the system's separator color as well, which makes it about twice as
+/// dark as the borders drawn around cards and chips.
+struct Hairline: View {
+    var body: some View { Divider().opacity(0).overlay(Theme.divider) }
+}
+
+/// A status or a count as a capsule label: its color is a tint, and the word says the same, so color never carries it alone.
+struct Chip: View {
+    var text: String
+    var icon: String?
+    var tint: Color = Theme.secondary
+
+    init(_ text: String, icon: String? = nil, tint: Color = Theme.secondary) {
+        self.text = text
+        self.icon = icon
+        self.tint = tint
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Lucide(icon, size: 12) }
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Theme.small.weight(.medium))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2.5)
+        .overlay(Capsule().strokeBorder(Theme.divider, lineWidth: 1))
+    }
+}
+
 struct StatusBadge: View {
     let status: String
 
@@ -195,17 +221,51 @@ struct StatusBadge: View {
         case "sent", "scheduled", "processing", "submitted", "open": Theme.info
         case "due", "planned", "paused": Theme.warning
         case "overdue", "failed": Theme.danger
-        default: .secondary
+        default: Theme.secondary
         }
     }
 
     var body: some View {
         Text(status.lowercased())
-            .font(.caption.weight(.medium))
+            .font(Theme.tiny.weight(.medium))
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .foregroundStyle(color)
-            .background(color.opacity(0.14), in: .capsule)
+            .background(color.opacity(0.12), in: .capsule)
+            .overlay(Capsule().strokeBorder(color.opacity(0.25), lineWidth: 1))
+    }
+}
+
+/// What a screen says when it has nothing to show, or could not load: a quiet icon, a title, a line of detail and maybe a button.
+struct EmptyState<Actions: View>: View {
+    var title: String
+    var icon: String
+    var detail: String?
+    @ViewBuilder var actions: Actions
+
+    init(_ title: String, icon: String, detail: String? = nil, @ViewBuilder actions: () -> Actions) {
+        self.title = title
+        self.icon = icon
+        self.detail = detail
+        self.actions = actions()
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Lucide(icon, size: 28 * Theme.scale).foregroundStyle(Theme.tertiary).accessibilityHidden(true)
+            Text(title).font(Theme.heading).foregroundStyle(Theme.primary)
+            if let detail { Text(detail).font(Theme.small).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
+            actions
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension EmptyState where Actions == EmptyView {
+    init(_ title: String, icon: String, detail: String? = nil) {
+        self.init(title, icon: icon, detail: detail) { EmptyView() }
     }
 }
 
@@ -213,8 +273,8 @@ struct StatusBadge: View {
 struct StatCard<Detail: View>: View {
     let title: String
     let value: String
-    var systemImage: String?
-    var tint: Color = .secondary
+    var icon: String?
+    var tint: Color = Theme.secondary
     var badge: String?
     @ViewBuilder var detail: Detail
 
@@ -224,30 +284,33 @@ struct StatCard<Detail: View>: View {
                 Label {
                     Text(title)
                 } icon: {
-                    if let systemImage { Image(systemName: systemImage).foregroundStyle(tint) }
+                    if let icon { Lucide(icon, size: 14).foregroundStyle(tint) }
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(Theme.small)
+                .foregroundStyle(Theme.secondary)
                 Spacer(minLength: 8)
                 if let badge { StatusBadge(status: badge) }
             }
             Text(value)
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 22 * Theme.scale, weight: .semibold))
+                .tracking(-0.3)
                 .monospacedDigit()
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
+                .foregroundStyle(Theme.primary)
             detail
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.divider, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
 
 extension StatCard where Detail == EmptyView {
-    init(title: String, value: String, systemImage: String? = nil, tint: Color = .secondary, badge: String? = nil) {
-        self.init(title: title, value: value, systemImage: systemImage, tint: tint, badge: badge) { EmptyView() }
+    init(title: String, value: String, icon: String? = nil, tint: Color = Theme.secondary, badge: String? = nil) {
+        self.init(title: title, value: value, icon: icon, tint: tint, badge: badge) { EmptyView() }
     }
 }
 
@@ -255,16 +318,16 @@ extension StatCard where Detail == EmptyView {
 struct CardLine: View {
     let label: String
     let value: String
-    var valueColor: Color = .primary
+    var valueColor: Color = Theme.primary
     var bold = false
 
     var body: some View {
         HStack {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(Theme.secondary)
             Spacer(minLength: 8)
             Text(value).monospacedDigit().foregroundStyle(valueColor)
         }
-        .font(.subheadline.weight(bold ? .semibold : .regular))
+        .font(Theme.small.weight(bold ? .semibold : .regular))
     }
 }
 
@@ -277,8 +340,8 @@ struct SectionCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                Text(title).font(Theme.heading).foregroundStyle(Theme.primary)
+                if let note { Text(note).font(Theme.tiny).foregroundStyle(Theme.secondary) }
             }
             .accessibilityAddTraits(.isHeader)
             content
@@ -308,10 +371,11 @@ struct PageScroll<Content: View>: View {
             VStack(alignment: .leading, spacing: 24) {
                 content
             }
-            .padding()
+            .padding(Platform.isPhone ? 16 : 24)
             .frame(maxWidth: 1100, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .background(Theme.canvas)
     }
 }
 
@@ -331,6 +395,21 @@ extension View {
         #else
         self
         #endif
+    }
+
+    /// A list on the page's own canvas with hairline separators, in place of the system's inset grouped look.
+    func quietList() -> some View {
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
+            .listRowSeparatorTint(Theme.divider)
+    }
+
+    /// A form that is a whole page sits on the page's own background: a grouped form paints a different color of its own.
+    func pageForm() -> some View {
+        formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
     }
 }
 
@@ -354,13 +433,13 @@ struct MoneyRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(primary).font(.body.weight(.medium)).lineLimit(1)
-                if let secondary { Text(secondary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
-                if let tertiary { Text(tertiary).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                Text(primary).font(Theme.rowTitle).foregroundStyle(Theme.primary).lineLimit(1)
+                if let secondary { Text(secondary).font(Theme.small).foregroundStyle(Theme.secondary).lineLimit(2) }
+                if let tertiary { Text(tertiary).font(Theme.tiny).foregroundStyle(Theme.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
-                Text(amount).monospacedDigit().font(.body)
+                Text(amount).monospacedDigit().font(Theme.body).foregroundStyle(Theme.primary)
                 if let badge { StatusBadge(status: badge) }
             }
         }
@@ -374,8 +453,8 @@ struct DetailForm<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form { content }
-            .formStyle(.grouped)
+        Form { content.listRowBackground(Theme.raised) }
+            .pageForm()
     }
 }
 
