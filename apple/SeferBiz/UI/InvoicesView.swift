@@ -15,7 +15,7 @@ enum InvoiceFilter: String, CaseIterable, Identifiable {
 }
 
 enum InvoiceStatusFilter: String, CaseIterable, Identifiable {
-    case all = "All statuses", draft = "Draft", sent = "Sent", paid = "Paid"
+    case all = "All", draft = "Draft", sent = "Sent", paid = "Paid"
     var id: String { rawValue }
 
     /// Combined with the date filter's query.

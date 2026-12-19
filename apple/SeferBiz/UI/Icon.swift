@@ -34,7 +34,8 @@ extension Label where Title == Text, Icon == Image {
         #if os(macOS)
         self.init { Text(title) } icon: { Image(nsImage: NSImage.menuIcon(name)) }
         #else
-        self.init(title, image: Lucide.asset(name))
+        // Drawn at 14 pt: the asset's own 16 pt looks heavy in a navigation bar's glass buttons.
+        self.init { Text(title) } icon: { Image(uiImage: Lucide.tabImage(name, size: 14)) }
         #endif
     }
 }
@@ -53,9 +54,9 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 
 #if !os(macOS)
 extension Lucide {
-    /// The icon drawn at a tab bar's size. A tab takes its image at the image's own size, and the catalog's icons are 16 pt, which
+    /// The icon drawn at a tab bar's size (also used, smaller, in navigation bars). A tab takes its image at the image's own size, and the catalog's icons are 16 pt, which
     /// leaves the Liquid Glass tab bar's icons small.
-    static func tabImage(_ name: String, size: CGFloat = 25) -> UIImage {
+    static func tabImage(_ name: String, size: CGFloat = 22) -> UIImage {
         let source = UIImage(named: asset(name)) ?? UIImage()
         let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
             source.draw(in: CGRect(x: 0, y: 0, width: size, height: size))
