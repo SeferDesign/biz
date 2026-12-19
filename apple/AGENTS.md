@@ -38,8 +38,8 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
   - Builds from a worktree link to the main checkout's `SeferBiz/LocalSigning.xcconfig` (`scripts/local_signing.sh`). Never `pkill`
     the app to replace it; `scripts/quit_mac.sh` asks it to quit.
   - Debug builds only: `SEFERBIZ_AUTOSIGNIN=1` (with the `SEFERBIZ_SERVER`, `_EMAIL` and `_PASSWORD` prefill variables) signs in at
-    launch, and on the Mac `SEFERBIZ_SNAPSHOT_DIR=<folder inside the app's container>` writes a PNG of each section and quits
-    (`Mac/DebugSnapshots.swift`).
+    launch, and on the Mac `SEFERBIZ_TOUR_DIR=<folder inside the app's container>` visits each section and names it in `<folder>/step`, for a script to
+    capture the window (`Mac/DebugSnapshots.swift`).
 
 **Accessibility:** aim for WCAG 2.1 AA: labels on charts (`accessibilityLabel`/`accessibilityChartDescriptor`), combined
 elements for rows, no colour-only status (statuses are text badges).

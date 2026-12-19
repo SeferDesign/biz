@@ -2,32 +2,29 @@
 import AppKit
 import SwiftUI
 
-/// SEFERBIZ_SNAPSHOT_DIR=<folder> (with the sign-in variables): visits each section, writes the window to <section>.png and quits. It draws
-/// the window's own view, so it works with no one at the screen (a locked Mac, a build server). SEFERBIZ_SNAPSHOT_DARK=1 draws it dark.
+/// SEFERBIZ_TOUR_DIR=<folder in the app's container> (with the sign-in variables): visits each section and writes "<n> <section>" to
+/// <folder>/step each time one is on screen, for a script outside the app to capture the window (`screencapture -l <window id>`) once
+/// the text changes. SEFERBIZ_TOUR_DARK=1 draws it dark. The app stays open at the end.
 @MainActor
 enum DebugSnapshots {
     static func runIfRequested(router: AppRouter, session: AppSession) async {
         let environment = ProcessInfo.processInfo.environment
-        guard let folder = environment["SEFERBIZ_SNAPSHOT_DIR"] else { return }
-        NSLog("snapshots: started, folder %@", folder)
-        if environment["SEFERBIZ_SNAPSHOT_DARK"] == "1" { NSApp.appearance = NSAppearance(named: .darkAqua) }
-        while !session.isSignedIn { try? await Task.sleep(for: .seconds(1)) }
-        NSLog("snapshots: signed in")
-        do { try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) } catch { NSLog("snapshots: %@", error.localizedDescription) }
+        guard let folder = environment["SEFERBIZ_TOUR_DIR"] else { return }
+        if environment["SEFERBIZ_TOUR_DARK"] == "1" { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        if environment["SEFERBIZ_TOUR_LIGHT"] == "1" { NSApp.appearance = NSAppearance(named: .aqua) }
         let steps: [(String, DeepLink.Target)] = [
             ("overview", .section(.overview)), ("clients", .section(.clients)), ("client", .route(.client(1))),
             ("invoices", .section(.invoices)), ("invoice", .route(.invoice(1))), ("time", .section(.time)), ("vendors", .section(.vendors)),
             ("expenses", .section(.expenses)), ("years", .section(.years)), ("settings", .section(.settings))
         ]
-        for (name, target) in steps {
+        while !session.isSignedIn { try? await Task.sleep(for: .seconds(1)) }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (index, (name, target)) in steps.enumerated() {
             router.open(target)
             try? await Task.sleep(for: .seconds(3))
-            guard let view = NSApp.windows.first(where: { $0.isVisible || $0.contentView != nil })?.contentView?.superview ?? NSApp.windows.first?.contentView,
-                  let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { NSLog("snapshots: no view for %@", name); continue }
-            view.cacheDisplay(in: view.bounds, to: bitmap)
-            try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+            try? "\(index) \(name)".write(toFile: "\(folder)/step", atomically: true, encoding: .utf8)
+            try? await Task.sleep(for: .seconds(4))
         }
-        NSApp.terminate(nil)
     }
 }
 #endif
