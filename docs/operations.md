@@ -11,6 +11,7 @@ is clicked.** Each alarm also emails when it returns to OK.
 | `HostStatusCheckAlarm` | The EC2 instance fails its status checks for 10 minutes (or reports nothing). |
 | `RootDiskAlarm` | The root volume is more than 80% full for 15 minutes. |
 | `BackupStaleAlarm` | The last successful database backup is older than 26 hours, **or** the host stopped reporting for 30 minutes. |
+| `InvoiceProblemsAlarm` | The API logged a recurring invoice that could not be created or sent, a scheduled invoice that could not be sent, a failure of the invoice worker, or a Stripe payment whose amount no longer matches its invoice (the payment is recorded and flagged in the change history, and the invoice stays unpaid). A metric filter on the container log group counts these lines; look in **History** for the invoice and in the container logs for the reason. |
 | `AppHealthCheckAlarm`, `ApiHealthCheckAlarm` | Route 53 checks from outside AWS cannot reach `https://<app>/healthz` or `https://<api>/v1/health` for about 90 seconds. Only created in `us-east-1` when `HOSTED_ZONE_ID` is set. |
 
 Disk usage and backup age come from `cdk/host/report-metrics.sh`, which `biz-metrics.timer` runs every five minutes and
@@ -78,7 +79,8 @@ month). `scripts/next-version.mjs` picks the number: one more than the highest t
 The **Deploy** workflow (`.github/workflows/deploy.yml`) does it in these steps:
 
 1. `verify` (the CI workflow: lint, the CDK type-check, and every test, including the MySQL store tests) and `audit` run
-   side by side.
+   side by side. A push to the default branch skips `verify`, because the branch ruleset only merges a pull request whose
+   `check` already passed on an up-to-date branch; a manual run on any other branch or tag still verifies first.
 2. `deploy` works out the version, passes it to the image build as `APP_VERSION`, and deploys.
 3. `release` runs only if the deploy succeeded. It creates the tag and a GitHub Release with generated notes, pointing at
    the commit that was deployed.
@@ -106,3 +108,20 @@ number: npm and Cargo only accept semver, which forbids the leading zeros in `20
 A new release number changes only the last layer of each image (`ARG APP_VERSION` sits after the dependency install and
 the Next.js build in the Dockerfile), so it does not slow the build, but it does mean every deploy replaces the running
 containers.
+
+## Rolling back
+
+A merge to the default branch deploys on its own, so know the way back before you need it.
+
+- **Normal path: revert and merge.** Open a pull request that reverts the bad change (`git revert <merge commit>`), merge it, and
+  the Deploy workflow ships it as the next release. This is the route to use unless the site is down.
+- **Faster, from an older release.** In **Actions › Deploy › Run workflow**, choose the previous release's tag (the dialog lists
+  tags as well as branches). That rebuilds and deploys that exact commit as `dev-<commit>`, with `verify` first, and does not
+  tag anything. Revert on the default branch afterwards, or the next merge deploys the bad change again.
+- **A failed deploy rolls itself back.** `cdk/host/deploy.sh` only switches traffic to the new containers once their health
+  checks pass; otherwise the previous ones keep serving. The cases above are for a release that passes its health checks and is
+  still wrong.
+- **Database changes do not roll back.** Schema migrations only run forward, so after a rollback the database keeps whatever
+  the bad release's migration did, and older code may not understand it (for example, the release that hashed API keys left
+  them unreadable to code from before it). Check `api/src/db/schema.js` for new migrations before rolling back past one. Use
+  the backups (`cdk/host/restore.sh`, above) only for damaged data, not to undo a release.

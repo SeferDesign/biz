@@ -24,6 +24,14 @@ Account settings (`/settings/account/password`) after confirming their current
 password. Reset mail uses the configured SMTP service and `PUBLIC_APP_URL`;
 locally, mail is caught by Mailpit at http://127.0.0.1:18026.
 
+Ten failed sign-ins for one email address (a wrong password or a wrong two-factor code) lock password sign-in for that
+address until the 15 minutes since the first of them have passed, whichever network they come from, on top of the limit per network address. The counts are kept in the
+API process, so a restart clears them. Passkeys, open sessions and API keys are unaffected.
+
+The session cookie is set for the web app's own domain (`SESSION_COOKIE_DOMAIN`, which the deploy sets to the app's host so it
+covers the API's subdomain), so other sites under the same parent domain never receive it. Without the setting the API falls
+back to the parent of its own host, which is right for `biz.loc` locally but too wide for a real domain.
+
 ## Two-factor authentication
 
 Set `OTP_SECRET_ENCRYPTION_KEY` to the legacy OTP encryption key when
@@ -44,6 +52,12 @@ Signed-in users can also create personal API keys under **Settings > API keys** 
 account routes under `/v1/auth`, which need a browser session. `biz login --password` (and a script that sets `BIZ_PASSWORD`) creates one
 for itself, labeled "biz CLI on <computer name>"; plain `biz login` uses OAuth instead. Revoke a key from the same settings
 page; the next `biz` request then reports it as rejected.
+
+A key's value is shown once, when you create or rotate it. The API stores only a SHA-256 digest (and a preview of the first and
+last four characters, so you can tell keys apart in the list), so a database dump or backup holds nothing that works as a key.
+Keys created before that change were converted in place and keep working. A lost key is rotated (**Rotate** on the settings
+page), not recovered. A password **reset** (not a change) also deletes every API key and disconnects every connected app, since
+a reset is how you recover from a lost or exposed password; sign in to the `biz` tool and the apps again afterwards.
 
 Each key has an access level, chosen when you create it and changeable later: **Read and write** (the default, and what
 the `biz` tool and the Apple apps create) or **Read only**, which allows `GET` requests and answers every other request

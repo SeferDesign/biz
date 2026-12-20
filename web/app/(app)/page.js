@@ -20,7 +20,9 @@ export default async function Home() {
   const recentInvoices = summary.recentInvoices || [];
   const monthlyRevenue = summary.monthlyRevenue || {};
   const monthlyExpenses = summary.monthlyExpenses || {};
-  const now = new Date();
+  // The API says what day it is in the business time zone (asOf, YYYY-MM-DD); the server's own clock is UTC, which is already
+  // the next month for the last evening of each month in the Americas. Read the UTC parts of that date, not of the clock.
+  const now = summary.asOf ? new Date(`${summary.asOf}T00:00:00Z`) : new Date();
   const currentYear = Number(summary.year) || now.getUTCFullYear();
   const monthIndex = now.getUTCMonth();
   const monthNumber = monthIndex + 1;
@@ -30,7 +32,7 @@ export default async function Home() {
   const monthGoal = Number(yearRecord?.goals_months?.[monthIndex]);
   const monthKey = `${currentYear}-${String(monthNumber).padStart(2, '0')}`;
   const yearRevenue = Number(summary.yearRevenue || 0);
-  const trailingFinances = trailingMonths(5).map(({ key, year, month, label }) => {
+  const trailingFinances = trailingMonths(5, now).map(({ key, year, month, label }) => {
     const revenue = Number(monthlyRevenue[key] || 0);
     const expenses = Number(monthlyExpenses[key] || 0);
     return {

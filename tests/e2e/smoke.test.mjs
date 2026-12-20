@@ -316,7 +316,7 @@ describe('API key scopes', () => {
       }, { url: apiUrl, token: key });
       assert.deepEqual(statuses, { read: 200, write: 403, code: 'insufficient_scope' });
 
-      const row = page.getByRole('row').filter({ has: page.locator(`input[value="${key}"]`) });
+      const row = page.getByRole('row').filter({ has: page.locator('input[value="E2E read-only key"]') });
       assert.equal(await row.getByLabel(/^Access for API key/).inputValue(), 'read');
       const removed = page.waitForResponse(isApiResponse('DELETE', /\/auth\/api-keys\/\d+$/));
       await row.getByRole('button', { name: 'Delete' }).click();

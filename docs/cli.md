@@ -123,7 +123,8 @@ The address is asked for the first time (or taken from `--url`, `BIZ_API_URL`, o
 `~/.biz/config.json`, so every later command knows where to point. To switch servers, run `biz login --url ...` again.
 
 `biz login` signs in through the web page, so passkeys, saved passwords and two-factor codes work as they do on the web and
-`biz` never sees your password. It is OAuth (see [Signing in apps with OAuth](authentication.md#signing-in-apps-with-oauth)),
+`biz` never sees your password. The sign-in page starts with **Write** unticked, so tick it to let `biz` log and sync time; with
+only **Read** it can show your time but not save any. It is OAuth (see [Signing in apps with OAuth](authentication.md#signing-in-apps-with-oauth)),
 in one of three ways:
 
 | How | When | What happens |

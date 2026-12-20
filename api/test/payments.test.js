@@ -142,7 +142,7 @@ test('ACH payments are tracked from submission through success or failure', asyn
   };
   const session = (id, invoiceId, paymentStatus) => ({
     id, object: 'checkout.session', payment_status: paymentStatus, payment_intent: `pi_${id}`,
-    amount_total: 98050, currency: 'usd', metadata: { invoice_id: String(invoiceId), payment_method: 'us_bank_account' }
+    amount_total: 98550, currency: 'usd', metadata: { invoice_id: String(invoiceId), payment_method: 'us_bank_account' }
   });
   const auth = { Authorization: `Bearer ${TEST_API_ACCESS_TOKEN}` };
 
@@ -159,7 +159,7 @@ test('ACH payments are tracked from submission through success or failure', asyn
   const payments = (await anonymous(app).get('/v1/invoices/2/payments').set(auth)).body;
   assert.equal(payments.length, 1);
   assert.equal(payments[0].status, 'succeeded');
-  assert.equal(payments[0].amount, 980.5);
+  assert.equal(payments[0].amount, 985.5);
   assert.equal((await store.getInvoice(2)).paymenttype, 'Stripe ACH');
 
   await sendEvent('checkout.session.completed', session('cs_ach_2', 1, 'unpaid'));
@@ -175,6 +175,38 @@ test('ACH payments are tracked from submission through success or failure', asyn
 
   const sent = [];
   await sendPaymentNotification({ ...notifications[0], livemode: false }, { sendMail: async (mail) => sent.push(mail) });
-  assert.match(sent[0].subject, /ACH payment submitted: Invoice northwind-100002 \(Northwind, \$980\.50\)/);
+  assert.match(sent[0].subject, /ACH payment submitted: Invoice northwind-100002 \(Northwind, \$985\.50\)/);
   assert.match(sent[0].text, /dashboard\.stripe\.com\/test\/payments\/pi_cs_ach_1/);
+});
+
+test('a payment that no longer matches the invoice is recorded but does not close it', async () => {
+  const store = createMemoryStore();
+  const stripe = createFakeStripe();
+  const webhookSecret = 'whsec_test_secret';
+  const app = createApp({
+    store, apiAccessToken: TEST_API_ACCESS_TOKEN, stripe, stripeWebhookSecret: webhookSecret, publicAppUrl: 'https://biz.example.test'
+  });
+  const sendEvent = (type, object) => {
+    const payload = JSON.stringify({ id: `evt_${type}`, object: 'event', type, data: { object } });
+    return anonymous(app).post('/v1/stripe/webhook').set('Content-Type', 'application/json')
+      .set('Stripe-Signature', stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret })).send(payload);
+  };
+  const invoice = await store.getInvoice(1);
+  const session = (amountTotal) => ({
+    id: 'cs_paid_1', object: 'checkout.session', payment_status: 'paid', payment_intent: 'pi_1', amount_total: amountTotal,
+    currency: 'usd', metadata: { invoice_id: '1', payment_method: 'card' }
+  });
+  const actions = async () => (await store.listHistory({ entityType: 'invoice', entityId: 1, pageSize: 50, offset: 0 }))
+    .items.map((entry) => entry.action);
+
+  // The client paid the $500 card total of a checkout opened before the invoice was raised to $800.
+  invoice.cost = 800;
+  assert.equal((await sendEvent('checkout.session.completed', session(51524))).status, 200);
+  assert.notEqual((await store.getInvoice(1)).status, 'paid');
+  assert.ok((await actions()).includes('payment_amount_mismatch'));
+  assert.ok(!(await actions()).includes('payment_received'));
+
+  // A payment for the amount the invoice asks for now closes it.
+  assert.equal((await sendEvent('checkout.session.completed', session(82420))).status, 200);
+  assert.equal((await store.getInvoice(1)).status, 'paid');
 });

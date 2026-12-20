@@ -1,9 +1,13 @@
 // Helpers and constants shared by the per-resource store modules.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { escapeId } from 'mysql2';
 import { parsePeople, billingEmail } from '../../people.js';
 
 export const createAccessToken = () => randomBytes(24).toString('base64url');
+// API keys are stored as a SHA-256 digest, so a database dump or backup holds nothing that can be used as a key. The
+// preview (first and last four characters) is what lists show to tell keys apart.
+export const hashApiKey = (key) => createHash('sha256').update(key).digest('hex');
+export const apiKeyPreview = (key) => `${key.slice(0, 4)}...${key.slice(-4)}`;
 export const whitespacePattern = /\s+/;
 export const likeEscapePattern = /[\\%_]/g;
 export const snapshotTables = { clients: true, invoices: true, lines: true, expenses: true, vendors: true, years: true };

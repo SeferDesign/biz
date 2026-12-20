@@ -365,3 +365,18 @@ test('a client or invoice link can neither reach nor see anything about logged t
   assert.ok(owner.body.length >= 4 && owner.body.some((entry) => entry.description === 'SECRET internal note'));
   assert.equal((await request(app).get('/v1/clients/1')).body.time_billable, false);
 });
+
+test('a client with logged time cannot be deleted until its time entries are, so devices never keep orphaned entries', async () => {
+  const app = createTestApp();
+  const client = await request(app).post('/v1/clients').send({ name: 'Time Client' });
+  const entry = await request(app).post('/v1/time-entries').send({ client_id: client.body.id, minutes: 30, date: '2025-04-01' });
+  assert.equal(entry.status, 201);
+
+  const blocked = await request(app).delete(`/v1/clients/${client.body.id}`);
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.body.error, /time entries/);
+  assert.equal((await request(app).get(`/v1/clients/${client.body.id}`)).status, 200);
+
+  assert.equal((await request(app).delete(`/v1/time-entries/${entry.body.id}`)).status, 204);
+  assert.equal((await request(app).delete(`/v1/clients/${client.body.id}`)).status, 204);
+});

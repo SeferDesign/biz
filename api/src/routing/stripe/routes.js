@@ -10,8 +10,6 @@ import {
   recordCheckoutPayment
 } from '../../payments/stripe.js';
 
-const toAmount = (cents) => cents / 100;
-const toIsoDate = (seconds) => new Date(seconds * 1000).toISOString();
 const trailingSlashPattern = /\/$/;
 const paymentInvoiceFields = ['id', 'client_id', 'cost', 'paid', 'status', 'currency', 'payment_status', 'stripe_session_id', 'access_token'];
 const stripeClientFields = ['id', 'name', 'email', 'address1', 'address2', 'city', 'state', 'zipcode', 'stripe_customer_id'];
@@ -166,45 +164,6 @@ export default function stripeRouter(store, { stripe, appUrl, notify }) {
     const invoice = await loadInvoice(req, res, ['id']);
     if (!invoice) return undefined;
     return res.json(await store.getInvoicePayments(invoice.id));
-  });
-
-  router.get('/stripe/payouts', async (req, res) => {
-    if (!stripe) return res.status(503).json({ error: 'Stripe is not configured' });
-    try {
-      const [payouts, paymentIntents] = await Promise.all([
-        stripe.payouts.list({ limit: 100 }),
-        stripe.paymentIntents.list({ limit: 100, expand: ['data.latest_charge.balance_transaction'] })
-      ]);
-      return res.json({
-        payouts: payouts.data.map((payout) => ({
-          id: payout.id,
-          amount: toAmount(payout.amount),
-          currency: payout.currency.toUpperCase(),
-          arrival_date: toIsoDate(payout.arrival_date),
-          status: payout.status
-        })),
-        payments: paymentIntents.data
-          .filter((intent) => ['succeeded', 'processing'].includes(intent.status))
-          .map((intent) => {
-            const balanceTransaction = intent.latest_charge?.balance_transaction;
-            const hasBalance = balanceTransaction && typeof balanceTransaction === 'object';
-            return {
-              id: intent.id,
-              created: toIsoDate(intent.created),
-              invoice_id: parseId(intent.metadata?.invoice_id),
-              amount: toAmount(intent.amount),
-              fee: hasBalance ? toAmount(balanceTransaction.fee) : null,
-              net: hasBalance ? toAmount(balanceTransaction.net) : null,
-              currency: intent.currency.toUpperCase(),
-              status: intent.status,
-              payment_method: intent.payment_method_types?.[0] || null
-            };
-          }),
-        has_more: payouts.has_more || paymentIntents.has_more
-      });
-    } catch (error) {
-      return res.status(502).json({ error: error?.message || 'Stripe data could not be loaded' });
-    }
   });
 
   return router;

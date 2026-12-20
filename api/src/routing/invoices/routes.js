@@ -7,6 +7,8 @@ import { displayIdNumber, withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
 import { runTimePattern } from '../../recurring/invoice-schedule.js';
 import { invoiceRecipients } from '../../people.js';
+import { businessDate } from '../../date.js';
+import { roundMoney } from '../shared/finance.js';
 
 const invoiceStatuses = new Set(['draft', 'sent', 'paid']);
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
@@ -55,6 +57,8 @@ function validateInvoiceInput(input, { partial = false } = {}) {
   return null;
 }
 
+const roundedTotal = (value) => value === undefined || value === null || value === '' ? null : roundMoney(value);
+
 // Parses an invoice's lines from a request body (`line_items`, or the whole body of PUT /invoices/:id/lines).
 // Returns { lines } ready for the store, or { error }.
 function parseLines(value) {
@@ -69,11 +73,18 @@ function parseLines(value) {
       description: line.description?.trim() || null,
       hours: line.hours === '' ? null : line.hours,
       rate: line.rate === '' ? null : line.rate,
-      total: line.total ?? line.amount ?? null,
+      total: roundedTotal(line.total ?? line.amount),
       hourly: line.hourly ?? null,
       discount: Boolean(line.discount)
     }))
   };
+}
+
+// An invoice marked paid always carries the day it was paid, so income lands in the right month and year.
+function withPaidDate(updates, current = null) {
+  if (updates.paid !== true && updates.paid !== 1) return updates;
+  if (updates.paiddate || (updates.paiddate === undefined && current?.paiddate)) return updates;
+  return { ...updates, paiddate: businessDate() };
 }
 
 // Replaces an invoice's lines and records it in the change history.
@@ -116,11 +127,19 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     if (parsedLines?.error) return res.status(400).json({ error: parsedLines.error });
     const client = await store.getClientName(Number(input.client_id));
     if (!client) return res.status(400).json({ error: 'Client not found' });
-    const invoiceInput = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
+    let invoiceInput = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
     if (invoiceInput.status) invoiceInput.paid = invoiceInput.status === 'paid';
-    const invoice = await store.createInvoice(invoiceInput);
+    invoiceInput = withPaidDate(invoiceInput);
+    const { invoice, lines } = parsedLines
+      ? await store.createInvoiceWithLines(invoiceInput, parsedLines.lines)
+      : { invoice: await store.createInvoice(invoiceInput), lines: null };
     await writeHistory(store, req, { entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice });
-    if (parsedLines) await replaceLines(store, req, invoice.id, parsedLines.lines);
+    if (lines) {
+      await writeHistory(store, req, {
+        entityType: 'invoice', entityId: invoice.id, action: 'lines_replaced', changeMode: 'updated',
+        before: { lines: [] }, after: { lines }, fields: ['lines']
+      });
+    }
     // Opt in with archive_time: true to archive all of the client's open time (billable or not) on this invoice.
     if (req.body?.archive_time === true) await store.archiveTimeEntries(invoice.client_id, invoice.id);
     return res.status(201).json(withInvoiceDisplayIds(invoice, client?.name));
@@ -161,12 +180,13 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     if (input.client_id !== undefined && !await store.hasClient(Number(input.client_id))) {
       return res.status(400).json({ error: 'Client not found' });
     }
-    const updates = { ...input };
+    let updates = { ...input };
     if (updates.client_id !== undefined) updates.client_id = Number(updates.client_id);
     if (updates.cost !== undefined) updates.cost = Number(updates.cost);
     if (updates.status !== undefined) updates.paid = updates.status === 'paid';
     const current = await store.getInvoice(id);
     const before = current ? structuredClone(current) : null;
+    updates = withPaidDate(updates, current);
     const invoice = await store.updateInvoice(id, updates);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
     await writeHistory(store, req, { entityType: 'invoice', entityId: id, action: 'updated', before, after: invoice, fields: historyFields.invoice });
@@ -184,10 +204,11 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     const parsedLines = req.body?.line_items === undefined ? null : parseLines(req.body.line_items);
     if (parsedLines?.error) return res.status(400).json({ error: parsedLines.error });
     if (!await store.hasClient(Number(input.client_id))) return res.status(400).json({ error: 'Client not found' });
-    const updates = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
+    let updates = { ...input, client_id: Number(input.client_id), cost: Number(input.cost) };
     updates.paid = updates.status ? updates.status === 'paid' : Boolean(updates.paid);
     const current = await store.getInvoice(id);
     const before = current ? structuredClone(current) : null;
+    updates = withPaidDate(updates, current);
     const invoice = await store.updateInvoice(id, updates);
     if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
     await writeHistory(store, req, { entityType: 'invoice', entityId: id, action: 'updated', before, after: invoice, fields: historyFields.invoice });
@@ -298,7 +319,6 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
     return res.json(line);
   });
 
-  router.get('/invoices/:id/email', sendInvoiceEmailRoute);
   router.post('/invoices/:id/email', sendInvoiceEmailRoute);
 
   router.get('/invoices/:id/email-sends', async (req, res) => {

@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { parseId } from '../routing/shared/validation.js';
+import { businessDate } from '../date.js';
 
 // Stripe rejects USD charges below $0.50.
 export const minimumChargeCents = 50;
@@ -61,12 +62,33 @@ export async function recordCheckoutPayment(store, session, status, { failureMes
   }
 }
 
+// Marks the invoice paid, but only when the session collected what the invoice asks for now. A client can pay a session that
+// was opened before the invoice was edited; that payment is recorded (see recordCheckoutPayment) and flagged in the change
+// history for the owner to settle, rather than closing an invoice that is still owed money.
 export async function fulfillCheckoutSession(store, session) {
   const invoiceId = parseId(session?.metadata?.invoice_id);
   if (!invoiceId || session.payment_status !== 'paid') return false;
+  const method = session.metadata.payment_method;
+  const invoice = await store.getInvoice(invoiceId, ['id', 'cost', 'currency']);
+  if (invoice && methods[method] && typeof session.amount_total === 'number') {
+    const expected = paymentBreakdown(invoice, method).total_cents;
+    const currency = (session.currency || 'usd').toUpperCase();
+    if (session.amount_total !== expected || currency !== (invoice.currency || 'USD').toUpperCase()) {
+      console.error(`Stripe session ${session.id} paid ${session.amount_total} cents (${currency}), but invoice ${invoiceId} now asks for ${expected}`);
+      await store.recordHistory({
+        entity_type: 'invoice', entity_id: invoiceId, action: 'payment_amount_mismatch', actor_user_id: null, actor_email: null,
+        source: 'stripe', changes: {
+          paid_cents: { from: null, to: session.amount_total },
+          expected_cents: { from: null, to: expected },
+          session: { from: null, to: session.id }
+        }
+      });
+      return false;
+    }
+  }
   return store.markInvoicePaid(invoiceId, {
-    paiddate: new Date().toISOString().slice(0, 10),
-    paymenttype: methods[session.metadata.payment_method]?.paymenttype || 'Stripe'
+    paiddate: businessDate(),
+    paymenttype: methods[method]?.paymenttype || 'Stripe'
   });
 }
 

@@ -14,6 +14,11 @@ export function invoiceAmount(invoice) {
   return Number(invoice.cost ?? invoice.total ?? 0);
 }
 
+// Rounds to whole cents the way a person would (16.665 is 16.67), which a plain Math.round of a float product does not.
+export function roundMoney(value) {
+  return Math.round(Number((Number(value) * 100).toPrecision(12))) / 100;
+}
+
 export function sum(values) {
   const total = values.reduce((result, value) => result + Number(value || 0), 0);
   return Math.round((total + Number.EPSILON) * 100) / 100;

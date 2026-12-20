@@ -82,6 +82,11 @@ const calls = [
   ['list_vendors', { page_size: 100 }, 'GET', '/v1/vendors?page=1&page_size=100'],
   ['get_vendor', { id: 6 }, 'GET', '/v1/vendors/6'],
   ['list_years', {}, 'GET', '/v1/years'],
+  ['get_year', { year: 2026 }, 'GET', '/v1/years/2026'],
+  ['get_invoice_payments', { invoice_id: 9 }, 'GET', '/v1/invoices/9/payments'],
+  ['list_recurring_invoices', {}, 'GET', '/v1/recurring-invoices'],
+  ['list_recurring_expenses', {}, 'GET', '/v1/recurring-expenses'],
+  ['list_history', { entity_type: 'invoice', entity_id: 9 }, 'GET', '/v1/history?entity_type=invoice&entity_id=9&page=1&page_size=25'],
   ['get_dashboard', {}, 'GET', '/v1/dashboard'],
   ['search', { query: 'alpha' }, 'GET', '/v1/search?q=alpha'],
   ['log_time', { client_id: 1, minutes: 90, description: 'Wireframes' }, 'POST', '/v1/time-entries', { client_id: 1, minutes: 90, description: 'Wireframes' }],
@@ -98,6 +103,8 @@ const calls = [
   ['replace_invoice_lines', { invoice_id: 9, lines: [{ description: 'Design', hours: 2, rate: 100, total: 200, hourly: true }] }, 'PUT', '/v1/invoices/9/lines', [{ description: 'Design', hours: 2, rate: 100, total: 200, hourly: true }]],
   ['mark_invoice_paid', { id: 9, paiddate: '2026-03-10', paymenttype: 'ACH' }, 'PATCH', '/v1/invoices/9', { status: 'paid', paiddate: '2026-03-10', paymenttype: 'ACH' }],
   ['mark_invoice_paid', { id: 9 }, 'PATCH', '/v1/invoices/9', { status: 'paid' }],
+  ['set_recurring_invoice_active', { id: 4, active: false }, 'PATCH', '/v1/recurring-invoices/4', { active: false }],
+  ['set_recurring_expense_active', { id: 5, active: true }, 'PATCH', '/v1/recurring-expenses/5', { active: true }],
   ['email_invoice', { id: 9 }, 'POST', '/v1/invoices/9/email', undefined]
 ];
 

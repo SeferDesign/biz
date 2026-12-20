@@ -19,6 +19,17 @@
 ## Keep every client in step
 - When a feature is added or changed, apply it to every client that exposes it: the web app, the `biz` CLI, the MCP server, and the Apple apps (`apple/`), plus their docs. If a client can't or shouldn't get it, say which one and why in the PR.
 
+## Commands
+- `npm run lint` and `npm test` (API, web, MCP, scripts, CDK, OpenAPI). The MySQL store tests only run when `TEST_DATABASE_URL`
+  is set (see `api/test/store-contract.test.js`); CI sets it, so run them with a throwaway MySQL when you change `api/src/db`.
+- `npm run test:e2e` needs the local stack running and seeded. `npm run test:cli` is the Rust CLI.
+- `npm start` / `npm stop` run the local stack; `npm run local -- seed` loads sample data.
+
+## Do not run without asking
+- `npm run local -- reseed` or `reset` (wipe the local database), and `npm run docs:screenshots` (it reseeds).
+- `make install` (replaces the installed Mac app and the phone's app), `cdk deploy`, and anything that pushes to or merges into
+  `master`: every merge deploys to production (see `docs/operations.md`).
+
 ## What you need from me
 - End every turn where you're blocked on me, or where the next step needs me, with a short
 "**What I need from you**" section. Numbered, one concrete action per item: exactly what to do, where (which site, app, file or person), and what to send back. e.g. "Log into CommBank NetBank and export Jan to Jun 2026 as CSV, then drop it in 'inbox/'", not "I need the bank data'.

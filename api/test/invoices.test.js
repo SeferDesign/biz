@@ -379,3 +379,39 @@ test('invalid line items reject the whole invoice save', async () => {
   assert.equal((await request(app).get('/v1/invoices')).body.length, before);
   assert.notEqual(Number((await request(app).get('/v1/invoices/1')).body.cost), 1);
 });
+
+test('emailing an invoice is a POST only, so a link or a read-only credential cannot send it', async () => {
+  const app = createTestApp();
+  const response = await request(app).get('/v1/invoices/1/email');
+  assert.equal(response.status, 404);
+  assert.equal((await request(app).get('/v1/invoices/1/email-sends')).status, 200);
+});
+
+test('an invoice marked paid without a paid date is dated today, and an existing date is kept', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const created = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2025-01-05', cost: 50, status: 'paid' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.paiddate, today);
+
+  const draft = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2025-01-05', cost: 50, status: 'sent' });
+  assert.equal(draft.body.paiddate ?? null, null);
+  const marked = await request(app).patch(`/v1/invoices/${draft.body.id}`).send({ status: 'paid' });
+  assert.equal(marked.body.paiddate, today);
+
+  const dated = await request(app).patch(`/v1/invoices/${draft.body.id}`).send({ status: 'paid', paiddate: '2025-02-01' });
+  assert.equal(dated.body.paiddate, '2025-02-01');
+  const again = await request(app).patch(`/v1/invoices/${draft.body.id}`).send({ status: 'paid' });
+  assert.equal(again.body.paiddate, '2025-02-01');
+});
+
+test('invoice line totals are stored in whole cents', async () => {
+  const app = createTestApp();
+  const response = await request(app).post('/v1/invoices').send({
+    client_id: 1, date: '2025-01-05', cost: 50.01,
+    line_items: [{ description: 'Work', hours: 0.5, rate: 33.33, total: 16.665 }, { description: 'More', total: 33.335 }]
+  });
+  assert.equal(response.status, 201);
+  const lines = (await request(app).get(`/v1/invoices/${response.body.id}/lines`)).body;
+  assert.deepEqual(lines.map((line) => Number(line.total)), [16.67, 33.34]);
+});

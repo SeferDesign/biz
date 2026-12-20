@@ -74,7 +74,9 @@ A client that keeps its own local copy (a CLI, a native or mobile app) syncs wit
   server (web, API, archiving time on an invoice) are stamped with the server's clock, so a device edit has to be
   newer than that to win; a device clock up to 10 minutes ahead is tolerated, and anything further ahead is rejected.
 - **Deleting** sends `{ "uuid", "updated_at", "deleted_at" }`. The server keeps a tombstone so the delete reaches every
-  other device. A later `updated_at` without `deleted_at` brings the entry back.
+  other device. A later `updated_at` without `deleted_at` brings the entry back. A client that still has logged time cannot
+  be deleted (the API answers `409`): deleting it would remove its entries and tombstones outright, and devices that had not
+  synced yet would keep entries for a client that no longer exists. Delete the time first.
 - The response is `{ server_time, applied, entries }`: everything the server changed at or after `since` (inclusive, so a change in the same millisecond is never missed; entries you just pushed come back too), tombstones
   included. Save `server_time` and send it as `since` next time; leave `since` out to pull everything.
 - `invoice_id` is owned by the server. It comes back on pull, and is ignored if a client sends it.

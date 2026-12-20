@@ -79,6 +79,15 @@ export const timeEntriesMethods = {
     return this.getTimeEntryByUuid(entry.uuid);
   },
 
+  // Whether the client has any logged time. Deleting a client removes its time entries outright (tombstones included), so
+  // devices that sync would keep entries for a client that no longer exists; the route refuses until the time is deleted.
+  async hasClientTimeEntries(clientId) {
+    const [rows] = await this.database.execute(
+      'SELECT EXISTS(SELECT 1 FROM time_entries WHERE client_id = ? AND deleted_at IS NULL) AS has_entries', [clientId]
+    );
+    return Boolean(Number(rows[0].has_entries));
+  },
+
   // Archives all of a client's open time, billable or not, on this invoice. With `through` (YYYY-MM-DD) only entries dated
   // on or before it are archived, so a late catch-up run cannot swallow time logged after its invoice date. Returns how
   // many entries changed.

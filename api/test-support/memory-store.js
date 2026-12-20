@@ -4,6 +4,10 @@ import { recurringDate } from '../src/recurring/schedule.js';
 import { collectDueInvoiceRuns } from '../src/recurring/invoice-schedule.js';
 import { businessTime } from '../src/date.js';
 import { businessDate } from '../src/date.js';
+import { apiKeyPreview, hashApiKey } from '../src/db/store/shared.js';
+
+// What the store hands back for a key: everything but the stored digest.
+const publicApiKey = ({ key: _digest, ...rest }) => rest;
 
 const initialSnapshot = {
   invoices: [
@@ -192,6 +196,7 @@ export function createMemoryStore() {
       if (!user || !user.reset_password_sent_at || Date.now() - new Date(user.reset_password_sent_at).getTime() > 6 * 60 * 60 * 1000) return false;
       Object.assign(user, { encrypted_password: encryptedPassword, reset_password_token: null, reset_password_sent_at: null });
       await this.revokeUserSessions(user.id);
+      await this.revokeUserApiAccess(user.id);
       return true;
     },
     async recordUserSignIn() {},
@@ -284,10 +289,12 @@ export function createMemoryStore() {
     async getApiKeysByUser(userId) {
       return apiKeys
         .filter((key) => key.user_id === Number(userId))
-        .sort((left, right) => right.id - left.id);
+        .sort((left, right) => right.id - left.id)
+        .map(publicApiKey);
     },
     async createApiKey(userId, input) {
-      if (apiKeys.some((item) => item.key === input.key)) {
+      const digest = hashApiKey(input.key);
+      if (apiKeys.some((item) => item.key === digest)) {
         const error = new Error('Duplicate entry');
         error.code = 'ER_DUP_ENTRY';
         throw error;
@@ -297,31 +304,32 @@ export function createMemoryStore() {
         id: Math.max(0, ...apiKeys.map((item) => item.id)) + 1,
         user_id: Number(userId),
         label: input.label,
-        key: input.key,
+        key: digest,
+        key_preview: apiKeyPreview(input.key),
         scope: input.scope ?? 'read write',
         last_used_at: null,
         created_at: now,
         updated_at: now
       };
       apiKeys.push(apiKey);
-      return apiKey;
+      return { ...publicApiKey(apiKey), key: input.key };
     },
     async updateApiKey(userId, id, updates) {
       const apiKey = apiKeys.find((item) => item.id === Number(id) && item.user_id === Number(userId));
       if (!apiKey) return undefined;
-      const nextKeyValue = updates.key === undefined ? apiKey.key : updates.key;
-      if (nextKeyValue !== apiKey.key && apiKeys.some((item) => item.key === nextKeyValue)) {
+      const nextDigest = updates.key === undefined ? apiKey.key : hashApiKey(updates.key);
+      if (nextDigest !== apiKey.key && apiKeys.some((item) => item.key === nextDigest)) {
         const error = new Error('Duplicate entry');
         error.code = 'ER_DUP_ENTRY';
         throw error;
       }
       Object.assign(apiKey, {
         ...(updates.label === undefined ? {} : { label: updates.label }),
-        ...(updates.key === undefined ? {} : { key: updates.key }),
+        ...(updates.key === undefined ? {} : { key: nextDigest, key_preview: apiKeyPreview(updates.key) }),
         ...(updates.scope === undefined ? {} : { scope: updates.scope }),
         updated_at: new Date().toISOString()
       });
-      return apiKey;
+      return updates.key === undefined ? publicApiKey(apiKey) : { ...publicApiKey(apiKey), key: updates.key };
     },
     async deleteApiKey(userId, id) {
       const index = apiKeys.findIndex((item) => item.id === Number(id) && item.user_id === Number(userId));
@@ -329,8 +337,17 @@ export function createMemoryStore() {
       apiKeys.splice(index, 1);
       return true;
     },
+    async revokeUserApiAccess(userId) {
+      for (let index = apiKeys.length - 1; index >= 0; index -= 1) {
+        if (apiKeys[index].user_id === Number(userId)) apiKeys.splice(index, 1);
+      }
+      for (const grant of oauthGrants) {
+        if (grant.user_id === Number(userId) && !grant.revoked_at) grant.revoked_at = new Date().toISOString();
+      }
+    },
     async touchApiKeyLastUsed(key) {
-      const apiKey = apiKeys.find((item) => item.key === key);
+      const digest = hashApiKey(key);
+      const apiKey = apiKeys.find((item) => item.key === digest);
       if (!apiKey) return undefined;
       apiKey.last_used_at = new Date().toISOString();
       apiKey.updated_at = new Date().toISOString();
@@ -820,6 +837,9 @@ export function createMemoryStore() {
       Object.assign(entry, { deleted_at: new Date().toISOString(), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
       return true;
     },
+    async hasClientTimeEntries(clientId) {
+      return timeEntries.some((entry) => entry.client_id === Number(clientId) && !entry.deleted_at);
+    },
     async saveSyncedTimeEntry(input) {
       let entry = timeEntries.find((item) => item.uuid === input.uuid);
       if (!entry) {
@@ -1116,6 +1136,10 @@ export function createMemoryStore() {
       };
       snapshot.invoices.push(invoice);
       return invoice;
+    },
+    async createInvoiceWithLines(input, lines) {
+      const invoice = await this.createInvoice(input);
+      return { invoice, lines: await this.replaceInvoiceLines(invoice.id, lines) };
     },
     async getInvoice(id, fields = true) {
       const invoice = snapshot.invoices.find((item) => item.id === Number(id));

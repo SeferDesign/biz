@@ -1,4 +1,15 @@
 import { createHash } from 'node:crypto';
+import { apiKeyPreview, hashApiKey } from './shared.js';
+
+async function getApiKey(database, id, userId) {
+  const [rows] = await database.execute(
+    `SELECT id, user_id, label, key_preview, scope, last_used_at, created_at, updated_at
+     FROM api_keys
+     WHERE id = ? AND user_id = ? LIMIT 1`,
+    [id, userId]
+  );
+  return rows[0];
+}
 
 export const credentialsMethods = {
   async getPasskeysByUser(userId) {
@@ -92,7 +103,7 @@ export const credentialsMethods = {
 
   async getApiKeysByUser(userId) {
     const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
+      `SELECT id, user_id, label, key_preview, scope, last_used_at, created_at, updated_at
        FROM api_keys
        WHERE user_id = ?
        ORDER BY id DESC`,
@@ -101,20 +112,16 @@ export const credentialsMethods = {
     return rows;
   },
 
+  // Returns the new key with its value as `key`: the only time the value is available, because only its digest is stored.
   async createApiKey(userId, { label, key, scope = 'read write' }) {
     const [result] = await this.database.execute(
-      'INSERT INTO api_keys (user_id, label, key_value, scope) VALUES (?, ?, ?, ?)',
-      [userId, label, key, scope]
+      'INSERT INTO api_keys (user_id, label, key_value, key_preview, scope) VALUES (?, ?, ?, ?, ?)',
+      [userId, label, hashApiKey(key), apiKeyPreview(key), scope]
     );
-    const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
-       FROM api_keys
-       WHERE id = ? AND user_id = ? LIMIT 1`,
-      [result.insertId, userId]
-    );
-    return rows[0];
+    return { ...await getApiKey(this.database, result.insertId, userId), key };
   },
 
+  // Changing `key` rotates it; the response then carries the new value as `key`.
   async updateApiKey(userId, id, input) {
     const fields = [];
     const values = [];
@@ -123,8 +130,8 @@ export const credentialsMethods = {
       values.push(input.label);
     }
     if (input.key !== undefined) {
-      fields.push('key_value = ?');
-      values.push(input.key);
+      fields.push('key_value = ?', 'key_preview = ?');
+      values.push(hashApiKey(input.key), apiKeyPreview(input.key));
     }
     if (input.scope !== undefined) {
       fields.push('scope = ?');
@@ -135,13 +142,8 @@ export const credentialsMethods = {
       `UPDATE api_keys SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
       [...values, id, userId]
     );
-    const [rows] = await this.database.execute(
-      `SELECT id, user_id, label, key_value AS \`key\`, scope, last_used_at, created_at, updated_at
-       FROM api_keys
-       WHERE id = ? AND user_id = ? LIMIT 1`,
-      [id, userId]
-    );
-    return rows[0];
+    const updated = await getApiKey(this.database, id, userId);
+    return updated && input.key !== undefined ? { ...updated, key: input.key } : updated;
   },
 
   async deleteApiKey(userId, id) {
@@ -152,11 +154,18 @@ export const credentialsMethods = {
     return result.affectedRows > 0;
   },
 
+  // Cuts off everything that can act as the user without a sign-in: their API keys and the apps they connected with OAuth.
+  async revokeUserApiAccess(userId) {
+    await this.database.execute('DELETE FROM api_keys WHERE user_id = ?', [userId]);
+    await this.database.execute('UPDATE oauth_grants SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
+  },
+
   // Records the use of a key and returns { scope }, or undefined when there is no such key.
   async touchApiKeyLastUsed(key) {
-    const [rows] = await this.database.execute('SELECT scope FROM api_keys WHERE key_value = ? LIMIT 1', [key]);
+    const digest = hashApiKey(key);
+    const [rows] = await this.database.execute('SELECT scope FROM api_keys WHERE key_value = ? LIMIT 1', [digest]);
     if (!rows[0]) return undefined;
-    await this.database.execute('UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE key_value = ?', [key]);
+    await this.database.execute('UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE key_value = ?', [digest]);
     return { scope: rows[0].scope };
   },
 };

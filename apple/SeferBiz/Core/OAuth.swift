@@ -18,7 +18,7 @@ nonisolated enum OAuth {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
     static let redirectURI = "\(DeepLink.scheme)://oauth/callback"
-    /// The app reads everything and writes some things, so it asks for both; the person can untick write on the consent page.
+    /// The app reads everything and writes some things, so it asks for both; the consent page starts with write unticked, so the person has to tick it.
     static let scope = "read write"
 
     struct Endpoints: Equatable, Sendable {

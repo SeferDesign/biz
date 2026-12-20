@@ -330,7 +330,8 @@ export function createOAuthRouters(store, { publicApiUrl, publicAppUrl } = {}) {
     return {
       client,
       available,
-      selected: requested.length ? available : ['read'],
+      // Anyone can register an application under any name, so write is never ticked for the person: they choose it.
+      selected: ['read'],
       state: typeof params.state === 'string' ? params.state.slice(0, 2048) : undefined
     };
   }

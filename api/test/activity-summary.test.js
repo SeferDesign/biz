@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activitySummaryRange, buildActivitySummary, sendActivitySummaryEmail } from '../src/email/activity-summary-mailer.js';
 
-test('weekly summary covers today and the previous six UTC dates', () => {
+test('weekly summary covers the seven whole days before the Sunday it goes out', () => {
   assert.deepEqual(activitySummaryRange('weekly', new Date('2025-04-06T08:00:00Z')), {
-    start: '2025-03-31',
-    end: '2025-04-06',
+    start: '2025-03-30',
+    end: '2025-04-05',
     title: 'Weekly Activity Summary'
   });
 });
@@ -27,13 +27,14 @@ test('activity summary email includes paid, sent, and expense totals for the per
     snapshot: {
       invoices: [
         { date: '2025-04-01', paid: true, paiddate: '2025-04-05', cost: 125.5 },
-        { date: '2025-03-30', paid: true, paiddate: '2025-04-02', cost: 50 },
+        { date: '2025-03-29', paid: true, paiddate: '2025-04-02', cost: 50 },
         { date: '2025-04-02', paid: false, cost: 75 }
       ],
       expenses: [
         { date: '2025-04-03', cost: 20 },
         { date: '2025-04-04', cost: 900, is_planned: true },
-        { date: '2025-03-30', cost: 9 }
+        { date: '2025-03-29', cost: 9 },
+        { date: '2025-04-06', cost: 7 }
       ]
     }
   }, { sendMail: async (message) => sent.push(message) });

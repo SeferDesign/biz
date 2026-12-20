@@ -1,19 +1,24 @@
 export function startRecurringExpenseWorker(store, intervalMs = 60_000) {
-  let running = false;
-  const processDue = async () => {
-    if (running) return;
-    running = true;
+  let running = null;
+  const run = async () => {
     try {
       const activated = await store.processDueRecurringExpenses();
       if (activated) console.info(`Activated ${activated} planned expense${activated === 1 ? '' : 's'}`);
     } catch (error) {
       console.error(`Could not process recurring expenses: ${error.message}`);
-    } finally {
-      running = false;
     }
+  };
+  const processDue = () => {
+    if (running) return running;
+    running = run().finally(() => { running = null; });
+    return running;
   };
   void processDue();
   const timer = setInterval(processDue, intervalMs);
   timer.unref();
-  return () => clearInterval(timer);
+  // Stopping returns the run in flight (if any), so a shutdown can wait for it instead of dropping a claimed invoice.
+  return () => {
+    clearInterval(timer);
+    return running ?? Promise.resolve();
+  };
 }

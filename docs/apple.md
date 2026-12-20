@@ -102,7 +102,8 @@ work as they do in Safari, and the app never sees your password. It is OAuth wit
 1. The app finds the endpoints in the server's discovery document and registers this install as a client
    ("Sefer Biz app on …"), with `seferbiz://oauth/callback` as its redirect address.
 2. The sheet opens `/oauth/authorize`. You sign in if needed and approve; the consent page offers **Read** (always) and
-   **Write**, and the app asks for both.
+   **Write**, and the app asks for both. Write starts unticked (see [Scopes](mcp-server.md#scopes)): tick it, or the app can
+   only read and every save fails with a "read-only" error.
 3. The page sends the sheet back to `seferbiz://oauth/callback`, and the app trades the code for an access token (an hour)
    and a refresh token (30 days, renewed on every use), keeping both in the Keychain.
 

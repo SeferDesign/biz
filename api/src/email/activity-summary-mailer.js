@@ -30,9 +30,12 @@ export function activitySummaryRange(period, now = new Date()) {
   let title;
 
   if (period === 'weekly') {
-    end = today;
+    // The last seven whole days, ending yesterday. The summary goes out early on Sunday, so ending today would cover only
+    // the first hours of Sunday and leave the rest of it out of this report and the next.
+    end = new Date(today);
+    end.setUTCDate(end.getUTCDate() - 1);
     start = new Date(today);
-    start.setUTCDate(start.getUTCDate() - 6);
+    start.setUTCDate(start.getUTCDate() - 7);
     title = 'Weekly Activity Summary';
   } else if (period === 'monthly') {
     end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));

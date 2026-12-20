@@ -18,10 +18,17 @@ import {
   validOtpTimestep,
   verifyAndConsumeOtp
 } from '../auth/session.js';
+import { createLoginThrottle } from '../auth/login-throttle.js';
 import { hasText, parseId } from './shared/validation.js';
 import { normalizeScope } from './oauth/routes.js';
 
 const invalidCredentials = { error: 'Invalid email, password, or two-factor code' };
+const tooManyAttempts = { error: 'Too many failed sign-in attempts. Try again in a few minutes.' };
+// New passwords use cost 12. Unknown addresses are compared against a hash of the same cost, so a missing account takes
+// as long to refuse as a wrong password (and cannot be told apart by timing).
+const passwordHashRounds = 12;
+let dummyPasswordHash;
+const getDummyPasswordHash = () => (dummyPasswordHash ??= bcrypt.hashSync('not-a-password', passwordHashRounds));
 
 const resetRequestMessage = { message: 'If an account exists for that email, password reset instructions will be sent.' };
 const passwordResetTtlHours = 6;
@@ -65,6 +72,7 @@ export function createAuthRouter(store, {
   webAuthn = {}
 } = {}) {
   const router = Router();
+  const loginThrottle = createLoginThrottle();
   const webAuthnApi = {
     generateAuthenticationOptions,
     generateRegistrationOptions,
@@ -159,19 +167,22 @@ export function createAuthRouter(store, {
       return res.status(401).json(invalidCredentials);
     }
 
+    if (loginThrottle.isLocked(email)) return res.status(429).json(tooManyAttempts);
+
     const user = await store.getUserByEmail(email);
     let passwordMatches = false;
-    if (user?.encrypted_password) {
-      try {
-        passwordMatches = await bcrypt.compare(password, user.encrypted_password);
-      } catch {
-        passwordMatches = false;
-      }
+    try {
+      const matched = await bcrypt.compare(password, user?.encrypted_password || getDummyPasswordHash());
+      passwordMatches = Boolean(user?.encrypted_password) && matched;
+    } catch {
+      passwordMatches = false;
     }
     if (!passwordMatches || !(await verifyAndConsumeOtp(user, req.body.otp_attempt, store, otpSecretEncryptionKey))) {
+      loginThrottle.recordFailure(email);
       return res.status(401).json(invalidCredentials);
     }
 
+    loginThrottle.recordSuccess(email);
     return establishSession(req, res, user);
   });
 
@@ -343,7 +354,7 @@ export function createAuthRouter(store, {
     }
 
     const tokenDigest = createHash('sha256').update(token).digest('hex');
-    const encryptedPassword = await bcrypt.hash(password, 10);
+    const encryptedPassword = await bcrypt.hash(password, passwordHashRounds);
     if (!await store.consumePasswordReset(tokenDigest, encryptedPassword)) {
       return res.status(400).json({ error: 'This password reset link is invalid or expired. Request a new one.' });
     }
@@ -435,7 +446,7 @@ export function createAuthRouter(store, {
       return res.status(400).json({ error: 'Choose a new password different from the current password.' });
     }
 
-    const encryptedPassword = await bcrypt.hash(newPassword, 10);
+    const encryptedPassword = await bcrypt.hash(newPassword, passwordHashRounds);
     await store.updateUserPassword(req.authUser.id, encryptedPassword, req.authSessionId);
     return res.json({ message: 'Password updated.' });
   });
