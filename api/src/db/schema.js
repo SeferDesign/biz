@@ -498,6 +498,19 @@ async function apiKeyScope(database) {
   if (!columns.length) await database.query("ALTER TABLE api_keys ADD COLUMN scope VARCHAR(255) NOT NULL DEFAULT 'read write' AFTER key_value");
 }
 
+// API keys are stored as a SHA-256 digest with a short preview for listing, so a database dump holds no usable key. The
+// preview column marks rows that were already converted, which keeps a retry of this migration safe.
+async function hashApiKeys(database) {
+  const [columns] = await database.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'api_keys' AND COLUMN_NAME = 'key_preview'`
+  );
+  if (!columns.length) await database.query("ALTER TABLE api_keys ADD COLUMN key_preview VARCHAR(16) NOT NULL DEFAULT '' AFTER key_value");
+  await database.query(
+    `UPDATE api_keys SET key_preview = CONCAT(LEFT(key_value, 4), '...', RIGHT(key_value, 4)), key_value = SHA2(key_value, 256)
+     WHERE key_preview = ''`
+  );
+}
+
 // Device authorization (RFC 8628): a program with no browser starts a request, the person approves it on another device
 // by typing a short code, and the program collects the tokens by polling.
 async function createOAuthDeviceCodes(database) {
@@ -570,7 +583,8 @@ export const migrations = [
   { id: '0010_oauth_device_codes', up: createOAuthDeviceCodes },
   { id: '0011_client_people', up: clientPeople },
   { id: '0012_client_people_from_accounting_emails', up: clientPeopleFromAccountingEmails },
-  { id: '0013_drop_client_contact_and_accounting_emails', up: dropClientContactAndAccountingEmails }
+  { id: '0013_drop_client_contact_and_accounting_emails', up: dropClientContactAndAccountingEmails },
+  { id: '0014_hash_api_keys', up: hashApiKeys }
 ];
 
 const migrationLockName = 'biz_schema_migrations';

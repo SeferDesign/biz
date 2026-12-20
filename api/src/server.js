@@ -41,12 +41,14 @@ async function shutDown(reason, exitCode = 0) {
     process.exit(1);
   }, shutdownGraceMs);
   forceExit.unref();
-  stopWorkers.forEach((stop) => stop());
+  // Let a worker run already in flight finish (within the grace period) rather than drop work it has claimed.
+  const workersStopped = Promise.all(stopWorkers.map((stop) => stop()));
   // Stop accepting connections, close idle keep-alive ones now, and let requests in flight finish.
   await new Promise((resolve) => {
     server.close(resolve);
     server.closeIdleConnections();
   });
+  await workersStopped;
   await closePool().catch((error) => console.error(`Could not close the database pool: ${error.message}`));
   process.exit(exitCode);
 }

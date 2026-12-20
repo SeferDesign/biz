@@ -355,6 +355,31 @@ export class BizStack extends Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
+    // Money problems the API only logs: a recurring invoice that could not be created or sent, a scheduled one that could not
+    // be sent, the invoice worker failing outright, and a Stripe payment that does not match its invoice. Each needs a person
+    // to look, and none of them would otherwise reach the owner until they opened the change history.
+    const invoiceProblems = logGroup.addMetricFilter('InvoiceProblems', {
+      metricNamespace: 'Biz/App',
+      metricName: 'InvoiceProblems',
+      filterPattern: logs.FilterPattern.anyTerm(
+        'Could not create recurring invoice',
+        'Could not send scheduled invoice',
+        'Could not send recurring invoice',
+        'Could not process recurring invoices',
+        'now asks for',
+      ),
+      metricValue: '1',
+      defaultValue: 0,
+    });
+    addAlarm('InvoiceProblemsAlarm', {
+      alarmDescription: 'The API logged a failed recurring or scheduled invoice, or a Stripe payment that does not match its invoice. Check the change history and the container logs.',
+      metric: invoiceProblems.metric({ statistic: 'Sum', period: fiveMinutes }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
     // The host reports the age of the last good backup every five minutes. A backup that stopped succeeding makes
     // the age grow past the threshold, and a host that stopped reporting at all leaves the data missing, which
     // counts as breaching, so one alarm covers both a failed backup and a silent host. The metric is only

@@ -1,6 +1,47 @@
 import { businessDate, businessTime } from '../../date.js';
 import { createAccessToken, invoiceStatusSql, paymentStatusSql, snapshotColumns } from './shared.js';
 
+async function insertInvoice(executor, input) {
+  const paid = input.paid ?? input.status === 'paid';
+  const [result] = await executor.execute(
+    `INSERT INTO invoices
+      (client_id, date, cost, paid, paiddate, paymenttype, description, status, currency, stripe_session_id, access_token,
+       scheduled_date, scheduled_time)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.client_id ?? null,
+      input.date ?? null,
+      input.cost ?? input.total ?? null,
+      paid,
+      input.paiddate ?? null,
+      input.paymenttype ?? null,
+      input.description ?? null,
+      input.status ?? (paid ? 'paid' : 'draft'),
+      input.currency ?? 'USD',
+      input.stripe_session_id ?? null,
+      createAccessToken(),
+      input.scheduled_date ?? null,
+      input.scheduled_time ?? null
+    ]
+  );
+  return result.insertId;
+}
+
+async function insertLines(connection, invoiceId, inputs) {
+  const lines = [];
+  for (const input of inputs) {
+    const [result] = await connection.execute(
+      `INSERT INTO \`lines\` (description, hourly, hours, rate, total, invoice_id, discount)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [input.description ?? null, input.hourly ?? null, input.hours ?? null, input.rate ?? null,
+        input.total ?? input.amount ?? null, invoiceId, input.discount ?? false]
+    );
+    const [rows] = await connection.query('SELECT *, total AS amount FROM `lines` WHERE id = ?', [result.insertId]);
+    lines.push(rows[0]);
+  }
+  return lines;
+}
+
 export const invoicesMethods = {
   async hasInvoice(id) {
     const [rows] = await this.database.execute('SELECT id FROM invoices WHERE id = ?', [id]);
@@ -48,29 +89,28 @@ export const invoicesMethods = {
   },
 
   async createInvoice(input) {
-    const paid = input.paid ?? input.status === 'paid';
-    const [result] = await this.database.execute(
-      `INSERT INTO invoices
-        (client_id, date, cost, paid, paiddate, paymenttype, description, status, currency, stripe_session_id, access_token,
-         scheduled_date, scheduled_time)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.client_id ?? null,
-        input.date ?? null,
-        input.cost ?? input.total ?? null,
-        paid,
-        input.paiddate ?? null,
-        input.paymenttype ?? null,
-        input.description ?? null,
-        input.status ?? (paid ? 'paid' : 'draft'),
-        input.currency ?? 'USD',
-        input.stripe_session_id ?? null,
-        createAccessToken(),
-        input.scheduled_date ?? null,
-        input.scheduled_time ?? null
-      ]
-    );
-    return this.getInvoice(result.insertId);
+    const id = await insertInvoice(this.database, input);
+    return this.getInvoice(id);
+  },
+
+  // Creates an invoice and its lines in one transaction, so a failure never leaves an invoice without its lines.
+  async createInvoiceWithLines(input, lineInputs) {
+    const connection = await this.database.getConnection();
+    let transactionStarted = false;
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+      const id = await insertInvoice(connection, input);
+      const lines = await insertLines(connection, id, lineInputs);
+      await connection.commit();
+      transactionStarted = false;
+      return { invoice: await this.getInvoice(id), lines };
+    } catch (error) {
+      if (transactionStarted) await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   },
 
   async getInvoice(id, fields = true) {
@@ -196,16 +236,7 @@ export const invoicesMethods = {
         return null;
       }
       await connection.execute('DELETE FROM `lines` WHERE invoice_id = ?', [invoiceId]);
-      for (const input of inputs) {
-        const [result] = await connection.execute(
-          `INSERT INTO \`lines\` (description, hourly, hours, rate, total, invoice_id, discount)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [input.description ?? null, input.hourly ?? null, input.hours ?? null, input.rate ?? null,
-            input.total ?? input.amount ?? null, invoiceId, input.discount ?? false]
-        );
-        const [rows] = await connection.query('SELECT *, total AS amount FROM `lines` WHERE id = ?', [result.insertId]);
-        lines.push(rows[0]);
-      }
+      lines.push(...await insertLines(connection, invoiceId, inputs));
       await connection.commit();
       transactionStarted = false;
       return lines;

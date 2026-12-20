@@ -34,8 +34,8 @@ On a fresh local stack, load the sample records with:
 npm run local -- seed
 ```
 
-The seed generates about three years of history relative to today: 10 clients,
-roughly 280 invoices and 350 expenses across a wide range of amounts, recurring
+The seed generates about three years of history relative to today: a set of sample
+clients with their invoices and expenses across a wide range of amounts, recurring
 invoice and expense rules (with their past runs already recorded, and one ended
 rule), and scheduled one-off invoices from days to months ahead. It also logs about
 three months of time entries across the clients, with times of day. Alpha Holdings is

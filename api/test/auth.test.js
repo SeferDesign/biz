@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { createSessionToken, generateTotpCode, hashSessionToken, validOtpTimestep } from '../src/auth/session.js';
 import { seedUser } from '../src/db/seed.js';
@@ -62,6 +63,10 @@ test('signed-in users can create, update, list, and delete API keys', async () =
   const listed = await anonymous(app).get('/v1/auth/api-keys').set('Authorization', authorization);
   assert.equal(listed.status, 200);
   assert.equal(listed.body.length, 1);
+  // The value is shown once, when the key is created: the list carries a preview, and the store keeps only a digest.
+  assert.equal(listed.body[0].key, undefined);
+  assert.equal(listed.body[0].key_preview, 'inte...ey-1');
+  assert.ok(!JSON.stringify(await store.getApiKeysByUser(user.id)).includes('integration-key-1'));
 
   const updated = await anonymous(app)
     .patch(`/v1/auth/api-keys/${created.body.id}`)
@@ -444,7 +449,7 @@ test('API keys carry a scope: read-only keys can read but not change anything, a
   assert.equal((await anonymous(app).post('/v1/clients').set(withKey('default-key')).send({ name: 'Yes Inc.' })).status, 201);
 
   // Changing a key's scope takes effect straight away, in both directions.
-  const [readKey] = (await anonymous(app).get('/v1/auth/api-keys').set(session)).body.filter((entry) => entry.key === 'read-key');
+  const [readKey] = (await anonymous(app).get('/v1/auth/api-keys').set(session)).body.filter((entry) => entry.scope === 'read');
   assert.equal(readKey.scope, 'read');
   const widened = await anonymous(app).patch(`/v1/auth/api-keys/${readKey.id}`).set(session).send({ scope: 'read write' });
   assert.equal(widened.body.scope, 'read write');
@@ -456,4 +461,41 @@ test('API keys carry a scope: read-only keys can read but not change anything, a
 
   // Like any API key, a read-only one still cannot reach the account routes.
   assert.equal((await anonymous(app).get('/v1/auth/api-keys').set(withKey('default-key'))).status, 401);
+});
+
+test('a password reset signs the owner out everywhere: sessions, API keys and connected apps', async () => {
+  const store = createMemoryStore();
+  const user = { id: 73, email: 'reset-keys@example.test', encrypted_password: await bcrypt.hash('example123', 4), otp_required_for_login: false };
+  store.users.push(user);
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN });
+  await store.createApiKey(user.id, { label: 'CLI', key: 'cli-key-before-reset' });
+  const grant = await store.createOAuthGrant({ user_id: user.id, client_id: 'client-1', scope: 'read' });
+  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', 'Bearer cli-key-before-reset')).status, 200);
+
+  const token = 'r'.repeat(40);
+  await store.createPasswordReset(user.id, createHash('sha256').update(token).digest('hex'));
+  const reset = await anonymous(app).post('/v1/auth/password-reset/confirm').send({ token, password: 'a-new-password' });
+  assert.equal(reset.status, 200);
+
+  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', 'Bearer cli-key-before-reset')).status, 401);
+  assert.deepEqual(await store.getApiKeysByUser(user.id), []);
+  assert.equal((await store.getOAuthGrantsByUser(user.id)).some((item) => item.id === grant.id), false);
+});
+
+test('repeated failed sign-ins lock one account for a while', async () => {
+  const store = createMemoryStore();
+  const user = { id: 74, email: 'locked@example.test', encrypted_password: await bcrypt.hash('example123', 4), otp_required_for_login: false };
+  const other = { id: 75, email: 'other@example.test', encrypted_password: await bcrypt.hash('example123', 4), otp_required_for_login: false };
+  store.users.push(user, other);
+  const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN, rateLimits: { auth: { limit: 1000 } } });
+  const signIn = (email, password) => anonymous(app).post('/v1/auth/login').send({ email, password });
+
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    assert.equal((await signIn(user.email, 'wrong-password')).status, 401);
+  }
+  const locked = await signIn(user.email, 'example123');
+  assert.equal(locked.status, 429);
+  assert.match(locked.body.error, /Too many failed sign-in attempts/);
+  assert.equal((await signIn(other.email, 'example123')).status, 200);
+  assert.equal((await signIn('nobody@example.test', 'whatever')).status, 401);
 });

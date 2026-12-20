@@ -19,7 +19,8 @@ API, which validates the values, enforces the token's scopes and records the cha
 
 **Read** (`GET` only): `list_clients`, `get_client`, `list_client_invoices`, `list_invoices`, `get_invoice`,
 `get_invoice_lines`, `list_time_entries`, `get_time_summary`, `list_expenses`, `get_expense`, `list_vendors`, `get_vendor`,
-`list_years`, `get_dashboard`, and `search`. Lists are paged (25 by default, up to 100).
+`list_years`, `get_year`, `get_invoice_payments`, `list_recurring_invoices`, `list_recurring_expenses`, `list_history`,
+`get_dashboard`, and `search`. Lists are paged (25 by default, up to 100).
 
 **Write** (need the `write` scope):
 
@@ -30,13 +31,14 @@ API, which validates the values, enforces the token's scopes and records the cha
 | Vendors | `create_vendor`, `update_vendor` |
 | Expenses | `create_expense`, `update_expense` |
 | Invoices | `create_invoice`, `update_invoice`, `replace_invoice_lines`, `mark_invoice_paid`, `email_invoice` |
+| Recurring rules | `set_recurring_invoice_active`, `set_recurring_expense_active` (pause or resume) |
 
 A client's `people` (its contacts: a name, an optional email, and `include_on_invoices`) is one list that `create_client` and `update_client` replace as a whole. `email_invoice` sends to the first person included on invoices and copies the other included people. The update tools take only the fields to change; for a field that can be cleared, send `null`. `create_invoice` can take the invoice's `line_items` in the same call. `replace_invoice_lines`
 replaces all of an invoice's lines, so it is flagged destructive, and `email_invoice` sends a real email, so it is flagged
 destructive and open-world: a client should ask before running either.
 
-**Not covered:** there are no delete tools, and nothing for recurring invoices and expenses, invoice templates, editing
-years, change history, Stripe or backups. Those are done in the web app (or the REST API directly). A job that comes up often
+**Not covered:** there are no delete tools, and nothing for creating or editing recurring rules, invoice templates, editing
+years, Stripe or backups. Those are done in the web app (or the REST API directly). A job that comes up often
 enough gets its own tool in `mcp/src/tools.js`.
 
 ### Tools follow the token's scopes
@@ -76,10 +78,11 @@ need no API key. Add the URL above as a remote MCP server and the client does th
 | `read` | Make `GET` requests: view clients, invoices, expenses, time, and reports. Always granted. |
 | `write` | Make every other request: create, edit, and delete records, and send invoices. |
 
-You can grant less than an app asks for: untick **Write** on the consent page and it can only read. The API enforces
+Anyone can register an app under any name, so the consent page says the name is not checked and shows the address you will
+be sent back to, and **Write** is never ticked for you: tick it only for an app you started yourself and that needs to change
+things (the `biz` tool and the remote MCP connectors do). Leave it unticked and the app can only read. The API enforces
 scopes on every request, including the ones the MCP server makes for the app, so a read-only app that tries to change
-something gets a `403` with `insufficient_scope`. If an app does not say which scopes it wants, the consent page starts
-from read only. OAuth tokens never reach the account routes (`/v1/auth/...`), the same as API keys.
+something gets a `403` with `insufficient_scope`. The consent page always starts from read only. OAuth tokens never reach the account routes (`/v1/auth/...`), the same as API keys.
 
 ### Tokens and revoking
 

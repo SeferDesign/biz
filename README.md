@@ -80,4 +80,5 @@ open time). See [Time tracking](docs/time-tracking.md) and [The biz command line
 - [The Apple app](docs/apple.md): the iPhone, iPhone Duo, iPad and Mac app in `apple/`, how to build and install it
 - [Authentication and API access](docs/authentication.md): sign-in, sessions, password reset, API tokens, CORS
 - [MCP server](docs/mcp-server.md): the stdio and remote MCP servers for the REST API, including OAuth sign-in and read/write scopes
+- [Operations](docs/operations.md): alerts, backups and restore checks, the database volume, releases and rolling back
 - [Project layout](docs/project-layout.md): Docker images, compose files, and configuration

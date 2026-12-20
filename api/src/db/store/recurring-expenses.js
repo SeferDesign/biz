@@ -115,7 +115,7 @@ export const recurringExpensesMethods = {
       if (!Number(current.active) && updates.active === true && current.next_date) {
         let resumeIndex = Number(current.next_index);
         let resumeDate = dateOnly(current.next_date);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = businessDate();
         while (resumeDate <= today && resumeIndex < 10000) {
           resumeIndex += 1;
           resumeDate = recurringDate(dateOnly(next.start_date), next.interval_unit, Number(next.interval_count), resumeIndex);

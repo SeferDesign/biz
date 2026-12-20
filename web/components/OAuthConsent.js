@@ -44,6 +44,12 @@ export default function OAuthConsent({ request, client, destination, availableSc
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
+        <Alert variant="info">
+          <AlertDescription>
+            Anyone can register an app under any name, so the name above is not checked.
+            {destination ? <> After you choose, you&apos;ll be sent to <strong>{destination}</strong>. Allow only an app you just started yourself, and only if that address is what you expect.</> : null}
+          </AlertDescription>
+        </Alert>
         {availableScopes.map((scope) => {
           const { label, icon: Icon, description } = scopeDetails[scope];
           const required = scope === 'read';
@@ -64,7 +70,7 @@ export default function OAuthConsent({ request, client, destination, availableSc
             </label>
           );
         })}
-        {destination && <p className="text-sm text-muted-foreground">After you choose, you&apos;ll be sent back to <strong>{destination}</strong>. You can disconnect it any time under Settings › Account › API Keys.</p>}
+        <p className="text-sm text-muted-foreground">You can disconnect it any time under Settings › Account › API Keys.</p>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       </CardContent>
       <CardFooter className="flex flex-wrap justify-end gap-2">

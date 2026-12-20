@@ -8,6 +8,7 @@
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { businessDate } from '../src/date.js';
 import { createPool } from '../src/db/pool.js';
 import { initializeSchema } from '../src/db/schema.js';
 import { MySqlStore } from '../src/db/store.js';
@@ -317,6 +318,80 @@ for (const backend of backends) {
       assert.deepEqual((await store.getClient(client.id, ['id', 'people'])).people, [people[1]]);
       assert.deepEqual((await store.listClients({ pageSize: 500, offset: 0 })).items.find((item) => item.id === client.id).people, [people[1]]);
       assert.deepEqual((await store.getSnapshot({ clients: true })).clients.find((item) => item.id === client.id).people, [people[1]]);
+    });
+
+    test('an invoice and its lines are saved together, and a bad line leaves no invoice behind', async () => {
+      const client = await newClient();
+      const { invoice, lines } = await store.createInvoiceWithLines(
+        { client_id: client.id, date: '2026-03-31', cost: 150 },
+        [{ description: 'First', hours: 2, rate: 50, total: 100 }, { description: 'Second', total: 50 }]
+      );
+      assert.deepEqual(lines.map((line) => line.description), ['First', 'Second']);
+      assert.deepEqual((await store.getInvoiceLines(invoice.id)).map((line) => Number(line.total)), [100, 50]);
+
+      // Only MySQL rejects a value that is not a number; the in-memory store keeps whatever it is given.
+      if (store.database) {
+        const other = await newClient();
+        await assert.rejects(store.createInvoiceWithLines(
+          { client_id: other.id, date: '2026-03-31', cost: 10 },
+          [{ description: 'Fine', total: 5 }, { description: 'Bad', hours: 'not a number' }]
+        ));
+        const { invoices } = await store.getSnapshot({ invoices: ['id', 'client_id'] });
+        assert.equal(invoices.filter((item) => item.client_id === other.id).length, 0);
+      }
+    });
+
+    test('a payment moves from processing to succeeded once, and a late event cannot revert it', async () => {
+      const client = await newClient();
+      const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 100 });
+      const payment = (status) => ({
+        invoice_id: invoice.id, stripe_checkout_session_id: `cs_contract_${invoice.id}`, stripe_payment_intent_id: 'pi_contract',
+        method: 'us_bank_account', amount: 100, currency: 'USD', status, failure_message: null
+      });
+      assert.equal(await store.recordInvoicePayment(payment('processing')), true);
+      assert.equal(await store.recordInvoicePayment(payment('processing')), false);
+      assert.equal(await store.recordInvoicePayment(payment('succeeded')), true);
+      assert.equal(await store.recordInvoicePayment(payment('processing')), false);
+      assert.equal(await store.recordInvoicePayment(payment('failed')), false);
+      const payments = await store.getInvoicePayments(invoice.id);
+      assert.deepEqual(payments.map((item) => item.status), ['succeeded']);
+      assert.equal((await store.getInvoice(invoice.id)).payment_status, 'succeeded');
+    });
+
+    test('due scheduled invoices and recurring runs are each claimed once', async () => {
+      const client = await newClient();
+      const scheduled = await store.createInvoice({
+        client_id: client.id, date: '2026-03-31', cost: 20, status: 'draft', scheduled_date: '2026-03-01', scheduled_time: '09:00'
+      });
+      const now = new Date('2026-03-10T18:00:00Z');
+      assert.ok((await store.claimDueScheduledInvoices(now)).includes(scheduled.id));
+      assert.equal((await store.claimDueScheduledInvoices(now)).includes(scheduled.id), false);
+      assert.equal((await store.getInvoice(scheduled.id)).scheduled_date ?? null, null);
+
+      const rule = await store.createRecurringInvoiceRule({
+        name: `Contract ${randomUUID().slice(0, 8)}`, client_id: client.id, day_of_month: 5, last_day: false, run_time: '09:00',
+        delivery: 'draft', archive_time: false, currency: 'USD', description: 'Work', line_items: [{ description: 'Hosting', total: 25 }],
+        start_date: '2026-01-01', end_date: null, next_date: '2026-03-05', active: true
+      });
+      const mine = (claims) => claims.filter((claim) => claim.rule.id === rule.id);
+      assert.deepEqual(mine(await store.claimDueRecurringInvoiceRuns(now)).map((claim) => claim.run_date), ['2026-03-05']);
+      assert.deepEqual(mine(await store.claimDueRecurringInvoiceRuns(now)), []);
+    });
+
+    test('the dashboard counts paid invoices by the month they were paid and expenses by their date', async () => {
+      const client = await newClient();
+      const today = businessDate();
+      const month = today.slice(0, 7);
+      const before = await store.getDashboardSummary();
+      await store.createInvoice({ client_id: client.id, date: '2020-01-02', cost: 300, status: 'paid', paid: true, paiddate: today });
+      await store.createInvoice({ client_id: client.id, date: today, cost: 111, status: 'sent' });
+      await store.createExpense({ name: 'Contract expense', date: today, cost: 40, is_planned: false });
+      await store.createExpense({ name: 'Planned expense', date: today, cost: 999, is_planned: true });
+      const after = await store.getDashboardSummary();
+      assert.equal((after.monthlyRevenue[month] ?? 0) - (before.monthlyRevenue[month] ?? 0), 300);
+      assert.equal((after.monthlyExpenses[month] ?? 0) - (before.monthlyExpenses[month] ?? 0), 40);
+      assert.equal(after.yearRevenue - before.yearRevenue, 300);
+      assert.equal(after.openInvoices.total - before.openInvoices.total, 111);
     });
 
     test('invoices keep their lines, report paid status, and can be paid only once', async () => {

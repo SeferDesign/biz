@@ -135,7 +135,9 @@ export const usersMethods = {
       [encryptedPassword, tokenDigest]
     );
     if (!result.affectedRows) return false;
+    // A reset is how the owner recovers from a lost or exposed password, so it also cuts off API keys and connected apps.
     await this.revokeUserSessions(users[0].id);
+    await this.revokeUserApiAccess(users[0].id);
     return true;
   },
 

@@ -191,6 +191,9 @@ export default function clientsRouter(store) {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Client id must be a positive integer' });
     const before = await store.getClient(id);
+    if (before && await store.hasClientTimeEntries(id)) {
+      return res.status(409).json({ error: 'This client has logged time. Delete its time entries first.' });
+    }
     if (!before || !await store.deleteClient(id)) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'deleted', before, fields: historyFields.client });
     return res.sendStatus(204);

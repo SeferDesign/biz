@@ -176,6 +176,40 @@ export const tools = [
     request: () => ({ path: '/dashboard' })
   },
   {
+    name: 'get_year', access: 'read', annotations: read, title: 'Get a business year',
+    description: 'Get one business year with its tax rate, income goals, income and expense totals, and estimated tax payments. Use list_years to find the year id, or pass the year itself (2026).',
+    input: { year: z.number().int().positive().describe('The year id, or the year such as 2026') },
+    request: ({ year }) => ({ path: `/years/${year}` })
+  },
+  {
+    name: 'get_invoice_payments', access: 'read', annotations: read, title: 'Get an invoice\'s online payments',
+    description: 'List the online (Stripe) payments made toward an invoice: method, amount, and whether each is processing, succeeded or failed. Good for "did Acme pay?" when a payment was started but the invoice is not marked paid yet.',
+    input: { invoice_id: id('invoice') },
+    request: ({ invoice_id: invoiceId }) => ({ path: `/invoices/${invoiceId}/payments` })
+  },
+  {
+    name: 'list_recurring_invoices', access: 'read', annotations: read, title: 'List recurring invoices',
+    description: 'List the rules that create invoices automatically: client, schedule, next run, whether each is active, how it is delivered (draft or sent), and the result of its last run, including any error.',
+    input: {},
+    request: () => ({ path: '/recurring-invoices' })
+  },
+  {
+    name: 'list_recurring_expenses', access: 'read', annotations: read, title: 'List recurring expenses',
+    description: 'List the rules that create expenses automatically: vendor, cost, schedule, next date and whether each is active.',
+    input: {},
+    request: () => ({ path: '/recurring-expenses' })
+  },
+  {
+    name: 'list_history', access: 'read', annotations: read, title: 'List the change history',
+    description: 'The log of what changed, newest first: who or what changed which record, when, and the before and after values (including payments received, emails sent and scheduled sends that failed). Filter by entity_type, and by entity_id for one record.',
+    input: {
+      entity_type: z.enum(['client', 'invoice', 'expense', 'recurring_expense', 'recurring_invoice', 'time_entry', 'vendor', 'year']).optional(),
+      entity_id: id('record').optional().describe('The id of one record; use with entity_type'),
+      ...page
+    },
+    request: (args) => ({ path: '/history', query: args })
+  },
+  {
     name: 'search', access: 'read', annotations: read, title: 'Search',
     description: 'Search clients, vendors, invoices, expenses and time entries by words in their names, details or descriptions. Returns the best matches with their type and id. Needs at least 2 characters.',
     input: { query: z.string().min(2).max(100).describe('The words to look for') },
@@ -272,9 +306,21 @@ export const tools = [
   },
   {
     name: 'mark_invoice_paid', access: 'write', annotations: edit, title: 'Mark an invoice paid',
-    description: 'Mark an invoice as paid, with the day it was paid and how.',
+    description: 'Mark an invoice as paid, with the day it was paid (today, if you leave it out) and how.',
     input: { id: id('invoice'), paiddate: date('The day it was paid').optional(), paymenttype: z.enum(paymentMethods).optional().describe('How it was paid') },
     request: ({ id: invoiceId, ...rest }) => ({ method: 'PATCH', path: `/invoices/${invoiceId}`, body: { status: 'paid', ...rest } })
+  },
+  {
+    name: 'set_recurring_invoice_active', access: 'write', annotations: edit, title: 'Pause or resume a recurring invoice',
+    description: 'Pause (active false) or resume (active true) a rule that creates invoices automatically. Resuming schedules its next run; a paused rule creates nothing.',
+    input: { id: id('recurring invoice'), active: z.boolean().describe('False to pause, true to resume') },
+    request: ({ id: ruleId, active }) => ({ method: 'PATCH', path: `/recurring-invoices/${ruleId}`, body: { active } })
+  },
+  {
+    name: 'set_recurring_expense_active', access: 'write', annotations: edit, title: 'Pause or resume a recurring expense',
+    description: 'Pause (active false) or resume (active true) a rule that creates expenses automatically. Resuming skips any dates missed while it was paused.',
+    input: { id: id('recurring expense'), active: z.boolean().describe('False to pause, true to resume') },
+    request: ({ id: ruleId, active }) => ({ method: 'PATCH', path: `/recurring-expenses/${ruleId}`, body: { active } })
   },
   {
     name: 'email_invoice', access: 'write', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, title: 'Email an invoice to the client',

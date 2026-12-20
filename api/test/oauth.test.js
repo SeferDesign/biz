@@ -112,6 +112,8 @@ test('the consent page can look up a request and rejects a bad one', async () =>
   assert.deepEqual(asked.body.selected_scopes, ['read']);
   assert.deepEqual((await lookup(authorizeParams(clientId, challenge, { scope: 'read' }))).body.available_scopes, ['read']);
   assert.deepEqual((await lookup(authorizeParams(clientId, challenge, { scope: 'write' }))).body.available_scopes, ['read', 'write']);
+  // Anyone can register an app under any name, so an app that asks for write still starts from read only.
+  assert.deepEqual((await lookup(authorizeParams(clientId, challenge, { scope: 'read write' }))).body.selected_scopes, ['read']);
 
   const errorFor = async (params) => (await lookup(params)).body.code;
   assert.equal(await errorFor(authorizeParams('sbc_unknown', challenge)), 'invalid_client');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, KeyRound, Save, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { browserApiBaseUrl, businessTimeZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
@@ -76,6 +76,17 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  // A key's value is only available when it is created or rotated; this holds it for the person to copy.
+  const [revealed, setRevealed] = useState(null);
+
+  async function copyRevealedKey() {
+    try {
+      await navigator.clipboard.writeText(revealed.key);
+      toast.success('API key copied to clipboard.');
+    } catch {
+      toast.error('Could not copy the key. Select it and copy it by hand.');
+    }
+  }
 
   function populateGeneratedKey() {
     setNewKey(generateApiKeyValue());
@@ -90,7 +101,9 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     setMessage('');
     try {
       const created = await apiRequest('/auth/api-keys', { method: 'POST', body: { label: newLabel, key: newKey, scope: newScope } });
-      setKeys((previous) => [created, ...previous]);
+      const { key, ...listed } = created;
+      setKeys((previous) => [listed, ...previous]);
+      setRevealed({ label: created.label, key });
       setNewLabel('');
       setNewKey('');
       setNewScope('read write');
@@ -102,14 +115,16 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
     }
   }
 
-  async function updateKey(id, label, key, scope) {
-    setBusy(`save:${id}`);
+  async function updateKey(id, label, scope, { rotate = false } = {}) {
+    setBusy(`${rotate ? 'rotate' : 'save'}:${id}`);
     setError('');
     setMessage('');
     try {
-      const updated = await apiRequest(`/auth/api-keys/${id}`, { method: 'PATCH', body: { label, key, scope } });
+      const body = { label, scope, ...(rotate ? { key: generateApiKeyValue() } : {}) };
+      const { key, ...updated } = await apiRequest(`/auth/api-keys/${id}`, { method: 'PATCH', body });
       setKeys((previous) => previous.map((entry) => (entry.id === id ? updated : entry)));
-      toast.success('API key updated.');
+      if (rotate) setRevealed({ label: updated.label, key });
+      toast.success(rotate ? 'API key rotated.' : 'API key updated.');
     } catch (cause) {
       setError(cause.message);
     } finally {
@@ -149,6 +164,18 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
   return (
     <section className="grid w-full max-w-4xl gap-5">
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {revealed && (
+        <Alert role="status" variant="info">
+          <AlertDescription>
+            <span className="block">Copy the key for {revealed.label} now. It is not shown again, so a lost key has to be rotated.</span>
+            <span className="mt-2 flex flex-wrap gap-2">
+              <Input className="min-w-0 flex-1 font-mono" readOnly value={revealed.key} aria-label="New API key" onFocus={(event) => event.target.select()} />
+              <Button type="button" variant="outline" onClick={copyRevealedKey}><Copy className="size-4" aria-hidden="true" />Copy</Button>
+              <Button type="button" variant="ghost" onClick={() => setRevealed(null)}>Done</Button>
+            </span>
+          </AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Create API key</CardTitle>
@@ -252,7 +279,7 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
         <Card>
           <CardHeader>
             <CardTitle>Existing API keys</CardTitle>
-            <CardDescription>Rename, rotate, change the access of, or remove keys used by your integrations.</CardDescription>
+            <CardDescription>Rename, rotate, change the access of, or remove keys used by your integrations. A key's value is shown once, when it is created or rotated.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="table-wrap">
@@ -288,7 +315,6 @@ export default function ApiKeysSettings({ initialKeys, initialGrants }) {
 
 function ApiKeyRow({ entry, onSave, onDelete, busy }) {
   const [label, setLabel] = useState(entry.label || '');
-  const [key, setKey] = useState(entry.key || '');
   const [scope, setScope] = useState(entry.scope || 'read write');
 
   return (
@@ -297,7 +323,7 @@ function ApiKeyRow({ entry, onSave, onDelete, busy }) {
         <Input value={label} maxLength={255} onChange={(event) => setLabel(event.target.value)} aria-label={`Label for API key ${entry.id}`} />
       </TableCell>
       <TableCell>
-        <Input value={key} maxLength={255} onChange={(event) => setKey(event.target.value)} aria-label={`Key value for API key ${entry.id}`} />
+        <code className="text-sm text-muted-foreground">{entry.key_preview || 'Hidden'}</code>
       </TableCell>
       <TableCell>
         <AccessSelect value={scope} onChange={(event) => setScope(event.target.value)} aria-label={`Access for API key ${entry.id}`} />
@@ -305,7 +331,8 @@ function ApiKeyRow({ entry, onSave, onDelete, busy }) {
       <TableCell>{formatDateTime(entry.last_used_at)}</TableCell>
       <TableCell>
         <div className="resource-actions">
-          <Button size="sm" type="button" disabled={Boolean(busy)} aria-busy={busy === `save:${entry.id}`} onClick={() => onSave(entry.id, label, key, scope)}>{busy === `save:${entry.id}` ? <Spinner /> : <Save className="size-4" aria-hidden="true" />}Save</Button>
+          <Button size="sm" type="button" disabled={Boolean(busy)} aria-busy={busy === `save:${entry.id}`} onClick={() => onSave(entry.id, label, scope)}>{busy === `save:${entry.id}` ? <Spinner /> : <Save className="size-4" aria-hidden="true" />}Save</Button>
+          <Button size="sm" variant="outline" type="button" disabled={Boolean(busy)} aria-busy={busy === `rotate:${entry.id}`} onClick={() => onSave(entry.id, label, scope, { rotate: true })}>{busy === `rotate:${entry.id}` ? <Spinner /> : <RefreshCw className="size-4" aria-hidden="true" />}Rotate</Button>
           <Button size="sm" variant="destructive" type="button" disabled={Boolean(busy)} aria-busy={busy === `delete:${entry.id}`} onClick={() => onDelete(entry.id)}>{busy === `delete:${entry.id}` ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}Delete</Button>
         </div>
       </TableCell>

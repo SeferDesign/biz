@@ -11,6 +11,7 @@ import { Combobox } from './ui/combobox.js';
 import { DatePicker } from './ui/date-picker.js';
 import { formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
+import { roundMoney } from '../lib/utils.js';
 import { expandInvoiceTemplate } from '../lib/invoice-template.js';
 import { formatDuration, parseDuration } from '../lib/duration.js';
 import { blankPerson, isBlankPerson, peopleListError, peoplePayload, peopleRows, personProblem, maxPeople } from '../lib/people.js';
@@ -86,7 +87,7 @@ export default function RecordForm({ title, description, fields, initialValues =
       const hasHours = String(updated.hours ?? '').trim() !== '';
       const hasRate = String(updated.rate ?? '').trim() !== '';
       if (['hours', 'rate', 'total'].includes(field) && hasHours && hasRate) {
-        const total = Number(updated.hours) * Number(updated.rate);
+        const total = roundMoney(Number(updated.hours) * Number(updated.rate));
         updated.total = Number.isFinite(total) ? String(total) : '';
       }
       return updated;
@@ -103,7 +104,7 @@ export default function RecordForm({ title, description, fields, initialValues =
           description: line.description.trim() || null,
           hours,
           rate,
-          total: line.total !== '' ? Number(line.total) : hours !== null && rate !== null ? hours * rate : ruleLines ? null : 0
+          total: line.total !== '' ? roundMoney(Number(line.total)) : hours !== null && rate !== null ? roundMoney(hours * rate) : ruleLines ? null : 0
         };
       });
   }
@@ -112,7 +113,7 @@ export default function RecordForm({ title, description, fields, initialValues =
     const entry = (field) => {
       const value = values[field.name];
       if (lineItemsEnabled && field.name === 'cost') {
-        return [field.name, lines.reduce((total, line) => total + (line.total ?? 0), 0)];
+        return [field.name, roundMoney(lines.reduce((total, line) => total + (line.total ?? 0), 0))];
       }
       if (field.type === 'checkbox') return [field.name, Boolean(value)];
       if (field.type === 'months') return [field.name, value.map(Number)];

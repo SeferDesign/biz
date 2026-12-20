@@ -100,10 +100,13 @@ jq -r '
 		MYSQL_ROOT_PASSWORD: .MYSQL_ROOT_PASSWORD
 	} | to_entries[] | "\(.key)=\(.value)"' <<<"$secrets" >mysql.env
 
+# SESSION_COOKIE_DOMAIN keeps the session cookie on the web app's own domain (which covers the API's subdomain too)
+# instead of the whole parent domain, so other sites under it never receive it.
 jq -r \
 	--arg region "$region" \
 	--arg app_url "https://$app_domain" \
 	--arg api_url "https://$api_domain" \
+	--arg app_domain "$app_domain" \
 	--arg timezone "$timezone" '
 	{
 		NODE_ENV: "production",
@@ -121,6 +124,7 @@ jq -r \
 		PUBLIC_APP_URL: $app_url,
 		PUBLIC_API_URL: $api_url,
 		CORS_ALLOWED_ORIGINS: $app_url,
+		SESSION_COOKIE_DOMAIN: $app_domain,
 		SMTP_FROM: (.SMTP_FROM // "Sefer Design Co. <info@seferdesign.com>"),
 				ACTIVITY_SUMMARY_EMAIL: (.ACTIVITY_SUMMARY_EMAIL // "rob@seferdesign.com"),
 		STRIPE_SECRET_KEY: .STRIPE_SECRET_KEY,

@@ -2,6 +2,7 @@ import { sendInvoiceEmail as deliverInvoiceEmail } from '../email/invoice-mailer
 import { invoiceRecipients } from '../people.js';
 import { expandInvoiceTemplate } from '../recurring/invoice-template.js';
 import { historyFields, writeHistory } from '../routing/shared/history.js';
+import { roundMoney } from '../routing/shared/finance.js';
 
 const schedulerRequest = { authSource: 'scheduler' };
 const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
@@ -9,7 +10,7 @@ const deliveryClientFields = [
   'id', 'name', 'email', 'people',
   'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
 ];
-const money = (value) => Math.round(value * 100) / 100;
+const money = roundMoney;
 
 function buildLines(rule, client) {
   return (rule.line_items || []).map((line) => {
@@ -48,7 +49,7 @@ async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoi
   const client = await store.getClient(rule.client_id);
   if (!client) throw new Error('Client not found');
   const lines = buildLines({ ...rule, run_date: runDate }, client);
-  const invoice = await store.createInvoice({
+  const { invoice } = await store.createInvoiceWithLines({
     client_id: rule.client_id,
     date: runDate,
     cost: money(lines.reduce((sum, line) => sum + Number(line.total), 0)),
@@ -56,8 +57,7 @@ async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoi
     paid: false,
     currency: rule.currency || 'USD',
     description: expandInvoiceTemplate(rule.description, runDate) || null
-  });
-  await store.replaceInvoiceLines(invoice.id, lines);
+  }, lines);
   await writeHistory(store, schedulerRequest, {
     entityType: 'invoice', entityId: invoice.id, action: 'created', after: invoice, fields: historyFields.invoice
   });
@@ -75,6 +75,7 @@ async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoi
       await emailInvoice(store, invoice.id, sendInvoiceEmail);
     } catch (cause) {
       const notSent = `Invoice #${invoice.id} was created but not sent: ${cause.message}`;
+      console.error(`Could not send recurring invoice #${invoice.id}: ${cause.message}`);
       error = error ? `${error}; ${notSent}` : notSent;
     }
   }
@@ -119,10 +120,8 @@ export async function processDueScheduledInvoices(store, { sendInvoiceEmail = de
 }
 
 export function startRecurringInvoiceWorker(store, options = {}, intervalMs = 60_000) {
-  let running = false;
-  const processDue = async () => {
-    if (running) return;
-    running = true;
+  let running = null;
+  const run = async () => {
     try {
       const created = await processDueRecurringInvoices(store, options);
       if (created) console.info(`Created ${created} recurring invoice${created === 1 ? '' : 's'}`);
@@ -130,12 +129,19 @@ export function startRecurringInvoiceWorker(store, options = {}, intervalMs = 60
       if (sent) console.info(`Sent ${sent} scheduled invoice${sent === 1 ? '' : 's'}`);
     } catch (error) {
       console.error(`Could not process recurring invoices: ${error.message}`);
-    } finally {
-      running = false;
     }
+  };
+  const processDue = () => {
+    if (running) return running;
+    running = run().finally(() => { running = null; });
+    return running;
   };
   void processDue();
   const timer = setInterval(processDue, intervalMs);
   timer.unref();
-  return () => clearInterval(timer);
+  // Stopping returns the run in flight (if any), so a shutdown can wait for it instead of dropping a claimed invoice.
+  return () => {
+    clearInterval(timer);
+    return running ?? Promise.resolve();
+  };
 }

@@ -791,6 +791,10 @@ paths:
       responses:
         '204':
           description: Client deleted
+        '404':
+          description: Client not found
+        '409':
+          description: The client has logged time; delete its time entries first
   /clients/{id}/access-token:
     post:
       summary: Create or retrieve a client portal access token
@@ -989,15 +993,6 @@ paths:
         '404':
           description: Year not found
   /invoices/{id}/email:
-    get:
-      summary: Send an invoice email
-      parameters:
-        - $ref: '#/components/parameters/IdParam'
-      responses:
-        '200':
-          description: Email sent
-        '404':
-          description: Invoice not found
     post:
       summary: Send an invoice email
       parameters:
@@ -1088,16 +1083,6 @@ paths:
           description: Unsupported payment method
         '409':
           description: Invoice is paid or already has a payment processing
-        '502':
-          description: Stripe request failed
-        '503':
-          description: Stripe is not configured
-  /stripe/payouts:
-    get:
-      summary: List recent Stripe payouts and invoice payments
-      responses:
-        '200':
-          description: Payouts and payments with fees
         '502':
           description: Stripe request failed
         '503':
