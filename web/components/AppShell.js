@@ -20,9 +20,9 @@ import {
   Users,
   ChevronDown,
   LogOut,
-  GalleryVerticalEnd,
   History
 } from 'lucide-react';
+import BizIcon from './BizIcon.js';
 import OmniSearch from './OmniSearch.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
@@ -159,9 +159,12 @@ function TeamSwitcher() {
         >
           <Link href={companyInfo.website} className="flex h-full w-full items-center overflow-hidden rounded-md px-2 py-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             {state === 'collapsed' ? (
-              <GalleryVerticalEnd aria-hidden="true" />
+              <BizIcon />
             ) : (
-              <img src={companyInfo.logo.pathPublic} alt={companyInfo.name} className="h-auto w-[190px] max-w-none shrink-0 brightness-0 dark:invert" />
+              <>
+                <BizIcon className="mr-2 size-7" />
+                <img src={companyInfo.logo.pathPublic} alt={companyInfo.name} className="h-auto w-[150px] max-w-none shrink-0 brightness-0 dark:invert" />
+              </>
             )}
           </Link>
         </SidebarMenuButton>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="biz app icon, light">
+  <title>biz (light)</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F6F6F8"/></linearGradient>
+    <clipPath id="c"><rect width="200" height="200" rx="44.74"/></clipPath>
+  </defs>
+  
+  <rect width="200" height="200" rx="44.74" fill="url(#g)"/>
+  <rect x=".4" y=".4" width="199.2" height="199.2" rx="44.34" fill="none" stroke="#141E1E" stroke-opacity=".14" stroke-width=".8"/>
+  <rect y="176" width="200" height="24" fill="#3F7CAC" clip-path="url(#c)"/>
+  <path d="M33.77 153H58.58C71.22 153 78.89 146.6 78.89 136.27V136.18C78.89 128.39 73.23 122.57 64.9 121.83V121.62C71.26 120.76 76.06 115.06 76.06 108.7V108.62C76.06 99.64 69.12 93.81 58.34 93.81H33.77ZM55.67 102.06C61.95 102.06 65.6 104.93 65.6 110.06V110.14C65.6 115.72 61.5 118.83 53.87 118.83H44.35V102.06ZM55.55 126.5C63.83 126.5 68.1 129.62 68.1 135.57V135.65C68.1 141.6 63.92 144.76 56.16 144.76H44.35V126.5ZM80.77 153H115.42V145.12H93.32V144.92L115.06 116.25V109.52H80.97V117.4H103.41V117.6L80.77 146.81Z" fill="#1B1C1F"/>
+  <circle cx="127.99" cy="145.86" r="7.14" fill="#D98E1F"/>
+</svg>
