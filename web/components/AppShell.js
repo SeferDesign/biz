@@ -23,6 +23,7 @@ import {
   History
 } from 'lucide-react';
 import BizIcon from './BizIcon.js';
+import { BrandLockup } from './Brand.js';
 import OmniSearch from './OmniSearch.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
@@ -161,10 +162,9 @@ function TeamSwitcher() {
             {state === 'collapsed' ? (
               <BizIcon />
             ) : (
-              <>
-                <BizIcon className="mr-2 size-7" />
-                <img src={companyInfo.logo.pathPublic} alt={companyInfo.name} className="h-auto w-[150px] max-w-none shrink-0 brightness-0 dark:invert" />
-              </>
+              <span className="flex items-center gap-2.5">
+                <BrandLockup size="lg" />
+              </span>
             )}
           </Link>
         </SidebarMenuButton>
