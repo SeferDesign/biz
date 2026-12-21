@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { KeyRound } from 'lucide-react';
 import Brand from './Brand.js';
-import { companyInfo } from '@seferbiz/company';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Card } from './ui/card.js';
@@ -58,7 +57,7 @@ export default function LoginForm({ returnTo }) {
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
-      <Brand classes="inline-flex w-[190px] items-center justify-center [&_img]:h-auto [&_img]:w-full" />
+      <Brand />
       <Card className="w-full max-w-[420px] p-8">
         <form className="login-form" onSubmit={submit}>
           <label className="form-field">
@@ -90,7 +89,6 @@ export default function LoginForm({ returnTo }) {
           </Button>
         </form>
       </Card>
-      <p className="login-foot">{companyInfo.legalEntity}</p>
     </main>
   );
 }

@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
 import { useRouter } from 'next/navigation';
 import Brand from './Brand.js';
-import { companyInfo } from '@seferbiz/company';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Card, CardContent, CardHeader } from './ui/card.js';
@@ -103,14 +102,13 @@ export function ResetPasswordForm({ token }) {
 function AuthPanel({ title, children }) {
   return (
     <main className="login-page">
-      <Brand/>
+      <Brand />
       <Card className="w-full max-w-[420px] p-8" aria-labelledby="auth-title">
         <CardHeader className="p-0 pb-6">
           <h1 id="auth-title" className="auth-card-title">{title}</h1>
         </CardHeader>
         <CardContent className="p-0">{children}</CardContent>
       </Card>
-      <p className="login-foot">{companyInfo.legalEntity}</p>
     </main>
   );
 }
