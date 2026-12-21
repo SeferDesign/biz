@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import Sefer_Biz
+@testable import Biz
 
 struct DeepLinkTests {
     private func parse(_ text: String) -> Result<DeepLink, DeepLink.Failure> { DeepLink.parse(URL(string: text)!) }

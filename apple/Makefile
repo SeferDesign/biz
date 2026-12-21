@@ -88,7 +88,7 @@ build-mac:
 	bash ./scripts/build_mac.sh
 
 run: build-mac
-	open "build/macos/Build/Products/Debug/Sefer Biz.app"
+	open "build/macos/Build/Products/Debug/Biz.app"
 
 icons:
 	python3 ./scripts/lucide.py

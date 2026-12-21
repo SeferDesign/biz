@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Sefer_Biz
+@testable import Biz
 
 struct ModelTests {
     private func decode<Value: Decodable>(_ json: String) throws -> Value {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Sefer_Biz
+@testable import Biz
 
 struct FormatTests {
     @Test func moneyMatchesTheWebApp() {

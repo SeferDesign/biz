@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Sefer_Biz
+@testable import Biz
 
 /// Counts and answers the requests the OAuth code makes, in place of the network.
 private nonisolated final class FakeServer: @unchecked Sendable {
@@ -120,10 +120,10 @@ struct OAuthTests {
 
     @Test func registeringSendsAPublicClientWithTheAppRedirect() async throws {
         let server = FakeServer([(201, ["client_id": "sbc_app"])])
-        #expect(try await OAuth.register(endpoints: endpoints, name: "Sefer Biz app on Mac", transport: server.transport) == "sbc_app")
+        #expect(try await OAuth.register(endpoints: endpoints, name: "Biz app on Mac", transport: server.transport) == "sbc_app")
         let body = try #require(server.requests[0].httpBody)
         let sent = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(sent["client_name"] as? String == "Sefer Biz app on Mac")
+        #expect(sent["client_name"] as? String == "Biz app on Mac")
         #expect(sent["redirect_uris"] as? [String] == ["seferbiz://oauth/callback"])
         #expect(sent["token_endpoint_auth_method"] as? String == "none")
     }

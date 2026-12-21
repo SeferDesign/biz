@@ -86,7 +86,7 @@ mkdir -p "$work"
 # Sparkle's command line tools come with the package; resolving it into a known folder makes them easy to find.
 packages="build/packages"
 
-echo "Archiving Sefer Biz $version (build $build_number)..."
+echo "Archiving Biz $version (build $build_number)..."
 xcodebuild archive -project SeferBiz.xcodeproj -scheme SeferBiz -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$work/SeferBiz.xcarchive" -clonedSourcePackagesDirPath "$packages" \
   CURRENT_PROJECT_VERSION="$build_number" DEVELOPMENT_TEAM="$team" ${archive_signing[@]+"${archive_signing[@]}"} ${provisioning[@]+"${provisioning[@]}"} \
@@ -110,7 +110,7 @@ echo "Signing with Developer ID..."
 xcodebuild -exportArchive -archivePath "$work/SeferBiz.xcarchive" -exportOptionsPlist "$work/ExportOptions.plist" \
   -exportPath "$work/export" ${provisioning[@]+"${provisioning[@]}"}
 
-app="$work/export/Sefer Biz.app"
+app="$work/export/Biz.app"
 [[ -d "$app" ]] || { echo "The export did not produce $app" >&2; exit 1; }
 [[ -d "$app/Contents/Frameworks/Sparkle.framework" ]] || { echo "Sparkle.framework is missing from the app" >&2; exit 1; }
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$app/Contents/Info.plist")" == "$feed_url" ]] || { echo "The app has no update feed" >&2; exit 1; }
@@ -144,7 +144,7 @@ cat > "$work/appcast.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Sefer Biz</title>
+    <title>Biz</title>
     <link>$repo_url/releases</link>
     <item>
       <title>$version</title>

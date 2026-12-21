@@ -11,7 +11,7 @@ struct SeferBizApp: App {
     #if os(macOS)
     var body: some Scene {
         // One window (`Window`, not `WindowGroup`), so a seferbiz:// link goes to it instead of opening a second.
-        Window("Sefer Biz", id: "main") {
+        Window("Biz", id: "main") {
             RootView()
                 .environment(session)
                 .environment(router)
@@ -21,7 +21,7 @@ struct SeferBizApp: App {
         }
         .defaultSize(width: 1180, height: 780)
         .commands {
-            // Sefer Biz > Check for Updates…, in the downloaded app only (see AppUpdater).
+            // Biz > Check for Updates…, in the downloaded app only (see AppUpdater).
             if updater.isEnabled {
                 CommandGroup(after: .appInfo) {
                     Button("Check for Updates…") { updater.checkForUpdates() }
@@ -29,7 +29,7 @@ struct SeferBizApp: App {
             }
         }
 
-        // The standard Settings window: Sefer Biz > Settings… and Command-comma.
+        // The standard Settings window: Biz > Settings… and Command-comma.
         Settings {
             SettingsView()
                 .environment(session)
