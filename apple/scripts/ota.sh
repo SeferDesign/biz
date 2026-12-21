@@ -46,7 +46,7 @@ case "$action" in
 esac
 
 # The app's name, version and build come from the build itself; the icon is the app's own.
-publish_args=(--icon "$APPLE_DIR/SeferBiz/Icon.icon/Assets/BizDark.svg" --minutes "$MINUTES")
+publish_args=(--icon "$APPLE_DIR/SeferBiz/Icon.icon/Assets/biz-dark.svg" --minutes "$MINUTES")
 
 if [[ "${OTA_BUILD:-1}" != "0" ]]; then
   source "$SCRIPT_DIR/version.sh"
