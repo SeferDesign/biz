@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
 import { useRouter } from 'next/navigation';
 import Brand from './Brand.js';
-import { companyInfo } from '@seferbiz/company';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Card, CardContent, CardHeader } from './ui/card.js';
@@ -110,7 +109,6 @@ function AuthPanel({ title, children }) {
         </CardHeader>
         <CardContent className="p-0">{children}</CardContent>
       </Card>
-      <p className="login-foot">{companyInfo.legalEntity}</p>
     </main>
   );
 }

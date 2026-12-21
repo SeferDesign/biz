@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { KeyRound } from 'lucide-react';
 import Brand from './Brand.js';
-import { companyInfo } from '@seferbiz/company';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
 import { Card } from './ui/card.js';
@@ -90,7 +89,6 @@ export default function LoginForm({ returnTo }) {
           </Button>
         </form>
       </Card>
-      <p className="login-foot">{companyInfo.legalEntity}</p>
     </main>
   );
 }
