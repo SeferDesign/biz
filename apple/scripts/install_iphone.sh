@@ -71,7 +71,7 @@ install_on() {
     ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
     build || return 2
 
-  local app_path="$DERIVED_DATA/Build/Products/Debug-iphoneos/Sefer Biz.app"
+  local app_path="$DERIVED_DATA/Build/Products/Debug-iphoneos/Biz.app"
   if [[ ! -d "$app_path" ]]; then
     echo "Built app not found: $app_path" >&2
     return 2

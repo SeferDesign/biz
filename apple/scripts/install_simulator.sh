@@ -62,7 +62,7 @@ run_quiet "Building for simulator $SIMULATOR_ID" xcodebuild \
   CODE_SIGN_IDENTITY=- \
   build
 
-APP_PATH="$DERIVED_DATA/Build/Products/Debug-iphonesimulator/Sefer Biz.app"
+APP_PATH="$DERIVED_DATA/Build/Products/Debug-iphonesimulator/Biz.app"
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Built app not found: $APP_PATH" >&2
   exit 1

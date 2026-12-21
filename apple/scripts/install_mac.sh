@@ -27,7 +27,7 @@ release_version_settings
 # Incremental Swift compilation keeps -O but uses every core and only rebuilds what changed. It gives up some cross-file
 # inlining, which a local install does not need; the TestFlight and release builds keep whole-module.
 SPEED=(SWIFT_COMPILATION_MODE=incremental)
-run_quiet "Building Sefer Biz (Release)" xcodebuild \
+run_quiet "Building Biz (Release)" xcodebuild \
   -project "$PROJECT" \
   -scheme SeferBiz \
   -configuration Release \
@@ -38,7 +38,7 @@ run_quiet "Building Sefer Biz (Release)" xcodebuild \
   ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} \
   build
 
-SOURCE_APP="$APPLE_DIR/build/mac-install/Build/Products/Release/Sefer Biz.app"
+SOURCE_APP="$APPLE_DIR/build/mac-install/Build/Products/Release/Biz.app"
 if [[ ! -d "$SOURCE_APP" ]]; then
   echo "Could not find the built app at $SOURCE_APP" >&2
   exit 1
@@ -53,6 +53,12 @@ if [[ -w "$DESTINATION_DIR" ]]; then
 else
   sudo rm -rf "$DEST_APP"
   sudo ditto "$SOURCE_APP" "$DEST_APP"
+fi
+
+# The app used to be called "Sefer Biz": take the old copy away so there is only one.
+OLD_APP="$DESTINATION_DIR/Sefer Biz.app"
+if [[ -d "$OLD_APP" ]]; then
+  if [[ -w "$DESTINATION_DIR" ]]; then rm -rf "$OLD_APP"; else sudo rm -rf "$OLD_APP"; fi
 fi
 
 echo "Installed: $DEST_APP"

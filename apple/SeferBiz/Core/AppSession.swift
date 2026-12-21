@@ -118,9 +118,9 @@ final class AppSession {
     /// How this device is named under Connected apps on the web.
     private static var clientName: String {
         #if os(macOS)
-        "Sefer Biz app on \(Host.current().localizedName ?? "Mac")"
+        "Biz app on \(Host.current().localizedName ?? "Mac")"
         #else
-        "Sefer Biz app on iPhone or iPad"
+        "Biz app on iPhone or iPad"
         #endif
     }
 }

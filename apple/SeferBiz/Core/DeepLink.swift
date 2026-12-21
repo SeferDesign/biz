@@ -43,7 +43,7 @@ nonisolated struct DeepLink: Equatable, Sendable {
 
     static func parse(_ url: URL) -> Result<DeepLink, Failure> {
         guard url.scheme?.lowercased() == scheme, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return .failure(Failure(message: "That isn’t a Sefer Biz link.", errorCallback: nil))
+            return .failure(Failure(message: "That isn’t a Biz link.", errorCallback: nil))
         }
         let query = Dictionary((components.queryItems ?? []).map { ($0.name.lowercased(), $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
         func callback(_ name: String) -> URL? {
@@ -81,7 +81,7 @@ nonisolated struct DeepLink: Equatable, Sendable {
         case "recurring-invoices": return make(.route(.recurringInvoices))
         case "recurring-expenses": return make(.route(.recurringExpenses))
         case "templates": return make(.route(.templates))
-        default: return fail("Sefer Biz doesn’t have “\(name)”.")
+        default: return fail("Biz doesn’t have “\(name)”.")
         }
     }
 

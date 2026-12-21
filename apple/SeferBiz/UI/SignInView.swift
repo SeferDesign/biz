@@ -22,7 +22,7 @@ struct SignInView: View {
                 Section {
                     VStack(spacing: 10) {
                         Lucide("landmark", size: 30).foregroundStyle(Theme.accent).accessibilityHidden(true)
-                        Text("Sefer Biz").font(Theme.title).tracking(-0.5).foregroundStyle(Theme.primary)
+                        Text("Biz").font(Theme.title).tracking(-0.5).foregroundStyle(Theme.primary)
                         Text("Invoices, time and expenses for Sefer Design Co.").font(Theme.body).foregroundStyle(Theme.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -89,7 +89,7 @@ struct SignInView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
             .background(Theme.canvas)
-            .navigationTitle("Sefer Biz")
+            .navigationTitle("Biz")
         }
         .onAppear(perform: prefill)
         #if DEBUG

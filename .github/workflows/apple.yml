@@ -1,6 +1,6 @@
 name: Apple
 
-# The Sefer Biz app (apple/) is not part of the npm workspaces or the deploy, so it has its own checks. It reads the same API
+# The Biz app (apple/) is not part of the npm workspaces or the deploy, so it has its own checks. It reads the same API
 # as the web app, so a change to a response the app decodes is easiest to catch here, on the pull request.
 on:
   pull_request:

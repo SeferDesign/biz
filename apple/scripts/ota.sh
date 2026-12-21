@@ -68,7 +68,7 @@ if [[ "${OTA_BUILD:-1}" != "0" ]]; then
     CURRENT_PROJECT_VERSION="$build_number" \
     ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} build
 
-  app="$derived/Build/Products/Debug-iphoneos/Sefer Biz.app"
+  app="$derived/Build/Products/Debug-iphoneos/Biz.app"
   [[ -d "$app" ]] || { echo "Built app not found: $app" >&2; exit 1; }
   publish_args+=(--app "$app" --app-version "$biz_version")
 fi

@@ -1,6 +1,6 @@
 # The Apple app (iPhone, iPhone Duo, iPad, Mac)
 
-`apple/` holds **Sefer Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It shows what the web app's
+`apple/` holds **Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It shows what the web app's
 Overview, Clients, Invoices (with Recurring and Templates), Time (with Charts), Vendors, Expenses (with Recurring) and
 Years sections show, and nothing from the Insights group, and it can make a few changes (below). The rest of creating
 and editing records, and the Insights pages, are for later rounds of [#13](https://github.com/SeferDesign/biz/issues/13).
@@ -37,7 +37,7 @@ shown in the form. When testing writes, use the local stack; `npm run local -- s
 ## Links into the app (`seferbiz://`)
 
 The iPhone, iPad and Mac apps open `seferbiz://` links, so other apps, Shortcuts, notes or the terminal can link straight to
-a record. iOS asks "Open in Sefer Biz?" the first time a link comes from another app; the Mac goes to the existing window.
+a record. iOS asks "Open in Biz?" the first time a link comes from another app; the Mac goes to the existing window.
 
 | Link | Opens |
 | --- | --- |
@@ -85,7 +85,7 @@ money (revenue, expenses, goal) and a record's status keep their own muted palet
   the other.
 - **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
   Expenses and Years a list with the selected record beside it. Cards (Overview, Years) flow into as many columns as fit.
-- On the Mac, Sefer Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and
+- On the Mac, Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and
   version screen as the Settings tab).
 - Records link to each other (an invoice to its client, a year to its invoices, …) inside the detail side.
 - The Duo's status icons and tab rail sit in a strip beside the content; the app only uses the safe area, so nothing
@@ -100,7 +100,7 @@ work as they do in Safari, and the app never sees your password. It is OAuth wit
 [Signing in apps with OAuth](authentication.md#signing-in-apps-with-oauth)):
 
 1. The app finds the endpoints in the server's discovery document and registers this install as a client
-   ("Sefer Biz app on …"), with `seferbiz://oauth/callback` as its redirect address.
+   ("Biz app on …"), with `seferbiz://oauth/callback` as its redirect address.
 2. The sheet opens `/oauth/authorize`. You sign in if needed and approve; the consent page offers **Read** (always) and
    **Write**, and the app asks for both. Write starts unticked (see [Scopes](mcp-server.md#scopes)): tick it, or the app can
    only read and every save fails with a "read-only" error.
@@ -226,7 +226,7 @@ Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the s
 Besides TestFlight, every release has a Mac app anyone can download from its GitHub Release (`SeferBiz-<release>.zip`),
 signed with Developer ID and notarized. That copy updates itself with [Sparkle](https://sparkle-project.org): it checks
 every six hours and installs a new release when the app quits. **Settings › Updates** can switch off the installing (it then asks
-first) and has **Check for Updates…**, which is also in the Sefer Biz menu. Builds from Xcode, `make install-mac` and
+first) and has **Check for Updates…**, which is also in the Biz menu. Builds from Xcode, `make install-mac` and
 TestFlight have no update feed, so they never look for updates and show neither.
 
 How it fits together:

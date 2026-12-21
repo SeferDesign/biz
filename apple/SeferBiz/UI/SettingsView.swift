@@ -46,7 +46,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Updates")
                     } footer: {
-                        Text("Sefer Biz checks for a new release every few hours. Turned off, it asks before installing one.")
+                        Text("Biz checks for a new release every few hours. Turned off, it asks before installing one.")
                     }
                 }
                 #endif
@@ -55,7 +55,7 @@ struct SettingsView: View {
         }
         .pageForm()
         .navigationTitle("Settings")
-        .confirmationDialog("Sign out of Sefer Biz?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of Biz?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { session.signOut() }
         }
     }
