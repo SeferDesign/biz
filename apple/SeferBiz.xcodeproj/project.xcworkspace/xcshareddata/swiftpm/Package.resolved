@@ -1,13 +1,13 @@
 {
-  "originHash" : "e721da7f9826abdffcb6185e886155efa2514bd6234475f1afa893e29eb258d6",
+  "originHash" : "1b666e0d3b797416bc1be61442106ba6d3211615d9750fcdbd66d01f818be489",
   "pins" : [
     {
       "identity" : "brand",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SeferDesign/brand.git",
       "state" : {
-        "revision" : "548882b884985505b6abac7b988ae1d4807832d9",
-        "version" : "0.2.6"
+        "revision" : "2e7713709cb6857f958d7b098a91f908691a6cc1",
+        "version" : "2026.12.1"
       }
     },
     {
