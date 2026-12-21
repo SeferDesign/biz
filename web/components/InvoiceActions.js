@@ -6,10 +6,9 @@ import { CircleCheck, Copy, Mail } from 'lucide-react';
 import { invoiceStatus, todayInBusinessZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
 import { StatusBadge } from './ResourcePage.js';
-import { Button } from './ui/button.js';
+import { Button, Spinner } from '@seferdesign/ui';
 import { ButtonGroup } from './ui/button-group.js';
 import { toast } from 'sonner';
-import { Spinner } from './ui/spinner.js';
 
 export default function InvoiceActions({ invoice, lines, linesAvailable = true, compact = false }) {
   const router = useRouter();

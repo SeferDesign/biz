@@ -6,10 +6,7 @@ import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateTime } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
-import { Button } from './ui/button.js';
-import { Alert, AlertDescription } from './ui/alert.js';
-import { Spinner } from './ui/spinner.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.js';
+import { Button, Alert, AlertDescription, Spinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
 
 export default function InvoiceEmailPanel({ invoiceId, initialSends = [], historyError = '' }) {
   const router = useRouter();

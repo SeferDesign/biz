@@ -4,7 +4,7 @@ import RecordForm from '../../../../../../components/RecordForm.js';
 import { browserApiBaseUrl } from '../../../../../../lib/api.js';
 import { getApiData } from '../../../../../../lib/api-server.js';
 import { invoiceTemplateFields } from '../../../../../../lib/record-fields.js';
-import { Card, CardContent } from '../../../../../../components/ui/card.js';
+import { Card, CardContent } from '@seferdesign/ui';
 import BreadcrumbLabel from '../../../../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Edit Invoice Template' };

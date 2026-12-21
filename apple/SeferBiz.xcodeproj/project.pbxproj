@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		BB00000000000000000000A1 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = BB00000000000000000000A2 /* Sparkle */; };
+		BB00000000000000000000B0 /* SeferBrand in Frameworks */ = {isa = PBXBuildFile; productRef = BB00000000000000000000B1 /* SeferBrand */; };
+		BB00000000000000000000B3 /* SeferUI in Frameworks */ = {isa = PBXBuildFile; productRef = BB00000000000000000000B4 /* SeferUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +61,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				BB00000000000000000000A1 /* Sparkle in Frameworks */,
+				BB00000000000000000000B0 /* SeferBrand in Frameworks */,
+				BB00000000000000000000B3 /* SeferUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -120,6 +124,8 @@
 			name = SeferBiz;
 			packageProductDependencies = (
 				BB00000000000000000000A2 /* Sparkle */,
+				BB00000000000000000000B1 /* SeferBrand */,
+				BB00000000000000000000B4 /* SeferUI */,
 			);
 			productName = SeferBiz;
 			productReference = BB000000000000000000000B /* Biz.app */;
@@ -178,6 +184,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BB0000000000000000000003 /* Products */;
@@ -558,6 +565,14 @@
 				minimumVersion = 2.6.0;
 			};
 		};
+		BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SeferDesign/brand.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.2.6;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -565,6 +580,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
+		};
+		BB00000000000000000000B1 /* SeferBrand */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */;
+			productName = SeferBrand;
+		};
+		BB00000000000000000000B4 /* SeferUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */;
+			productName = SeferUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

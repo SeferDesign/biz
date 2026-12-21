@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ResourcePage } from '../../../../components/ResourcePage.js';
 import RecurringRuleActions from '../../../../components/RecurringRuleActions.js';
 import DeleteButton from '../../../../components/DeleteButton.js';
-import { Badge } from '../../../../components/ui/badge.js';
+import { Badge } from '@seferdesign/ui';
 import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Undo2, X } from 'lucide-react';
 import { apiRequest } from '../lib/api-client.js';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 
 // Dismissing hides the row at once (its <li> has `has-[[data-dismissed]]:hidden`) and puts it back with a message if the
 // API refuses.

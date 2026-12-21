@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { format, isValid, parse, parseISO } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from './button.js';
+import { Button, Input } from '@seferdesign/ui';
 import { Calendar } from './calendar.js';
-import { Input } from './input.js';
 import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
 
 const displayFormat = 'PPP';

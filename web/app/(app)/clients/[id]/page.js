@@ -7,7 +7,7 @@ import ResourceActions from '../../../../components/ResourceActions.js';
 import LinkPanel from '../../../../components/LinkPanel.js';
 import Notice from '../../../../components/Notice.js';
 import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, paidInvoicesByYear, parsePage, invoiceDisplayStatus } from '../../../../lib/api.js';
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../../../components/ui/table.js';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
 import { getApiData } from '../../../../lib/api-server.js';
 import { settingOn } from '../../../../lib/time-settings.js';
 import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';

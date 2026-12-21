@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { rangePresets } from '../lib/time-chart-data.js';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 import { ButtonGroup } from './ui/button-group.js';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command.js';
 import { DatePicker } from './ui/date-picker.js';

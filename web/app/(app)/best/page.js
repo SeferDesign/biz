@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { formatMoney } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import Notice from '../../../components/Notice.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../../../components/ui/empty.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
 
 export const metadata = { title: 'Best Performances' };
 

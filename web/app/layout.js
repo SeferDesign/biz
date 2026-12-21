@@ -1,4 +1,4 @@
-import { Toaster } from '../components/ui/sonner.js';
+import { Toaster } from '@seferdesign/ui';
 import './globals.css';
 import { companyInfo } from '@seferbiz/company';
 

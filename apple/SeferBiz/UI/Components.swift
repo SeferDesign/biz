@@ -180,38 +180,6 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
 
 // MARK: Building blocks
 
-/// A hairline between two parts of a page. It takes the axis of its stack (a line across a `VStack`, a line down an `HStack`) like
-/// `Divider`, but draws only `Theme.divider`: a `Divider` paints the system's separator color as well, which makes it about twice as
-/// dark as the borders drawn around cards and chips.
-struct Hairline: View {
-    var body: some View { Divider().opacity(0).overlay(Theme.divider) }
-}
-
-/// A status or a count as a capsule label: its color is a tint, and the word says the same, so color never carries it alone.
-struct Chip: View {
-    var text: String
-    var icon: String?
-    var tint: Color = Theme.secondary
-
-    init(_ text: String, icon: String? = nil, tint: Color = Theme.secondary) {
-        self.text = text
-        self.icon = icon
-        self.tint = tint
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let icon { Lucide(icon, size: 12) }
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(Theme.small.weight(.medium))
-        .foregroundStyle(tint)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2.5)
-        .overlay(Capsule().strokeBorder(Theme.divider, lineWidth: 1))
-    }
-}
-
 struct StatusBadge: View {
     let status: String
 

@@ -1,7 +1,7 @@
 export const chartColors = {
-  revenue: 'var(--chart-revenue)',
-  expenses: 'var(--chart-expenses)',
-  goal: 'var(--chart-goal)',
+  revenue: 'var(--success)',
+  expenses: 'var(--danger)',
+  goal: 'var(--muted-foreground)',
   grid: 'var(--border)',
   axis: 'var(--muted-foreground)'
 };

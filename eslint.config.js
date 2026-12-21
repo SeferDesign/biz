@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { brandLiterals } from '@seferdesign/brand/eslint';
 
 export default [
   {
@@ -31,5 +32,7 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn'
     }
-  }
+  },
+  // No color written as a value in the web's code: a color is a role (var(--primary), bg-muted). Data colors say so on their line (`brand literals web --kind web` in the lint script counts the same).
+  brandLiterals({ files: ['web/**/*.{js,jsx,mjs}'] })
 ];

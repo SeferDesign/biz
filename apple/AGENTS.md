@@ -27,10 +27,12 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
   - Prefer curly-brace syntax over alternative syntax.
   - Models and the API client are `nonisolated`; UI is main-actor by default.
 
-**Look (shared with the pm app, see [docs/apple.md](../docs/apple.md#look))**
-  - Linear's, set in SF Pro: calm and roomy, 14 pt text, 28 pt page titles, hairline dividers, capsule chips, one teal accent.
-    Use `Theme`, `Components` and `ButtonStyles` rather than new styling. A line between two parts of a page is `Hairline()`,
-    never `Divider()` (which paints the system's separator as well and comes out about twice as dark as the card borders).
+**Look (the brand package's, see [docs/apple.md](../docs/apple.md#look))**
+  - Set in SF Pro: calm and roomy, 14 pt text, 28 pt page titles, hairline dividers, capsule chips, one blue accent. It is `SeferBrand`
+    (github.com/SeferDesign/brand), applied once with `.brandTheme(.biz)`: `Theme` only names its colors, fonts and sizes, so change a
+    value in the brand's tokens, never in `Theme`. Use `Theme`, `Components`, `ButtonStyles` and `SeferUI` rather than new styling.
+    A line between two parts of a page is `Hairline()` (SeferUI), never `Divider()` (which paints the system's separator as well and
+    comes out about twice as dark as the card borders). `brand accent biz --out SeferBiz/Assets.xcassets` writes `AccentColor`.
   - Icons are Lucide's, as on the web: `Lucide("name")`, `Label("Title", icon: "name")`, `Button("Title", icon: "name")`
     (`UI/Icon.swift`), never an SF Symbol. A new icon goes in the list in `scripts/lucide.py`; run `make icons`.
   - Keep AppKit in `SeferBiz/Mac/` (or behind `#if os(macOS)`) and UIKit behind `#if !os(macOS)`; differences go in

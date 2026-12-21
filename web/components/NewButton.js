@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 
 export default function NewButton({ href, label = 'New record', className = '' }) {
   return (

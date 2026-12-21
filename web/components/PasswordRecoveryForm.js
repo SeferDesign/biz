@@ -7,11 +7,7 @@ import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
 import { useRouter } from 'next/navigation';
 import Brand from './Brand.js';
-import { Button } from './ui/button.js';
-import { Input } from './ui/input.js';
-import { Card, CardContent, CardHeader } from './ui/card.js';
-import { Alert, AlertDescription } from './ui/alert.js';
-import { Spinner } from './ui/spinner.js';
+import { Button, Input, Card, CardContent, CardHeader, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
 
 const submitJson = (url, body) => apiRequest(url, { method: 'POST', body });
 

@@ -20,7 +20,8 @@ import {
   Users,
   ChevronDown,
   LogOut,
-  History
+  History,
+  Settings
 } from 'lucide-react';
 import BizIcon from './BizIcon.js';
 import { BrandLockup } from './Brand.js';
@@ -46,13 +47,7 @@ import {
   SidebarTrigger,
   useSidebar
 } from './ui/sidebar.js';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from './ui/dropdown-menu.js';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroups, DropdownMenuItem, DropdownMenuTrigger } from '@seferdesign/ui';
 import { companyInfo } from '@seferbiz/company';
 import {
   Breadcrumb,
@@ -274,31 +269,33 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
                   side="right"
                   align="end"
                 >
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={accountHref}
-                      aria-current={accountActive ? 'page' : undefined}
-                    >
-                      Account settings
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    disabled={signingOut}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      signOut();
-                    }}
-                  >
-                    <LogOut className="size-4" />
-                    {signingOut ? 'Signing out...' : 'Sign out'}
-                  </DropdownMenuItem>
-                  {version && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <div className="px-2 py-1.5 text-xs text-muted-foreground">Version {version}</div>
-                    </>
-                  )}
+                  <DropdownMenuGroups groups={[
+                    [
+                      <DropdownMenuItem key="account" asChild>
+                        <Link
+                          href={accountHref}
+                          aria-current={accountActive ? 'page' : undefined}
+                        >
+                          <Settings />
+                          Account settings
+                        </Link>
+                      </DropdownMenuItem>
+                    ],
+                    [
+                      <DropdownMenuItem
+                        key="sign-out"
+                        disabled={signingOut}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          signOut();
+                        }}
+                      >
+                        <LogOut />
+                        {signingOut ? 'Signing out...' : 'Sign out'}
+                      </DropdownMenuItem>
+                    ],
+                    [version ? <div key="version" className="px-2 py-1.5 text-xs text-muted-foreground">Version {version}</div> : null]
+                  ]} />
                 </DropdownMenuContent>
               </DropdownMenu>
             </SidebarMenuItem>

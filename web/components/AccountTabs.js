@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.js';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@seferdesign/ui';
 
 const tabs = [
   { href: '/settings/account/profile', label: 'Profile' },

@@ -4,7 +4,7 @@ import { useOptimistic, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pause, Play } from 'lucide-react';
 import { apiRequest } from '../lib/api-client.js';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 
 // Pause and resume flip the button at once; the page is refreshed behind it, and the button flips back if the API refuses.
 export default function RecurringRuleActions({ id, active, resource = 'recurring-expenses', noun = 'recurring expense' }) {

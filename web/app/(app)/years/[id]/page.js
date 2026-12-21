@@ -5,7 +5,7 @@ import Notice from '../../../../components/Notice.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
 import ColumnChart from '../../../../components/charts/ColumnChart.js';
 import DonutChart from '../../../../components/charts/DonutChart.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card.js';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
 import { Separator } from '../../../../components/ui/separator.js';
 import { chartColors, financeBars, goalOutlines } from '../../../../components/charts/theme.js';
 import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, parsePage } from '../../../../lib/api.js';

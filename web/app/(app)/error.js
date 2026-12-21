@@ -1,7 +1,6 @@
 'use client';
 
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert.js';
-import { Button } from '../../components/ui/button.js';
+import { Alert, AlertDescription, AlertTitle, Button } from '@seferdesign/ui';
 
 export default function ErrorPage({ reset }) {
   return (

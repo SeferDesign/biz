@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 @main
 struct SeferBizApp: App {
@@ -15,6 +16,7 @@ struct SeferBizApp: App {
             RootView()
                 .environment(session)
                 .environment(router)
+                .brandTheme(.biz)
                 #if DEBUG
                 .task { await DebugSnapshots.runIfRequested(router: router, session: session) }
                 #endif
@@ -33,6 +35,7 @@ struct SeferBizApp: App {
         Settings {
             SettingsView()
                 .environment(session)
+                .brandTheme(.biz)
                 .frame(width: 460, height: updater.isEnabled ? 560 : 420)
         }
     }
@@ -42,6 +45,7 @@ struct SeferBizApp: App {
             RootView()
                 .environment(session)
                 .environment(router)
+                .brandTheme(.biz)
         }
     }
     #endif

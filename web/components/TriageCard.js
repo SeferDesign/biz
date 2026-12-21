@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { CalendarClock, CircleCheck, FilePen, ListChecks, TriangleAlert } from 'lucide-react';
-import { Badge } from './ui/badge.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
 import { emptyValue, formatMoney, formatTableDate } from '../lib/api.js';
 import { DismissButton, RestoreDismissed } from './TriageDismiss.js';
 

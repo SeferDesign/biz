@@ -4,10 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Check, Copy, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
-import { Alert, AlertDescription } from './ui/alert.js';
-import { Button } from './ui/button.js';
-import { Input } from './ui/input.js';
-import { Spinner } from './ui/spinner.js';
+import { Alert, AlertDescription, Button, Input, Spinner } from '@seferdesign/ui';
 
 const subscribeToNothing = () => () => {};
 // The address of this site, known only in the browser: empty while the page is rendered on the server.

@@ -2,9 +2,7 @@ import Link from 'next/link';
 import NewButton from './NewButton.js';
 import ResourceActions from './ResourceActions.js';
 import { browserApiBaseUrl } from '../lib/api.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.js';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
 
 export default function InvoiceTemplatesIndex({ initialTemplates, clients }) {
   const templates = Array.isArray(initialTemplates) ? initialTemplates : [];
