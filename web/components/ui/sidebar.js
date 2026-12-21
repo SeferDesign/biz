@@ -6,8 +6,8 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import { PanelLeft } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { Button } from '@seferdesign/ui';
 import { cn } from '@/lib/utils';
-import { Button } from './button.js';
 
 const SidebarContext = createContext(null);
 

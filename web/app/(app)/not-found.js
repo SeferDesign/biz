@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../../components/ui/empty.js';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
 
 export default function NotFound() {
   return (

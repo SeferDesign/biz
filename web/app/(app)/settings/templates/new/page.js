@@ -3,7 +3,7 @@ import RecordForm from '../../../../../components/RecordForm.js';
 import { getApiData } from '../../../../../lib/api-server.js';
 import { browserApiBaseUrl } from '../../../../../lib/api.js';
 import { invoiceTemplateFields } from '../../../../../lib/record-fields.js';
-import { Card, CardContent } from '../../../../../components/ui/card.js';
+import { Card, CardContent } from '@seferdesign/ui';
 
 export const metadata = { title: 'New Invoice Template' };
 

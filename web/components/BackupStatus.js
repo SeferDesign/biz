@@ -3,14 +3,10 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Play, RefreshCw } from 'lucide-react';
-import { Button } from './ui/button.js';
-import { Badge } from './ui/badge.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
-import { Alert, AlertDescription } from './ui/alert.js';
+import { Button, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
 import { Separator } from './ui/separator.js';
 import { businessTimeZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
-import { Spinner } from './ui/spinner.js';
 
 const stateLabels = {
   success: 'Successful',

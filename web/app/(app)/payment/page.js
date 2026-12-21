@@ -1,6 +1,6 @@
 import { companyInfo, formatMailingAddress } from '@seferbiz/company';
 import { CreditCard, HandCoins, Landmark, Mail } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card.js';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
 import { Separator } from '../../../components/ui/separator.js';
 import { paymentIconColors } from '../../../lib/icon-colors.js';
 

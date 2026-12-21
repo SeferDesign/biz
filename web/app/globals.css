@@ -1,206 +1,27 @@
 @import "tailwindcss";
-
-@media (width < 48rem) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-  textarea,
-  select,
-  [data-slot="select-trigger"] {
-    font-size: 1rem;
-  }
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-teal: var(--teal);
-  --color-mauve: var(--mauve);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-}
-
-:root {
-  color-scheme: light;
-  --radius: 0.625rem;
-  --background: #ffffff;
-  --foreground: #09090b;
-  --card: #ffffff;
-  --card-foreground: #09090b;
-  --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --destructive: #e11d48;
-  --success: #357052;
-  --success-soft: #edf5ef;
-  --warning: #88621f;
-  --warning-soft: #faf3e3;
-  --info: #496d99;
-  --info-soft: #eef3f9;
-  --danger: #a34e5a;
-  --danger-soft: #faeef0;
-  --teal: #397b7a;
-  --mauve: #876483;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #a1a1aa;
-  --sidebar: #fafafa;
-  --sidebar-foreground: #09090b;
-  --sidebar-primary: #18181b;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #f4f4f5;
-  --sidebar-accent-foreground: #18181b;
-  --sidebar-border: #e4e4e7;
-  --sidebar-ring: #a1a1aa;
-  --chart-revenue: #479b68;
-  --chart-expenses: #c95d61;
-  --chart-goal: #8b929b;
-  --chart-1: #d18b58;
-  --chart-2: #419f95;
-  --chart-3: #547fa8;
-  --chart-4: #c4a044;
-  --chart-5: #aa76ac;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --background: #09090b;
-    --foreground: #fafafa;
-    --card: #18181b;
-    --card-foreground: #fafafa;
-    --popover: #18181b;
-    --popover-foreground: #fafafa;
-    --primary: #fafafa;
-    --primary-foreground: #18181b;
-    --secondary: #27272a;
-    --secondary-foreground: #fafafa;
-    --muted: #27272a;
-    --muted-foreground: #a1a1aa;
-    --accent: #27272a;
-    --accent-foreground: #fafafa;
-    --destructive: #f43f5e;
-    --success: #91c6a4;
-    --success-soft: #1c3025;
-    --warning: #d9b573;
-    --warning-soft: #342c1d;
-    --info: #9bb9dc;
-    --info-soft: #202d3e;
-    --danger: #e0a0ab;
-    --danger-soft: #382329;
-    --teal: #8bbfbc;
-    --mauve: #c2a2bd;
-    --border: #3f3f46;
-    --input: #3f3f46;
-    --ring: #71717a;
-    --sidebar: #111113;
-    --sidebar-foreground: #fafafa;
-    --sidebar-primary: #fafafa;
-    --sidebar-primary-foreground: #18181b;
-    --sidebar-accent: #27272a;
-    --sidebar-accent-foreground: #fafafa;
-    --sidebar-border: #3f3f46;
-    --sidebar-ring: #71717a;
-    --chart-revenue: #70bc8e;
-    --chart-expenses: #e18b90;
-    --chart-goal: #a1a1aa;
-    --chart-1: #dba071;
-    --chart-2: #6dbbb0;
-    --chart-3: #7da3cb;
-    --chart-4: #d5bb65;
-    --chart-5: #c390c5;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
-  body {
-    @apply bg-background text-foreground;
-  }
-}
+/* The look is Sefer Design Co.'s: the roles, fonts, radius and motion come from the brand package (biz's accent on the shared base), and
+   Tailwind's colors and `dark:` from its Tailwind file. Light and dark follow the system (`data-theme` on <html> would force one). */
+@import "@seferdesign/brand/css/biz";
+@import "@seferdesign/brand/tailwind";
+/* The shared controls' motion and the classes they use (it tells Tailwind to scan the package). */
+@import "@seferdesign/ui/css";
+/* The page shell's base rules and classes: page and section headings, forms (`record-form`, `form-field`...). biz's own classes below add to them. */
+@import "@seferdesign/ui/shell";
+/* Build output is not source: the source maps in it hold class names with the quotes escaped, which Tailwind turns into broken CSS. */
+@source not "../.next";
 
 @layer components {
+  /* biz's forms are wider than the shell's default and centred on the page. */
+  .record-form {
+    @apply mx-auto max-w-4xl;
+  }
+
   .amount-positive {
     color: var(--success);
   }
 
   .amount-negative {
     color: var(--danger);
-  }
-
-  .record-form {
-    @apply mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-6 sm:grid-cols-2;
-  }
-
-  .form-field {
-    @apply grid min-w-0 content-start gap-2;
-  }
-
-  /* A titled group of fields in a longer form. */
-  .form-section {
-    @apply col-span-full border-b border-border pb-2 text-base font-semibold leading-none;
-  }
-
-  .form-section:not(:first-child) {
-    @apply mt-4;
-  }
-
-  .form-field-wide,
-  .form-error {
-    @apply col-span-full;
-  }
-
-  .form-label {
-    @apply text-sm font-medium leading-none;
-  }
-
-  .form-help {
-    @apply text-sm text-muted-foreground;
-  }
-
-  .form-actions {
-    @apply col-span-full flex flex-wrap items-center gap-2;
   }
 
   /* A row of filter button groups: side by side with room between them, wrapping on narrow screens. */
@@ -331,34 +152,6 @@
 
   .invoice-template-choice {
     @apply flex min-w-0 items-center gap-2;
-  }
-
-  .page-heading {
-    @apply flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between;
-  }
-
-  .page-heading h1 {
-    @apply text-2xl font-semibold leading-tight;
-  }
-
-  .page-description {
-    @apply max-w-2xl text-sm text-muted-foreground;
-  }
-
-  .heading-actions {
-    @apply flex flex-wrap items-center gap-2;
-  }
-
-  .section-heading {
-    @apply flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between;
-  }
-
-  .section-heading h2 {
-    @apply text-lg font-semibold;
-  }
-
-  .section-note {
-    @apply text-sm text-muted-foreground;
   }
 
   .table-wrap {

@@ -5,9 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
-import { Button } from './ui/button.js';
-import { Alert, AlertDescription } from './ui/alert.js';
-import { Spinner } from './ui/spinner.js';
+import { Button, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
 import {
   AlertDialog,
   AlertDialogCancel,

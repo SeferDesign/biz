@@ -51,6 +51,8 @@ function loadComponent(filename) {
     module: { type: 'commonjs' }
   });
   const resolveModule = (specifier) => {
+    // @seferdesign/ui ships its JSX source, which Next compiles with the app: compile it here too.
+    if (specifier === '@seferdesign/ui') return loadComponent(require.resolve(specifier));
     if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return require(specifier);
     let resolved = specifier.startsWith('@/')
       ? path.join(webRoot, specifier.slice(2)) : path.resolve(path.dirname(filename), specifier);

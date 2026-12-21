@@ -1,4 +1,4 @@
-import { Skeleton } from '../../components/ui/skeleton.js';
+import { Skeleton } from '@seferdesign/ui';
 
 // Shown the moment a link is clicked, while the next page waits on the API.
 export default function Loading() {

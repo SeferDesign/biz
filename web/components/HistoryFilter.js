@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ListFilter } from 'lucide-react';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 import { Combobox } from './ui/combobox.js';
 
 const options = [

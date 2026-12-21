@@ -7,8 +7,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api-client.js';
 import { iconColors } from '../lib/icon-colors.js';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from './ui/command.js';
-import { Kbd } from './ui/kbd.js';
-import { Skeleton } from './ui/skeleton.js';
+import { Kbd, Skeleton } from '@seferdesign/ui';
 
 const resultGroups = [
   { type: 'Client', label: 'Clients', Icon: Users, iconColor: iconColors.clients },

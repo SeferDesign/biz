@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import { emptyValue, formatMoney, formatTableDate, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
-import { Button } from '../../../components/ui/button.js';
+import { Button } from '@seferdesign/ui';
 import { ButtonGroup } from '../../../components/ui/button-group.js';
 
 export const metadata = { title: 'Expenses' };

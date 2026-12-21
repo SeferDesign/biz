@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from './button.js';
+import { Button } from '@seferdesign/ui';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './command.js';
 import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
 

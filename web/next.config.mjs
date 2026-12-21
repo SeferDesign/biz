@@ -4,7 +4,8 @@ const nextConfig = {
   experimental: {
     externalDir: true
   },
-  transpilePackages: ['@seferbiz/company'],
+  // @seferdesign/ui ships its JSX source: Next compiles it with the app.
+  transpilePackages: ['@seferbiz/company', '@seferdesign/ui'],
   // Required so the dev server accepts requests proxied through nginx at biz.loc.
   allowedDevOrigins: ['biz.loc'],
   // Lets the iPhone and Mac app offer the saved web login (see docs/apple.md). Apple fetches this file without an

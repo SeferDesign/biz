@@ -1,10 +1,6 @@
 import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
-import { Badge } from './ui/badge.js';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.js';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card.js';
+import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle } from '@seferdesign/ui';
 import { Separator } from './ui/separator.js';
 import { Paginator } from './ui/pagination.js';
 const whitespacePattern = /\s+/;

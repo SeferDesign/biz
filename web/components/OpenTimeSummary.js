@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { formatHours } from '../lib/api.js';
 import { openTimeSummary } from '../lib/open-time-summary.js';
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './ui/table.js';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
 
 // A table of all open time: one row per client, billable and unbillable hours (billable in bold), and totals.
 export default function OpenTimeSummary({ summary }) {

@@ -6,10 +6,8 @@ import { chartColors, chartPalette } from '../../../../components/charts/theme.j
 import Notice from '../../../../components/Notice.js';
 import TimeCalendar from '../../../../components/TimeCalendar.js';
 import TimeChartFilters from '../../../../components/TimeChartFilters.js';
-import { Button } from '../../../../components/ui/button.js';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
 import { ButtonGroup } from '../../../../components/ui/button-group.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../../../../components/ui/empty.js';
 import { businessTimeZone, formatHours } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import {

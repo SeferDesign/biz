@@ -10,8 +10,7 @@ import { emptyValue, formatMoney, formatTableDate, invoiceDisplayStatus } from '
 import { getApiData } from '../../lib/api-server.js';
 import { annualRunRate, monthlyGoal, trailingMonths } from '../../lib/chart-data.js';
 import { iconColors } from '../../lib/icon-colors.js';
-import { Badge } from '../../components/ui/badge.js';
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '../../components/ui/card.js';
+import { Badge, Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@seferdesign/ui';
 
 export default async function Home() {
   const summaryResult = await getApiData('/dashboard');

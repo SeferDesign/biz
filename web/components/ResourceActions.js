@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Pencil } from 'lucide-react';
 import DeleteButton from './DeleteButton.js';
-import { Button } from './ui/button.js';
+import { Button } from '@seferdesign/ui';
 import { ButtonGroup } from './ui/button-group.js';
 
 export default function ResourceActions({ editHref, deleteEndpoint, returnTo, label }) {

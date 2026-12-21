@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from './ui/button.js';
+import { Button, Spinner, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
 import { ArrowRight, Check, Copy, CreditCard, Landmark } from 'lucide-react';
-import { Spinner } from './ui/spinner.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
 import { Separator } from './ui/separator.js';
 import { formatMoney } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';

@@ -3,9 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
-import { Spinner } from './ui/spinner.js';
+import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
 import { apiRequest } from '../lib/api-client.js';
-import { Button } from './ui/button.js';
 import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
 import { recordsPerPage } from '../lib/api.js';
@@ -13,7 +12,6 @@ import Notice from './Notice.js';
 import { DatePicker } from './ui/date-picker.js';
 import { Combobox } from './ui/combobox.js';
 import { StatusBadge } from './ResourcePage.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.js';
 import { Paginator } from './ui/pagination.js';
 
 const blankExpense = () => ({ name: '', vendor_id: '', date: '', cost: '', account: 'Business', notes: '' });

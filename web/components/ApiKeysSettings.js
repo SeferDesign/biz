@@ -5,13 +5,7 @@ import { Copy, KeyRound, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { browserApiBaseUrl, businessTimeZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
-import { Alert, AlertDescription } from './ui/alert.js';
-import { Badge } from './ui/badge.js';
-import { Button } from './ui/button.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.js';
-import { Input } from './ui/input.js';
-import { Spinner } from './ui/spinner.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.js';
+import { Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Spinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
 
 function formatDateTime(value) {
   if (!value) return 'Never';

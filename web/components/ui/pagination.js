@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react';
+import { buttonVariants } from '@seferdesign/ui';
 import { cn } from '@/lib/utils';
-import { buttonVariants } from './button.js';
 
 function getPaginationItems(currentPage, pageCount) {
   if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1);

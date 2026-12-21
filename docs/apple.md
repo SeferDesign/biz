@@ -62,14 +62,17 @@ xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
 
 ## Look
 
-The Apple apps share one look with pm (SDC-268): Linear's, set in SF Pro. Calm and roomy rather than dense: 14 pt text (a tenth
-larger on iPhone and iPad), a 28 pt page title, one 40 pt line per record (44 pt on a touch screen), hairline dividers, capsule
-labels, a quiet sidebar, and one deep teal accent (`Theme.accent`, `AccentColor` in the asset catalog). The colors that mean
-money (revenue, expenses, goal) and a record's status keep their own muted palette.
+The Apple apps share one look with the web app, pm and the rest of Sefer Design Co.: the brand package's (`SeferBrand` and
+`SeferUI`, from github.com/SeferDesign/brand, applied once with `.brandTheme(.biz)`). Calm and roomy rather than dense: 14 pt
+text (a tenth larger on iPhone and iPad), a 28 pt page title, one 40 pt line per record (44 pt on a touch screen), hairline
+dividers, capsule labels, a quiet sidebar, and one blue accent (`Theme.accent`, `AccentColor` in the asset catalog, written by
+`brand accent biz`). Money in, money out and the goal are the brand's `success`, `danger` and muted roles, and chart series are
+`chart-1` to `chart-5`.
 
-- **Tokens and parts:** `UI/Theme.swift` (colors, type, row heights), `UI/Components.swift` (`Hairline`, `Chip`, `StatusBadge`,
-  `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`) and `UI/ButtonStyles.swift` (`.quiet`, `.prominent`, `.hover`).
-  A line between two parts of a page is `Hairline()`, never `Divider()`.
+- **Tokens and parts:** `UI/Theme.swift` (names the brand's colors, type and row heights; change a value in the brand's tokens,
+  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`),
+  `UI/ButtonStyles.swift` (`.quiet`, `.prominent`, `.hover`) and `SeferUI` (`Hairline`, `Chip`). A line between two parts of a page
+  is `Hairline()`, never `Divider()`. `npm run lint` runs `brand literals apple` too: no color value or SF Symbol in the app.
 - **Icons** are [Lucide](https://lucide.dev)'s, as on the web, never an SF Symbol: `Lucide("name")`, `Label("Title", icon: "name")`,
   `Button("Title", icon: "name")` (`UI/Icon.swift`). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds
   `Assets.xcassets/Lucide` (it downloads `lucide-static`, so needs `npm`).
