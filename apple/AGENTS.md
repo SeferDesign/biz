@@ -53,7 +53,7 @@ elements for rows, no colour-only status (statuses are text badges).
 - If `make dev` is already watching this checkout, let it deploy instead of starting a competing build.
 - Preserve simulator app data. Never erase it or copy credentials from real devices. Use `make install-iphone` or
   `make install-mac` only when asked.
-- Run `make test` before declaring work done. `make build-ios` and `make build-mac` check that both platforms compile.
+- CI does not build or test this folder, so run `make check`, `make test` and `make build-ios` before declaring work done or merging. `make build-mac` checks a signed Mac build.
 - The local stack (`npm start`, then `npm run local -- seed` from the repository root) serves
   `https://api.biz.loc:9443`; its demo sign-in is in the README. The prefill environment variables in
   [docs/apple.md](../docs/apple.md#against-the-local-stack) avoid typing it into the simulator.
