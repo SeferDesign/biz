@@ -364,6 +364,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Icon;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = IconTest;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SeferBiz/SeferBiz.entitlements;
 				CODE_SIGN_STYLE = Automatic;
