@@ -7,6 +7,7 @@
 //!
 //! With `biz autoupdate on`, it installs the newer release in the background instead of only mentioning it: a detached
 //! `biz update --yes` that takes the prebuilt binary or nothing (it never compiles), started at most every six hours.
+//! Only Linux has prebuilt binaries, so on a Mac it just mentions the release.
 
 use std::io::IsTerminal;
 
@@ -19,6 +20,8 @@ use crate::update;
 
 const CHECK_EVERY_SECONDS: i64 = 6 * 60 * 60;
 const WAIT_SECONDS: u64 = 2;
+/// Releases carry binaries for Linux only, and an automatic update never compiles, so elsewhere it only reminds.
+pub const HAS_PREBUILT: bool = cfg!(target_os = "linux");
 
 /// True for `YYYY.MM.NNN`: four digits, a month from 01 to 12, and three digits.
 pub fn is_release(version: &str) -> bool {
@@ -86,7 +89,7 @@ pub fn remind(paths: &Paths, current: &str) {
     let Ok(Some(latest)) = newer_release(paths, current, now, || api::get_json_quickly(&url, WAIT_SECONDS).and_then(|body| parse_latest(&body))) else {
         return;
     };
-    if claim_auto_update(paths, now).unwrap_or(false) && update::start_in_background(paths) {
+    if HAS_PREBUILT && claim_auto_update(paths, now).unwrap_or(false) && update::start_in_background(paths) {
         eprintln!("\nUpdating biz to {latest} in the background (this is {current}). `biz autoupdate off` turns this off.");
     } else {
         eprintln!("\n{}", message(current, &latest));

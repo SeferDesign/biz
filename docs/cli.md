@@ -7,8 +7,8 @@ log shows up in the web app, and anything logged there or on another computer sh
 ## Install
 
 Two ways. Either way `biz` lands in `~/.cargo/bin`, so make sure that directory is on your `PATH`. A checkout builds it
-from source, so that needs Rust (`cargo`, version 1.89 or newer); the install script downloads a prebuilt release when there
-is one, and needs Rust only when there isn't.
+from source, so that needs Rust (`cargo`, version 1.89 or newer). The install script downloads a prebuilt release on Linux; on
+a Mac it builds from source too.
 
 ### Option 1: from a checkout of the repository
 
@@ -25,9 +25,9 @@ installs just `biz`; both stamp it with the same version as the app (the release
 ### Option 2: the raw install script (no checkout needed)
 
 `cli/install.sh` in the repository installs or updates `biz` by itself. It needs git, plus curl and tar. It finds the latest
-release and downloads the prebuilt `biz` the Deploy workflow attached to it (macOS and Linux, Intel and ARM; see
-[Releases](operations.md#releases-and-versions)), checks its checksum, and installs it. This is the way to set up a new
-computer, and it needs no Rust:
+release. On Linux (Intel and ARM) it downloads the prebuilt `biz` the Deploy workflow attached to it (see
+[Releases](operations.md#releases-and-versions)), checks its checksum, and installs it, with no Rust needed. On a Mac it
+builds that release from source. This is the way to set up a new computer:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SeferDesign/biz/master/cli/install.sh | bash
@@ -61,8 +61,8 @@ biz update
 ```
 
 This downloads `cli/install.sh` from the repository (the copy on `master`), shows where it came from, asks before
-running it, and then the script finds the **latest release**, downloads the prebuilt `biz` for this computer, and replaces
-the installed copy (a few seconds). Add `--yes` to skip the question, or `--show` to read the script without running it. It
+running it, and then the script finds the **latest release**, downloads the prebuilt `biz` for this computer (Linux), and
+replaces the installed copy (a few seconds). Add `--yes` to skip the question, or `--show` to read the script without running it. It
 needs no saved login, so it still works if something else is broken. If there is no prebuilt binary it clones just the
 `cli/` folder at that tag and builds it instead: the first build takes a minute; later ones reuse a build cache in
 `~/.cache/biz-cli`. If the script fails, the installed copy is left as it was.
@@ -105,6 +105,7 @@ With automatic updates on, the same check installs the newer release instead of 
 ran is not slowed down, and the new copy is in place a few seconds later. It is off unless you turn it on, and it is a
 setting of the computer (`~/.biz/settings.json`), not of the login, so it needs no sign-in and survives `biz logout`.
 
+- On a Mac there is no prebuilt binary, so it only shows the reminder.
 - It only ever installs a release's **prebuilt** binary (the install script runs with `BIZ_PREBUILT_ONLY=1`), never
   compiling in the background. A release whose binaries are not attached yet is simply tried again later.
 - It starts an update at most every six hours, so a failed one is not retried on every command; until it succeeds the

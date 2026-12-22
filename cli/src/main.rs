@@ -1347,6 +1347,9 @@ fn autoupdate(paths: &Paths, out: &Out, args: AutosyncArgs) -> Result<()> {
     };
     if settings.auto_update {
         text.push_str(" When biz notices a newer release (it checks at most every six hours, when you run it in a terminal), it installs the prebuilt release in the background.");
+        if !release::HAS_PREBUILT {
+            text.push_str(" Releases have no prebuilt binary for this system, so here it only says there is a newer one; `biz update` builds it.");
+        }
         if !release::is_release(VERSION) {
             text.push_str(&format!(" This copy is {VERSION}, not a release, so it is never updated automatically; `biz update` installs the latest release."));
         }
