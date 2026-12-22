@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Mac app people download from a GitHub release: signed with Developer ID, notarized, zipped, and described
-# in a Sparkle appcast so installed copies update themselves. The Deploy workflow runs it for every release and attaches
-# the two files it makes (build/release/<version>/SeferBiz-<version>.zip and appcast.xml) to that release.
+# in a Sparkle appcast so installed copies update themselves. Nothing runs it automatically: it makes
+# build/release/<version>/SeferBiz-<version>.zip and appcast.xml, which would be attached to that release by hand.
 #
 #   scripts/release_mac.sh            (or: make release-mac)
 #

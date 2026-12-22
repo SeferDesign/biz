@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Installs or updates the `biz` command line tool. A release is installed as the prebuilt binary the Deploy workflow
 # attached to it (no Rust needed); a branch, a release without a binary for this computer, or BIZ_FROM_SOURCE=1 builds
-# from source instead.
+# from source instead. Releases have binaries for Linux only,
+# so a Mac always builds from source.
 #
 # `biz update` downloads this file from the Biz repository and runs it. You can also run it yourself, which is how to
 # install on a new computer:
 #
 #   curl -fsSL https://raw.githubusercontent.com/SeferDesign/biz/master/cli/install.sh | bash
 #
-# It needs git, plus curl and tar for the prebuilt binary, or Rust (cargo) to build from source. Everything below is
+# It needs git, plus curl and tar for the prebuilt binary (Linux), or Rust (cargo) to build from source. Everything below is
 # optional:
 #
 #   BIZ_REF             branch or tag to install                     (default: the latest release)
@@ -50,11 +51,10 @@ finish() {
   esac
 }
 
-# The Deploy workflow attaches biz-<release>-<target>.tar.gz (holding just `biz`) and a .sha256 file to every release.
+# The Deploy workflow attaches biz-<release>-<target>.tar.gz (holding just `biz`) and a .sha256 file to every release, for
+# Linux only: anywhere else this builds from source.
 prebuilt_target() {
   case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) echo aarch64-apple-darwin ;;
-    Darwin-x86_64) echo x86_64-apple-darwin ;;
     Linux-x86_64) echo x86_64-unknown-linux-gnu ;;
     Linux-aarch64 | Linux-arm64) echo aarch64-unknown-linux-gnu ;;
     *) return 1 ;;
