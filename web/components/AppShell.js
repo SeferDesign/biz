@@ -28,12 +28,15 @@ import { BrandLockup } from './Brand.js';
 import OmniSearch from './OmniSearch.js';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
+  CommandPaletteTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroups,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -44,10 +47,10 @@ import {
   SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
+  SidebarSection,
   SidebarTrigger,
   useSidebar
-} from './ui/sidebar.js';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroups, DropdownMenuItem, DropdownMenuTrigger } from '@seferdesign/ui';
+} from '@seferdesign/ui';
 import { companyInfo } from '@seferbiz/company';
 import {
   Breadcrumb,
@@ -128,19 +131,6 @@ function NavItem({ pathname, item }) {
   );
 }
 
-function NavGroup({ pathname, label, items }) {
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {items.map((item) => <NavItem key={item.href} pathname={pathname} item={item} />)}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  );
-}
-
 function TeamSwitcher() {
   const { state } = useSidebar();
 
@@ -166,22 +156,6 @@ function TeamSwitcher() {
       </SidebarMenuItem>
     </SidebarMenu>
   );
-}
-
-function SidebarSearch() {
-  const { isMobile, state } = useSidebar();
-
-  if (state === 'collapsed' && !isMobile) {
-    return (
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <OmniSearch compact />
-        </SidebarMenuItem>
-      </SidebarMenu>
-    );
-  }
-
-  return <OmniSearch />;
 }
 
 function Breadcrumbs({ pathname }) {
@@ -213,6 +187,8 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const accountHref = '/settings/account/profile';
+  // The payment pages have no search.
+  const searchable = !['/payment', '/payments'].includes(pathname);
   const accountActive = pathname.startsWith('/settings/account');
   const fullName = [user?.first_name, user?.last_name]
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
@@ -233,15 +209,20 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
   return (
     <BreadcrumbProvider>
     <SidebarProvider defaultOpen={sidebarOpen}>
+      <OmniSearch disabled={!searchable}>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <TeamSwitcher />
-          {!['/payment', '/payments'].includes(pathname) && <SidebarSearch />}
+          {searchable && <CommandPaletteTrigger />}
         </SidebarHeader>
         <SidebarContent>
           <nav aria-label="Main navigation">
-            <NavGroup pathname={pathname} label="Workspace" items={overviewNavigation} />
-            <NavGroup pathname={pathname} label="Insights" items={insightsNavigation} />
+            <SidebarSection label="Workspace">
+              {overviewNavigation.map((item) => <NavItem key={item.href} pathname={pathname} item={item} />)}
+            </SidebarSection>
+            <SidebarSection label="Insights">
+              {insightsNavigation.map((item) => <NavItem key={item.href} pathname={pathname} item={item} />)}
+            </SidebarSection>
           </nav>
         </SidebarContent>
         <SidebarFooter>
@@ -311,6 +292,7 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
         </header>
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>
       </SidebarInset>
+      </OmniSearch>
     </SidebarProvider>
     </BreadcrumbProvider>
   );

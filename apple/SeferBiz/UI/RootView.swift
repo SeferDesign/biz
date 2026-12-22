@@ -162,16 +162,11 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    item(.overview)
-                    Text("Records").font(Theme.small.weight(.medium)).foregroundStyle(Theme.tertiary)
-                        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 5)
-                        .accessibilityAddTraits(.isHeader)
+            SidebarList {
+                item(.overview)
+                SidebarSection("Records") {
                     ForEach(records, id: \.self) { item($0) }
                 }
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
             }
             Hairline()
             VStack(alignment: .leading, spacing: 2) {
@@ -191,40 +186,6 @@ private struct Sidebar: View {
     }
 
     private func item(_ section: AppSection) -> some View {
-        let selected = router.section == section
-        return Button { router.section = section } label: {
-            HStack(spacing: 10) {
-                Lucide(section.icon, size: 16 * Theme.scale).frame(width: 20).foregroundStyle(selected ? Theme.primary : Theme.tertiary)
-                Text(section.title).font(.system(size: 13.5 * Theme.scale, weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Theme.primary : Theme.secondary).lineLimit(1)
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 10).frame(height: Theme.touchHeight)
-            .contentShape(Rectangle())
-        }
-        // Selected is the darker fill with a darker icon; the others light up under the pointer.
-        .buttonStyle(SidebarItemStyle(selected: selected))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// A sidebar row: filled when it is the page open, and lit under the pointer when it is not.
-private struct SidebarItemStyle: ButtonStyle {
-    var selected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Lit(configuration: configuration, selected: selected)
-    }
-
-    private struct Lit: View {
-        var configuration: ButtonStyleConfiguration
-        var selected: Bool
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .background(selected || configuration.isPressed ? Theme.selected : hovering ? Theme.hover : .clear, in: RoundedRectangle(cornerRadius: 6))
-                .onHover { hovering = $0 }
-        }
+        SidebarRow(section.title, icon: section.icon, isSelected: router.section == section) { router.section = section }
     }
 }
