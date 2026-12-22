@@ -178,7 +178,7 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 
 Install tailflight once with `pipx install git+https://github.com/SeferDesign/tailflight` (or set `TAILFLIGHT` to a checkout's `bin/tailflight`). It needs Tailscale on the Mac with **HTTPS Certificates** turned on (admin console, DNS), the phone registered on your developer account (a first `make install-iphone` does that), and the Mac awake and online while it installs. It stops serving by itself after `OTA_MINUTES` (10; `0` keeps it up), and each send starts the time again; `make send-iphone-stop` ends it sooner. `OTA_PORT` (38453; never 443) and `OTA_LOCAL_PORT` (38454) change the ports, `OTA_BUILD=0 make send-iphone` serves the last build again (after a restart). A development profile lasts a year, so the app stops opening then until you send a new build.
 
-CI (`.github/workflows/apple.yml`) runs `make check`, `make test-mac` and `make build-ios` on every pull request that touches `apple/`.
+CI does not build or test the Apple app (GitHub's `xcode-27` runner often never picked the job up). Before merging a change to `apple/`, run `make check`, `make test` and `make build-ios` from `apple/`.
 
 Use a dedicated simulator for this app (`xcrun simctl create "Biz - iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4`)
 so its data stays apart from your other apps.
