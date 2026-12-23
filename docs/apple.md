@@ -79,7 +79,7 @@ dividers, capsule labels, a quiet sidebar, and one blue accent (`Theme.accent`, 
 - **Navigation:** a sidebar once the window is 700 pt wide or more (the Mac, an iPad, an unfolded Duo), a tab bar on a phone
   (`UI/RootView.swift`). The Mac has one window (`Window`, not `WindowGroup`), so a `seferbiz://` link never opens a second.
 - **Project layout:** `App/` (the app and its scenes), `Core/` (models, API, platform differences in `Platform.swift`),
-  `UI/` (SwiftUI), `Mac/` (AppKit and Mac-only code: Sparkle, the menu icons, `DebugSnapshots.swift`). New Swift files are picked
+  `UI/` (SwiftUI), `Mac/` (AppKit and Mac-only code: updates, the menu icons, `DebugSnapshots.swift`). New Swift files are picked
   up automatically (synchronised folders); do not edit `project.pbxproj` for them.
 
 ## Layout on each device
@@ -163,7 +163,7 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make install-simulator` | One build, install and launch in the `.env` simulator |
 | `make install-iphone` | Builds, installs and launches on every `DEVICE_ID`; when a phone cannot be reached it sends the build over Tailscale instead (`IPHONE_FALLBACK=0` turns that off) |
 | `make send-iphone`, `make send-iphone-stop` | Builds the iPhone app and serves an install page on your tailnet, with no cable and no TestFlight; `-stop` ends it ([below](#away-from-home)) |
-| `make release-mac` | Builds the downloadable Mac app (Developer ID, notarized) and its update feed into `apple/build/release/` ([below](#downloadable-mac-app)) |
+
 | `make install-mac` | Builds the Release Mac app (incremental Swift compilation, so a rebuild after an edit takes seconds), installs it into `/Applications`, then installs the `biz` command ([cli.md](cli.md)) from the same checkout; `SKIP_CLI=1` leaves `biz` out |
 | `make install-cli` | Installs just `biz`, at the same version as the app (needs Rust; without it `install-mac` still installs the app and says so) |
 | `make install` | iPhone, Mac and `biz`, built side by side; each runs to the end even if another fails. Also works from the repository root |
@@ -224,23 +224,19 @@ create an API key (Users and Access › Integrations › Keys, App Manager role)
 `~/.appstoreconnect/private_keys/`, then `cp .env.beta.sample .env.beta` and fill in `ASC_KEY_ID` and `ASC_ISSUER_ID`.
 Xcode's export step fails with "Copy failed" when Homebrew's rsync shadows the system one, so `beta.sh` puts `/usr/bin` first.
 
-### Downloadable Mac app
+### Updates
 
-Releases have no Mac app attached: GitHub's Mac runners often never picked the build up. Use `make install-mac` from a
-checkout, or TestFlight. `make release-mac` can still build a downloadable copy, signed with Developer ID and notarized,
-which updates itself with [Sparkle](https://sparkle-project.org) from the newest release's `appcast.xml`. Nothing uploads
-that file now, so a copy downloaded earlier stays as it is until you replace it.
+The Mac app shows its release at the foot of the sidebar and looks for a newer one while it is open (every five minutes, on
+a click, or Biz › Check for Updates…). Updating it is done by `sdc-update`, the helper from
+[SeferDesign/app-utils](https://github.com/SeferDesign/app-utils), which every Sefer Design app shares: it updates the
+checkout and runs `make update-mac` there, which installs the app and the `biz` command and opens the app again.
 
-- Only `release_mac.sh` sets the feed (`SPARKLE_FEED_URL`) and signs with `Config/Direct.entitlements`: the usual
-  entitlements plus the sandbox exception Sparkle's installer needs, kept out of the TestFlight builds. Keep its shared
-  entitlements in step with `SeferBiz/SeferBiz.entitlements`.
-- Sparkle checks each update against `SPARKLE_PUBLIC_KEY` in `Config/Base.xcconfig`. The private key is in the
-  maintainer's login keychain (account `seferbiz`, made with Sparkle's `generate_keys --account seferbiz`).
-- The TestFlight Mac app and a downloaded one share a bundle identifier and data; keep one of them in `/Applications`.
+One-time setup: install the helper (`make install TEAM=<team id>` in app-utils), then run `make install-mac` from the main
+checkout of this repository to register it (a worktree is never registered). Without the helper the app does not look for
+updates. TestFlight builds never do; TestFlight updates them.
 
-To build one locally, `make release-mac` signs with your Xcode account (or with `DEVELOPER_ID_PROFILE` set to an installed
-profile's name) and notarizes with the `.env.beta` key; `SKIP_NOTARIZE=1` skips that for a trial build.
-`FEED_URL` and `DOWNLOAD_URL` point a trial build at a local server, to try an update end to end.
+Releases have no Mac app attached: use `make install-mac` from a checkout, or TestFlight. The two share a bundle identifier
+and data; keep one of them in `/Applications`.
 
 ## Code map
 
@@ -248,7 +244,7 @@ profile's name) and notarizes with the `.env.beta` key; `SKIP_NOTARIZE=1` skips 
   requests and parsing), `Credentials` (the token, refreshed as needed), `Keychain`, the decoded `Models`, `Format` (US dollars, hours to the hundredth, UTC calendar days, like the web app),
   `Finance` and `TimeStats` (the run-rate, tax-estimate and time-chart maths ported from `web/lib/chart-data.js` and
   `web/lib/time-chart-data.js`).
-- `apple/SeferBiz/App/`: the app entry point and `AppUpdater` (Sparkle, Mac only).
+- `apple/SeferBiz/App/`: the app entry point and its scenes.
 - `apple/SeferBiz/UI/`: one file per section, `Navigation.swift` (the `Route` every screen can link to, and
   `MasterDetail`), `Components.swift` (`Loaded`, `PagedList`, cards, rows).
 - `apple/SeferBizTests/`: unit tests for formatting, decoding and the finance maths.

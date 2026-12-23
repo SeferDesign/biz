@@ -1,5 +1,8 @@
 import SwiftUI
 import SeferUI
+#if os(macOS)
+import SDCUpdate
+#endif
 
 struct RootView: View {
     @Environment(AppSession.self) private var session
@@ -175,6 +178,9 @@ private struct Sidebar: View {
                     Text(email).font(Theme.tiny).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                 }
+                #if os(macOS)
+                UpdateStatusLine(.biz)
+                #endif
             }
             .padding(8)
         }

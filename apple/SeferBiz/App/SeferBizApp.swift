@@ -1,14 +1,13 @@
 import SwiftUI
 import SeferBrand
+#if os(macOS)
+import SDCUpdate
+#endif
 
 @main
 struct SeferBizApp: App {
     @State private var session = AppSession()
     @State private var router = AppRouter()
-    #if os(macOS)
-    @State private var updater = AppUpdater.shared
-    #endif
-
     #if os(macOS)
     var body: some Scene {
         // One window (`Window`, not `WindowGroup`), so a seferbiz:// link goes to it instead of opening a second.
@@ -16,6 +15,7 @@ struct SeferBizApp: App {
             RootView()
                 .environment(session)
                 .environment(router)
+                .appUpdates(.biz)
                 .brandTheme(.biz)
                 #if DEBUG
                 .task { await DebugSnapshots.runIfRequested(router: router, session: session) }
@@ -23,10 +23,10 @@ struct SeferBizApp: App {
         }
         .defaultSize(width: 1180, height: 780)
         .commands {
-            // Biz > Check for Updates…, in the downloaded app only (see AppUpdater).
-            if updater.isEnabled {
+            // Biz > Check for Updates…, where sdc-update can be asked (see AppUpdater.biz).
+            if AppUpdater.biz.canCheck {
                 CommandGroup(after: .appInfo) {
-                    Button("Check for Updates…") { updater.checkForUpdates() }
+                    Button("Check for Updates…") { Task { await AppUpdater.biz.checkForUpdate() } }
                 }
             }
         }
@@ -36,7 +36,7 @@ struct SeferBizApp: App {
             SettingsView()
                 .environment(session)
                 .brandTheme(.biz)
-                .frame(width: 460, height: updater.isEnabled ? 560 : 420)
+                .frame(width: 460, height: 420)
         }
     }
     #else

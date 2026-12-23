@@ -24,6 +24,12 @@ if [[ ! -d "$DESTINATION_DIR" ]]; then
 fi
 
 release_version_settings
+
+# sdc-update builds what "Update available" asks for from the checkout registered here. A worktree is left out.
+helper="$HOME/.sdc-update/bin/sdc-update"
+if [[ -x "$helper" && -d "$APPLE_DIR/../.git" ]]; then
+  "$helper" register com.seferdesign.biz "$(cd "$APPLE_DIR/.." && pwd)" --make update-mac || true
+fi
 # Incremental Swift compilation keeps -O but uses every core and only rebuilds what changed. It gives up some cross-file
 # inlining, which a local install does not need; the TestFlight and release builds keep whole-module.
 SPEED=(SWIFT_COMPILATION_MODE=incremental)
