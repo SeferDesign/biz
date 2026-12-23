@@ -1,4 +1,6 @@
 import SwiftUI
+import SeferBrand
+import SeferUI
 
 // MARK: Loading
 
@@ -183,13 +185,13 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
 struct StatusBadge: View {
     let status: String
 
-    private var color: Color {
+    private var colors: (text: Color, fill: Color) {
         switch status.lowercased() {
-        case "paid", "succeeded", "active", "billable": Theme.success
-        case "sent", "scheduled", "processing", "submitted", "open": Theme.info
-        case "due", "planned", "paused": Theme.warning
-        case "overdue", "failed": Theme.danger
-        default: Theme.secondary
+        case "paid", "succeeded", "active", "billable": (Theme.success, Theme.successSoft)
+        case "sent", "scheduled", "processing", "submitted", "open": (Theme.info, Theme.infoSoft)
+        case "due", "planned", "paused": (Theme.warning, Theme.warningSoft)
+        case "overdue", "failed": (Theme.danger, Theme.dangerSoft)
+        default: (Theme.secondary, Theme.hover)
         }
     }
 
@@ -198,9 +200,9 @@ struct StatusBadge: View {
             .font(Theme.tiny.weight(.medium))
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .foregroundStyle(color)
-            .background(color.opacity(0.12), in: .capsule)
-            .overlay(Capsule().strokeBorder(color.opacity(0.25), lineWidth: 1))
+            .foregroundStyle(colors.text)
+            .background(colors.fill, in: .capsule)
+            .overlay(Capsule().strokeBorder(colors.text.opacity(0.2), lineWidth: 1))
     }
 }
 
@@ -270,8 +272,7 @@ struct StatCard<Detail: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.divider, lineWidth: 1))
+        .cardSurface()
         .accessibilityElement(children: .combine)
     }
 }
@@ -348,6 +349,12 @@ struct PageScroll<Content: View>: View {
 }
 
 extension View {
+    /// A card: the raised surface with a hairline around it.
+    func cardSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: BrandLayout.radius, style: .continuous)
+        return background(Theme.raised, in: shape).overlay(shape.strokeBorder(Theme.divider, lineWidth: 1))
+    }
+
     /// Compact titles on iOS; macOS has no such thing.
     func inlineTitle() -> some View {
         #if os(iOS)

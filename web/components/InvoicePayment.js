@@ -1,9 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Spinner, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
+import { Button, Spinner, Card, CardContent, CardDescription, CardHeader, CardTitle, Hairline } from '@seferdesign/ui';
 import { ArrowRight, Check, Copy, CreditCard, Landmark } from 'lucide-react';
-import { Separator } from './ui/separator.js';
 import { formatMoney } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
 import { paymentIconColors } from '../lib/icon-colors.js';
@@ -75,7 +74,7 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
               <CardDescription>{optionDescription(option)}</CardDescription>
             </CardHeader>
             <CardContent className="mt-auto space-y-4">
-              <Separator />
+              <Hairline />
               <p className="text-2xl font-semibold tabular-nums">{fromCents(option.total_cents)}</p>
               <Button
                 className="w-full justify-between"
@@ -101,7 +100,7 @@ export default function InvoicePayment({ invoiceId, accessToken, methods = [], a
             <CardDescription>Send to {companyInfo.emailContact}.</CardDescription>
           </CardHeader>
           <CardContent className="mt-auto space-y-4">
-            <Separator />
+            <Hairline />
             <p className="text-2xl font-semibold tabular-nums">{amountLabel}</p>
             <Button className="w-full justify-between" variant="outline" disabled={Boolean(pendingMethod) || copyingZelle} aria-busy={copyingZelle} onClick={copyZelleDetails} type="button">
               {copyingZelle ? 'Copying payment details...' : zelleCopied ? 'Payment details copied' : 'Copy payment details'}

@@ -6,7 +6,7 @@ import { chartColors, chartPalette } from '../../../../components/charts/theme.j
 import Notice from '../../../../components/Notice.js';
 import TimeCalendar from '../../../../components/TimeCalendar.js';
 import TimeChartFilters from '../../../../components/TimeChartFilters.js';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading } from '@seferdesign/ui';
 import { ButtonGroup } from '../../../../components/ui/button-group.js';
 import { businessTimeZone, formatHours } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
@@ -111,15 +111,9 @@ export default async function TimeChartsPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Time charts</h1>
-          <p className="page-description">{rangeLabel(from, to)} · {clientLabel}{billing ? ` · ${billing}` : ''}</p>
-        </div>
-        <div className="heading-actions">
+      <PageHeading title="Time charts" description={`${rangeLabel(from, to)} · ${clientLabel}${billing ? ` · ${billing}` : ''}`}>
           <Button asChild variant="outline"><Link href="/time"><Clock aria-hidden="true" />Time entries</Link></Button>
-        </div>
-      </div>
+      </PageHeading>
 
       <TimeChartFilters
         clients={clients}

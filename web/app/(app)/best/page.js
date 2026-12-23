@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { formatMoney } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import Notice from '../../../components/Notice.js';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading } from '@seferdesign/ui';
 
 export const metadata = { title: 'Best Performances' };
 
@@ -58,12 +58,7 @@ export default async function BestPage() {
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Best Performances</h1>
-          <p className="page-description">The strongest paid-income periods across the ledger.</p>
-        </div>
-      </div>
+      <PageHeading title="Best Performances" description="The strongest paid-income periods across the ledger." />
 
       {!years.length && (
         <Empty>

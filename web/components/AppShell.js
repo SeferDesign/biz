@@ -49,7 +49,8 @@ import {
   SidebarRail,
   SidebarSection,
   SidebarTrigger,
-  useSidebar
+  useSidebar,
+  Hairline
 } from '@seferdesign/ui';
 import { companyInfo } from '@seferbiz/company';
 import {
@@ -287,7 +288,7 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center gap-2 px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <SidebarTrigger />
-          <div aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
+          <Hairline vertical aria-hidden="true" className="h-4 self-center" />
           <Breadcrumbs pathname={pathname} />
         </header>
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>

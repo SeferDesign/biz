@@ -3,8 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Play, RefreshCw } from 'lucide-react';
-import { Button, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
-import { Separator } from './ui/separator.js';
+import { Button, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Alert, AlertDescription, Spinner, Hairline } from '@seferdesign/ui';
 import { businessTimeZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
 
@@ -94,7 +93,7 @@ export default function BackupStatus({ status }) {
           </div>
           <Badge variant={stateVariants[state]}>{stateLabels[state]}</Badge>
         </CardHeader>
-        <Separator />
+        <Hairline />
         <CardContent>
           <dl className="grid gap-x-8 gap-y-6 pt-6 sm:grid-cols-2">
             <div className="space-y-1">

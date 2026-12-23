@@ -7,7 +7,7 @@ import ResourceActions from '../../../../components/ResourceActions.js';
 import LinkPanel from '../../../../components/LinkPanel.js';
 import Notice from '../../../../components/Notice.js';
 import { emptyValue, browserApiBaseUrl, formatHours, formatMoney, formatTableDate, newestInvoicesFirst, paidInvoicesByYear, parsePage, invoiceDisplayStatus } from '../../../../lib/api.js';
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, PageHeading } from '@seferdesign/ui';
 import { getApiData } from '../../../../lib/api-server.js';
 import { settingOn } from '../../../../lib/time-settings.js';
 import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';
@@ -108,16 +108,15 @@ export default async function ClientDetailPage({ params, searchParams }) {
   return (
     <>
       <BreadcrumbLabel label={client.name} />
-      <div className="page-heading">
-        <div><h1>{client.name || 'Unnamed client'}</h1></div>
+      <PageHeading title={client.name || 'Unnamed client'}>
         {!accessToken && (
-          <div className="heading-actions">
-            <NewButton href={`/time/new?client_id=${encodeURIComponent(client.id)}`} label="Log Time" className="bg-cyan-700 text-white hover:bg-cyan-800 dark:bg-cyan-600 dark:hover:bg-cyan-700" />
+          <>
+            <NewButton href={`/time/new?client_id=${encodeURIComponent(client.id)}`} label="Log Time" />
             <NewButton href={`/invoices/new?client_id=${encodeURIComponent(client.id)}`} label="New Invoice" />
             <ResourceActions editHref={`/clients/${client.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/clients/${client.id}`} returnTo="/clients" label="client" />
-          </div>
+          </>
         )}
-      </div>
+      </PageHeading>
       <DetailGrid hideHeading={Boolean(accessToken)} sections={sections} />
       {!accessToken && <LinkPanel
         title="Client portal link"

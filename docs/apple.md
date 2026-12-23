@@ -70,16 +70,16 @@ dividers, capsule labels, a quiet sidebar, and one blue accent (`Theme.accent`, 
 `chart-1` to `chart-5`.
 
 - **Tokens and parts:** `UI/Theme.swift` (names the brand's colors, type and row heights; change a value in the brand's tokens,
-  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`),
-  `UI/ButtonStyles.swift` (`.quiet`, `.prominent`, `.hover`) and `SeferUI` (`Hairline`, `Chip`). A line between two parts of a page
+  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`, `cardSurface`)
+  and `SeferUI` (`.quiet` buttons, `Hairline`, the sidebar). A line between two parts of a page
   is `Hairline()`, never `Divider()`. `npm run lint` runs `brand literals apple` too: no color value or SF Symbol in the app.
 - **Icons** are [Lucide](https://lucide.dev)'s, as on the web, never an SF Symbol: `Lucide("name")`, `Label("Title", icon: "name")`,
-  `Button("Title", icon: "name")` (`UI/Icon.swift`). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds
+  `Button("Title", icon: "name")`, from `SeferBrand` (`UI/Icon.swift` adds what it lacks). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds
   `Assets.xcassets/Lucide` (it downloads `lucide-static`, so needs `npm`).
 - **Navigation:** a sidebar once the window is 700 pt wide or more (the Mac, an iPad, an unfolded Duo), a tab bar on a phone
   (`UI/RootView.swift`). The Mac has one window (`Window`, not `WindowGroup`), so a `seferbiz://` link never opens a second.
 - **Project layout:** `App/` (the app and its scenes), `Core/` (models, API, platform differences in `Platform.swift`),
-  `UI/` (SwiftUI), `Mac/` (AppKit and Mac-only code: updates, the menu icons, `DebugSnapshots.swift`). New Swift files are picked
+  `UI/` (SwiftUI), `Mac/` (AppKit and Mac-only code: updates, `DebugSnapshots.swift`). New Swift files are picked
   up automatically (synchronised folders); do not edit `project.pbxproj` for them.
 
 ## Layout on each device

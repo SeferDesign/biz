@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 // The forms for expenses, vendors, clients, years and invoice templates. Each follows the web app's form for the same record
 // (`web/lib/record-fields.js`), sends only what the API's validation allows, and shows the server's message when it refuses.

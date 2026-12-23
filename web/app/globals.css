@@ -66,10 +66,6 @@
     @apply w-full;
   }
 
-  .invoice-template-select {
-    @apply h-10 min-w-0 flex-1 truncate rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50;
-  }
-
   .month-goal-grid {
     @apply grid grid-cols-2 gap-3 sm:grid-cols-4;
   }
@@ -266,14 +262,6 @@
   .detail-section.client-link-panel,
   .detail-section.invoice-email-panel {
     @apply mt-4;
-  }
-
-  .sheet-count {
-    @apply inline-flex items-center rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground;
-  }
-
-  .sheet-heading-actions {
-    @apply flex-wrap;
   }
 
   .sheet-state {

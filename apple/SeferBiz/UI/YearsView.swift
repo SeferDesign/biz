@@ -1,5 +1,7 @@
 import Charts
 import SwiftUI
+import SeferBrand
+import SeferUI
 
 struct YearsView: View {
     @State private var creating: FormTarget<YearRecord>?
@@ -147,7 +149,7 @@ private struct YearDetailContent: View {
                                 MoneyRow(primary: client.name, secondary: "\(client.invoiceCount) invoices paid", amount: Format.money(client.total))
                             }
                             .buttonStyle(.plain)
-                            Divider()
+                            Hairline()
                         }
                     }
                 }
@@ -163,7 +165,7 @@ private struct YearDetailContent: View {
                                      amount: Format.money(invoice.amount, currency: invoice.currency))
                         }
                         .buttonStyle(.plain)
-                        Divider()
+                        Hairline()
                     }
                 }
                 if bundle.income.invoices.count > 15 {
@@ -181,7 +183,7 @@ private struct YearDetailContent: View {
                                      badge: expense.planned ? "planned" : nil)
                         }
                         .buttonStyle(.plain)
-                        Divider()
+                        Hairline()
                     }
                 }
                 if bundle.expenses.expenses.count > 15 {
@@ -195,7 +197,7 @@ private struct YearDetailContent: View {
         LazyVStack(spacing: 0) { content() }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+            .cardSurface()
     }
 }
 

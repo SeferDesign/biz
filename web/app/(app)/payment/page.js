@@ -1,7 +1,6 @@
 import { companyInfo, formatMailingAddress } from '@seferbiz/company';
 import { CreditCard, HandCoins, Landmark, Mail } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
-import { Separator } from '../../../components/ui/separator.js';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Hairline } from '@seferdesign/ui';
 import { paymentIconColors } from '../../../lib/icon-colors.js';
 
 const banks = [
@@ -44,7 +43,7 @@ export default function PaymentPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Separator />
+          <Hairline />
           <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Use the secure payment link in your invoice email. Card and “Pay with your bank account” payments are processed online by Stripe, which charges a processing fee. Your invoice shows the fee and the full total before payment is submitted. To avoid the fee, pay by direct ACH transfer, Zelle, or check below.</p>
         </CardContent>
       </Card>
@@ -55,17 +54,17 @@ export default function PaymentPage() {
           <CardDescription>For a method not listed on your invoice, contact us for help.</CardDescription>
         </CardHeader>
         <CardContent className="pb-2 pt-0">
-          <Separator />
+          <Hairline />
           <PaymentMethodRow icon={HandCoins} iconColor={paymentIconColors.zelle} title="Zelle">
             <p>Send your payment to <a className="text-foreground underline underline-offset-4" href={`mailto:${companyInfo.emailContact}`}>{companyInfo.emailContact}</a>.</p>
             <p>Supported banks include: {banks.join(', ')}. <a className="text-foreground underline underline-offset-4" href="https://www.zellepay.com/get-started" target="_blank" rel="noreferrer">See all participating banks</a>.</p>
           </PaymentMethodRow>
-          <Separator />
+          <Hairline />
           <PaymentMethodRow icon={Landmark} iconColor={paymentIconColors.us_bank_account} title="ACH transfer">
             <p>Send an ACH transfer directly from your own bank. There is no fee from us for this.</p>
             <p>Please <a className="text-foreground underline underline-offset-4" href={`mailto:${companyInfo.emailContact}`}>contact us</a> for bank account information.</p>
           </PaymentMethodRow>
-          <Separator />
+          <Hairline />
           <PaymentMethodRow icon={Mail} iconColor={paymentIconColors.check} title="Paper check">
             <p>Make the check payable to <span className="font-medium text-foreground">{companyInfo.legalEntity}</span> and mail it to:</p>
             <address className="whitespace-pre-line not-italic">{companyInfo.legalEntity}{'\n'}{formatMailingAddress(companyInfo.address)}</address>

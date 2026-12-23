@@ -5,8 +5,7 @@ import Notice from '../../../../components/Notice.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
 import ColumnChart from '../../../../components/charts/ColumnChart.js';
 import DonutChart from '../../../../components/charts/DonutChart.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@seferdesign/ui';
-import { Separator } from '../../../../components/ui/separator.js';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeading, Hairline } from '@seferdesign/ui';
 import { chartColors, financeBars, goalOutlines } from '../../../../components/charts/theme.js';
 import { emptyValue, browserApiBaseUrl, formatMoney, formatTableDate, parsePage } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
@@ -60,10 +59,9 @@ export default async function YearDetailPage({ params, searchParams }) {
   const expensePageHref = `/years/${year.year}${expensePageQuery.size ? `?${expensePageQuery}` : ''}`;
   return (
     <>
-      <div className="page-heading">
-        <div><h1>{year.year}</h1><p className="page-description">Annual income, expenses, and tax estimate.</p></div>
+      <PageHeading title={year.year} description="Annual income, expenses, and tax estimate.">
         <ResourceActions editHref={`/years/${year.year}/edit`} deleteEndpoint={`${browserApiBaseUrl}/years/${year.id}`} returnTo="/years" label="year" />
-      </div>
+      </PageHeading>
       <DetailGrid items={[
         ['Paid income', formatMoney(year.income_total)],
         ['Expenses', formatMoney(year.expenses_total)],
@@ -102,7 +100,7 @@ export default async function YearDetailPage({ params, searchParams }) {
                 <CardDescription>{quarter.firstMonth} - {quarter.lastMonth}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Separator />
+                <Hairline />
                 <dl className="space-y-3 text-sm">
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-muted-foreground">Income</dt>

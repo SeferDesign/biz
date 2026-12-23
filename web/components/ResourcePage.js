@@ -1,7 +1,6 @@
 import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
-import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle } from '@seferdesign/ui';
-import { Separator } from './ui/separator.js';
+import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle, PageHeading, Hairline } from '@seferdesign/ui';
 import { Paginator } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
@@ -22,15 +21,9 @@ export function ResourcePage({ title, description, data, error, columns, renderR
   return (
     <>
       {!hideHeading && (
-        <div className="page-heading">
-          <div>
-            <h1>{title}</h1>
-            <p className="page-description">{description}</p>
-          </div>
-          <div className="heading-actions">
-            {actionHref && <NewButton href={actionHref} label={actionLabel || 'New record'} />}
-          </div>
-        </div>
+        <PageHeading title={title} description={description}>
+          {actionHref && <NewButton href={actionHref} label={actionLabel || 'New record'} />}
+        </PageHeading>
       )}
       {error ? (
         <Alert variant="destructive">
@@ -114,7 +107,7 @@ export function DetailGrid({ items, sections, children, hideHeading = false }) {
           <CardHeader>
             <CardTitle>Details</CardTitle>
           </CardHeader>
-          <Separator />
+          <Hairline />
         </>
       )}
       <CardContent className="pt-6">
