@@ -3,14 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
-import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, Badge } from '@seferdesign/ui';
+import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, Badge, RichSelect } from '@seferdesign/ui';
 import { apiRequest } from '../lib/api-client.js';
 import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
 import { recordsPerPage } from '../lib/api.js';
 import Notice from './Notice.js';
 import { DatePicker } from './ui/date-picker.js';
-import { Combobox } from './ui/combobox.js';
 import { StatusBadge } from './ResourcePage.js';
 import { Paginator } from './ui/pagination.js';
 
@@ -54,22 +53,22 @@ function SheetCell({ label, type = 'text', value, onChange, vendors, step }) {
   }
   if (type === 'vendor') {
     return (
-      <Combobox
+      <RichSelect
+        searchable
         aria-label={label}
-        size="sm"
-        value={value}
+        value={String(value ?? '')}
         onValueChange={onChange}
         placeholder="No vendor"
         searchPlaceholder="Search vendors..."
-        options={[{ value: '', label: 'No vendor' }, ...vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))]}
+        options={[{ value: '', label: 'No vendor' }, ...vendors.map((vendor) => ({ value: String(vendor.id), label: vendor.name }))]}
       />
     );
   }
   if (type === 'account') {
     return (
-      <Combobox
+      <RichSelect
+        searchable
         aria-label={label}
-        size="sm"
         value={value}
         onValueChange={onChange}
         placeholder="No account"

@@ -6,7 +6,7 @@ import { chartColors, chartPalette } from '../../../../components/charts/theme.j
 import Notice from '../../../../components/Notice.js';
 import TimeCalendar from '../../../../components/TimeCalendar.js';
 import TimeChartFilters from '../../../../components/TimeChartFilters.js';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading } from '@seferdesign/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, ProgressBar } from '@seferdesign/ui';
 import { ButtonGroup } from '../../../../components/ui/button-group.js';
 import { businessTimeZone, formatHours } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
@@ -196,9 +196,7 @@ export default async function TimeChartsPage({ searchParams }) {
                           <Link className="table-link truncate" href={link({ clients: String(client.id), view: 'calendar' })}>{client.name}</Link>
                           <span className="shrink-0 tabular-nums">{formatHours(client.minutes)} h <span className="text-muted-foreground">· {share}%</span></span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-muted" role="presentation">
-                          <div className="h-full rounded-full" style={{ width: `${Math.max(share, 1)}%`, backgroundColor: colorByClient.get(client.id) || chartColors.goal }} />
-                        </div>
+                        <ProgressBar size="lg" value={Math.max(share, 1) / 100} color={colorByClient.get(client.id) || chartColors.goal} label={`${client.name}, share of hours`} valueText={`${share}%`} />
                         <span className="text-xs text-muted-foreground">{formatHours(detail?.billable)} h billable · {detail?.days.size} {detail?.days.size === 1 ? 'day' : 'days'}</span>
                       </li>
                     );

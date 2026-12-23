@@ -163,7 +163,7 @@ struct ClientFormView: View {
                             .autocorrectionDisabled()
                         Toggle("Include on invoice emails", isOn: $person.includeOnInvoices)
                         if !person.isBlank, let problem = person.problem {
-                            Text(problem).font(.footnote).foregroundStyle(Theme.danger)
+                            Text(problem).font(Theme.tiny).foregroundStyle(Theme.danger)
                         }
                     }
                 }

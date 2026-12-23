@@ -61,7 +61,7 @@ private struct TriageCard: View {
                 }
                 if triage.dismissedCount > 0 {
                     Button("Restore \(triage.dismissedCount) dismissed", icon: "undo-2") { Task { await restore() } }
-                        .font(.footnote)
+                        .font(Theme.tiny)
                 }
             }
         }

@@ -1,50 +1,31 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
-import { Check, ChevronsUpDown, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useTransition } from 'react';
+import { X } from 'lucide-react';
 import { rangePresets } from '../lib/time-chart-data.js';
-import { Button } from '@seferdesign/ui';
+import { Button, RichSelect } from '@seferdesign/ui';
 import { ButtonGroup } from './ui/button-group.js';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command.js';
 import { DatePicker } from './ui/date-picker.js';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
 
 const billingChoices = [{ value: '', label: 'All' }, { value: 'billable', label: 'Billable' }, { value: 'unbillable', label: 'Unbillable' }];
 
 function ClientPicker({ clients, selected, onChange }) {
-  const [open, setOpen] = useState(false);
-  const names = clients.filter((client) => selected.includes(client.id)).map((client) => client.name);
-  const label = names.length === 0 ? 'All clients' : names.length === 1 ? names[0] : `${names.length} clients`;
-  const toggle = (id) => onChange(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]);
-
   return (
     <div className="flex items-center gap-1">
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="outline" size="sm" role="combobox" aria-label="Clients" aria-expanded={open} className="min-w-44 justify-between font-normal">
-            <span className="truncate">{label}</span>
-            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-64 p-0">
-          <Command>
-            <CommandInput placeholder="Search clients..." />
-            <CommandList>
-              <CommandEmpty>No clients match.</CommandEmpty>
-              <CommandGroup>
-                {clients.map((client) => (
-                  <CommandItem key={client.id} value={`${client.name} ${client.id}`} onSelect={() => toggle(client.id)}>
-                    <Check className={cn('mr-2 size-4', selected.includes(client.id) ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
-                    {client.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+      <RichSelect
+        searchable
+        multiple
+        aria-label="Clients"
+        className="w-auto min-w-44"
+        value={selected}
+        onValueChange={onChange}
+        placeholder="All clients"
+        summary={(chosen) => `${chosen.length} clients`}
+        searchPlaceholder="Search clients..."
+        emptyMessage="No clients match."
+        options={clients.map((client) => ({ value: client.id, label: client.name }))}
+      />
       {selected.length > 0 && (
         <Button type="button" variant="ghost" size="icon" className="size-9" aria-label="Show all clients" onClick={() => onChange([])}>
           <X aria-hidden="true" />

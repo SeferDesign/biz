@@ -15,7 +15,7 @@ struct FinanceChart: View {
                     .foregroundStyle(Theme.revenue.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, alignment: .trailing) {
-                        Text("Average \(Format.compactMoney(average))").font(.caption2).foregroundStyle(Theme.secondary)
+                        Text("Average \(Format.compactMoney(average))").font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
             }
             ForEach(rows) { row in

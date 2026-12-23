@@ -4,8 +4,7 @@ import { Fragment, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Save, Send, Trash2 } from 'lucide-react';
-import { Button, Input, Textarea, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
-import { Combobox } from './ui/combobox.js';
+import { Button, Input, Textarea, Alert, AlertDescription, Spinner, RichSelect } from '@seferdesign/ui';
 import { DatePicker } from './ui/date-picker.js';
 import { formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
@@ -351,7 +350,8 @@ export default function RecordForm({ title, description, fields, initialValues =
             {field.type === 'textarea' ? (
               <Textarea name={field.name} rows={field.rows || 3} value={values[field.name]} required={field.required} onChange={(event) => setField(field.name, event.target.value)} />
             ) : field.type === 'select' || field.type === 'relation' ? (
-              <Combobox
+              <RichSelect
+                searchable
                 name={field.name}
                 required={field.required}
                 aria-label={field.label}
@@ -360,7 +360,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                 placeholder="None"
                 options={[
                   ...(!field.required ? [{ value: '', label: 'None' }] : []),
-                  ...(field.options || [])
+                  ...(field.options || []).map((option) => ({ ...option, value: String(option.value) }))
                 ]}
               />
             ) : field.type === 'date' ? (

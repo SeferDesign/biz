@@ -1,6 +1,7 @@
 import Charts
 import SwiftUI
 import SeferBrand
+import SeferUI
 
 struct TimeChartsView: View {
     private enum Mode: String, CaseIterable, Identifiable {
@@ -137,7 +138,7 @@ private struct ClientRanking: View {
                             Text(String(format: "%.0f%%", total > 0 ? Double(row.minutes) / Double(total) * 100 : 0))
                                 .foregroundStyle(Theme.secondary).frame(minWidth: 36, alignment: .trailing)
                         }
-                        ProgressView(value: Double(row.minutes), total: top).tint(Theme.palette[index % Theme.palette.count])
+                        ProgressBar(value: Double(row.minutes) / top, tint: Theme.palette[index % Theme.palette.count])
                         Text("\(Format.hours(row.billableMinutes)) h billable · \(row.days) days").font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
                 }
