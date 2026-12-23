@@ -13,7 +13,7 @@ struct YearsView: View {
                     NavigationLink(value: Route.year(year.year)) {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(String(year.year)).font(.title3.weight(.semibold))
+                                Text(String(year.year)).font(BrandFont.sized(16, .title3, weight: .semibold))
                                 Spacer()
                                 Text(Format.money(year.incomeTotal)).monospacedDigit().font(Theme.rowTitle)
                             }
@@ -255,7 +255,7 @@ private struct ExpenseMonthsChart: View {
                     .foregroundStyle(Theme.revenue.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, alignment: .trailing) {
-                        Text("Average \(Format.compactMoney(average))").font(.caption2).foregroundStyle(Theme.secondary)
+                        Text("Average \(Format.compactMoney(average))").font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
             }
             ForEach(rows) { row in

@@ -86,7 +86,7 @@ private struct ScheduledRulesSection: View {
     var body: some View {
         Group {
             if !rules.isEmpty {
-                Text("Scheduled by recurring rules").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
+                Text("Scheduled by recurring rules").font(Theme.tiny.weight(.semibold)).foregroundStyle(Theme.secondary)
                 ForEach(rules) { rule in
                     let client = rule.clientId.flatMap { clients[$0] }
                     MoneyRow(

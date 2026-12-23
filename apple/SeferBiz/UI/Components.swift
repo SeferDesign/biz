@@ -262,7 +262,7 @@ struct StatCard<Detail: View>: View {
                 if let badge { StatusBadge(status: badge) }
             }
             Text(value)
-                .font(.system(size: 22 * Theme.scale, weight: .semibold))
+                .font(BrandFont.sized(22, .title2, weight: .semibold))
                 .tracking(-0.3)
                 .monospacedDigit()
                 .minimumScaleFactor(0.7)

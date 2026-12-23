@@ -37,5 +37,5 @@ export default [
   // No color written as a value in the web's code: a color is a role (var(--primary), bg-muted). Data colors say so on their line (`brand literals web --kind web` in the lint script counts the same).
   brandLiterals({ files: ['web/**/*.{js,jsx,mjs}'] }),
   // The shared accessibility rules (jsx-a11y), with biz's own form controls.
-  a11y({ files: ['web/**/*.{js,jsx,mjs}'], controlComponents: ['AccessSelect', 'Combobox', 'DatePicker'] })
+  a11y({ files: ['web/**/*.{js,jsx,mjs}'], controlComponents: ['AccessSelect', 'DatePicker'] })
 ];

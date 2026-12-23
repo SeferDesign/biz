@@ -100,7 +100,7 @@ struct LineItemsEditor: View {
                         amountField("Rate", text: $line.rateText)
                         if line.isWorkedOut {
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("Amount").font(.caption2).foregroundStyle(Theme.secondary)
+                                Text("Amount").font(Theme.tiny).foregroundStyle(Theme.secondary)
                                 Text(Format.money(line.total, currency: currency)).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
                             }
                         } else {
@@ -126,7 +126,7 @@ struct LineItemsEditor: View {
 
     private func amountField(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(Theme.secondary)
+            Text(title).font(Theme.tiny).foregroundStyle(Theme.secondary)
             TextField(title, text: text, prompt: Text("0"))
                 .multilineTextAlignment(.trailing)
                 #if os(iOS)
@@ -135,7 +135,7 @@ struct LineItemsEditor: View {
                 .labelsHidden()
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
-                .background(Theme.hover, in: .rect(cornerRadius: 8))
+                .background(Theme.hover, in: .rect(cornerRadius: BrandLayout.radiusMedium))
         }
     }
 }
