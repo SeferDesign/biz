@@ -1,5 +1,6 @@
 import QuickLook
 import SwiftUI
+import SeferBrand
 
 enum InvoiceFilter: String, CaseIterable, Identifiable {
     case recent = "Recent", past = "Past", upcoming = "Upcoming"

@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import SeferBrand
 
 struct TimeChartsView: View {
     private enum Mode: String, CaseIterable, Identifiable {

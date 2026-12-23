@@ -5,6 +5,7 @@ import HistoryFilter from '../../../components/HistoryFilter.js';
 import { formatDateTime, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 import { formatHistoryValue, historyActorLabel, historyChangeSides, historyRecordLabel } from '../../../lib/history-diff.js';
+import { PageHeading } from '@seferdesign/ui';
 
 export const metadata = { title: 'Change History' };
 
@@ -55,12 +56,7 @@ export default async function HistoryPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Change History</h1>
-          <p className="page-description">Business record activity</p>
-        </div>
-      </div>
+      <PageHeading title="Change History" description="Business record activity" />
       <HistoryFilter value={entityType} />
       <ResourcePage
         hideHeading

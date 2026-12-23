@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 import SeferUI
 #if os(macOS)
 import SDCUpdate
@@ -130,7 +131,7 @@ struct MainTabs: View {
                 Tab(value: section) {
                     SectionScreen(section: section)
                 } label: {
-                    Label { Text(section.title) } icon: { Image(uiImage: Lucide.tabImage(section.icon)) }
+                    Label { Text(section.title) } icon: { Image(uiImage: Lucide.tabImage(section.icon, size: 22)) }
                 }
             }
         }

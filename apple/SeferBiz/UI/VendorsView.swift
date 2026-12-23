@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 struct VendorsView: View {
     @State private var creating: FormTarget<Vendor>?

@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 /// Everything one screen can link to. Detail screens load their record by id, so a link works from anywhere.
 nonisolated enum Route: Hashable, Sendable {

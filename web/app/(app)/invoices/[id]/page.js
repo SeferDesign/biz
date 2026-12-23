@@ -9,8 +9,7 @@ import InvoiceEmailPanel from '../../../../components/InvoiceEmailPanel.js';
 import InvoicePayment from '../../../../components/InvoicePayment.js';
 import LinkPanel from '../../../../components/LinkPanel.js';
 import Notice from '../../../../components/Notice.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
-import { Separator } from '../../../../components/ui/separator.js';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, PageHeading, Hairline } from '@seferdesign/ui';
 import { emptyValue, browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import { iconColors } from '../../../../lib/icon-colors.js';
@@ -120,14 +119,11 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           </div>
         </header>
       ) : (
-        <div className="page-heading">
-          <div><h1>Invoice #{invoice.id}</h1></div>
-          <div className="detail-actions flex flex-wrap items-center gap-2">
+        <PageHeading title={`Invoice #${invoice.id}`}>
             <InvoiceActions key={`${invoice.id}-${invoiceStatus(invoice)}`} invoice={invoice} lines={lines} linesAvailable={!lineResult.error} />
             <Button asChild variant="outline"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className={`size-4 ${iconColors.invoices}`} aria-hidden="true" />Download PDF</a></Button>
             <ResourceActions editHref={`/invoices/${invoice.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/invoices/${invoice.id}`} returnTo="/invoices" label="invoice" />
-          </div>
-        </div>
+        </PageHeading>
       )}
       {accessToken ? (
         <Card>
@@ -135,7 +131,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
             <CardDescription>{isPaid ? 'Amount paid' : 'Amount due'}</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{formatMoney(invoice.cost ?? invoice.total, invoice.currency)}</CardTitle>
           </CardHeader>
-          <Separator />
+          <Hairline />
           <CardContent className="space-y-6 pt-6">
             <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
               {publicDetailItems.map(([label, value]) => (
@@ -147,7 +143,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
             </dl>
             {invoice.description && (
               <>
-                <Separator />
+                <Hairline />
                 <div className="space-y-1">
                   <p className="text-sm leading-6">{invoice.description}</p>
                 </div>

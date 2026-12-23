@@ -23,7 +23,7 @@
     "dev:stripe": "bash -c 'set -a; source build.env; set +a; exec stripe listen --skip-verify --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to \"https://${API_DOMAIN}:${HTTPS_PORT}/v1/stripe/webhook\"'",
     "build:web": "npm run build --workspace @seferbiz/web",
     "mcp": "npm start --workspace @seferbiz/mcp",
-    "lint": "eslint . --cache --cache-location .cache/eslint/ && brand literals web --kind web && brand literals apple --kind apple",
+    "lint": "eslint . --cache --cache-location .cache/eslint/ && stylelint \"web/**/*.css\" && brand literals web --kind web && brand literals apple --kind apple",
     "test": "npm run test:workspaces && npm run test:scripts && npm run test:cdk && npm run openapi:validate",
     "test:workspaces": "npm test --workspaces --if-present",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
@@ -36,10 +36,12 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "playwright-core": "^1.65.2",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "stylelint": "^18.2.0"
   }
 }

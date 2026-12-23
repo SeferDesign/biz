@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 /// One line of an invoice or recurring invoice while it is being edited. Amounts stay as text until saved.
 struct LineDraft: Identifiable, Hashable {
@@ -134,7 +135,7 @@ struct LineItemsEditor: View {
                 .labelsHidden()
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
-                .background(.fill.quaternary, in: .rect(cornerRadius: 8))
+                .background(Theme.hover, in: .rect(cornerRadius: 8))
         }
     }
 }

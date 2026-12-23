@@ -277,7 +277,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                   <div className="invoice-template-choice">
                     <select
                       aria-label="Global invoice description template"
-                      className="invoice-template-select"
+                      className="form-select flex-1 truncate"
                       value={globalTemplateSelected ? selectedTemplateId : ''}
                       onChange={(event) => setSelectedTemplateId(event.target.value)}
                     >
@@ -295,7 +295,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                   <div className="invoice-template-choice">
                     <select
                       aria-label={`${selectedClientName || 'Client'} invoice description template`}
-                      className="invoice-template-select"
+                      className="form-select flex-1 truncate"
                       value={clientTemplateSelected ? selectedTemplateId : ''}
                       onChange={(event) => setSelectedTemplateId(event.target.value)}
                     >

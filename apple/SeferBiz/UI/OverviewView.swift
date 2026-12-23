@@ -1,4 +1,6 @@
 import SwiftUI
+import SeferBrand
+import SeferUI
 
 struct OverviewView: View {
     var body: some View {
@@ -36,7 +38,7 @@ private struct TriageCard: View {
                         dismissButton(rule.dismissKey, label: "\(rule.name) error")
                     }
                     .padding(10)
-                    .background(Theme.danger.opacity(0.12), in: .rect(cornerRadius: 10))
+                    .background(Theme.dangerSoft, in: .rect(cornerRadius: BrandLayout.radius))
                 }
                 AdaptiveGrid(minimum: 300) {
                     group("Drafts to send", icon: "file-pen", tint: Theme.warning, count: triage.drafts.count, total: triage.drafts.total) {
@@ -111,14 +113,14 @@ private struct TriageCard: View {
                     Label(title, icon: icon).font(Theme.small.weight(.semibold)).foregroundStyle(tint)
                     Spacer()
                     Text("\(count)").font(Theme.tiny.weight(.medium)).padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(.fill.tertiary, in: .capsule)
+                        .overlay(Capsule().strokeBorder(Theme.divider, lineWidth: 1))
                 }
                 if let total { Text("\(Format.money(total)) total").font(Theme.tiny).foregroundStyle(Theme.secondary) }
                 rows()
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+            .cardSurface()
         }
     }
 
@@ -242,12 +244,12 @@ private struct RecentInvoices: View {
                     ForEach(invoices) { invoice in
                         RouteLink(route: .invoice(invoice.id)) { InvoiceRow(invoice: invoice) }
                             .buttonStyle(.plain)
-                        if invoice.id != invoices.last?.id { Divider() }
+                        if invoice.id != invoices.last?.id { Hairline() }
                     }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+                .cardSurface()
             }
         }
     }

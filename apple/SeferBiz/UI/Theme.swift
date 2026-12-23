@@ -35,6 +35,10 @@ enum Theme {
     static let warning = biz.warning
     static let info = biz.info
     static let danger = biz.danger
+    static let successSoft = biz.successSoft
+    static let warningSoft = biz.warningSoft
+    static let infoSoft = biz.infoSoft
+    static let dangerSoft = biz.dangerSoft
 
     /// Chart series that are neither money in nor out.
     static let palette: [Color] = [biz.chart1, biz.chart2, biz.chart3, biz.chart4, biz.chart5]

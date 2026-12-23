@@ -6,6 +6,7 @@ import { emptyValue, browserApiBaseUrl, formatDate, formatMoney } from '../../..
 import { getApiData } from '../../../../lib/api-server.js';
 import Notice from '../../../../components/Notice.js';
 import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';
+import { PageHeading } from '@seferdesign/ui';
 
 export const metadata = { title: 'Expense Details' };
 
@@ -30,10 +31,9 @@ export default async function ExpenseDetailPage({ params }) {
   return (
     <>
       <BreadcrumbLabel label={expense.name} />
-      <div className="page-heading">
-        <div><h1>{expense.name}</h1><p className="page-description">{formatDate(expense.date)}</p></div>
+      <PageHeading title={expense.name} description={formatDate(expense.date)}>
         <ResourceActions editHref={`/expenses/${expense.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/expenses/${expense.id}`} returnTo="/expenses" label="expense" />
-      </div>
+      </PageHeading>
       {costDiffersFromRule && (
         <Notice title="Planned cost differs from recurring rule" variant="warning">
           This occurrence is {formatMoney(expense.cost)}; the current rule amount is {formatMoney(recurringRule.cost)}.

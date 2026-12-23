@@ -7,6 +7,7 @@ import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';
 import { browserApiBaseUrl, formatDate, formatHours, formatTime } from '../../../../lib/api.js';
 import { formatDuration } from '../../../../lib/duration.js';
 import { getApiData } from '../../../../lib/api-server.js';
+import { PageHeading } from '@seferdesign/ui';
 
 export const metadata = { title: 'Time Entry Details' };
 
@@ -21,10 +22,9 @@ export default async function TimeEntryDetailPage({ params }) {
   return (
     <>
       <BreadcrumbLabel label={label} />
-      <div className="page-heading">
-        <div><h1>{label}</h1><p className="page-description">{formatHours(entry.minutes)} hours · {formatDate(entry.date)}{entry.time ? ` at ${formatTime(entry.time)}` : ''}</p></div>
+      <PageHeading title={label} description={`${formatHours(entry.minutes)} hours · ${formatDate(entry.date)}${entry.time ? ` at ${formatTime(entry.time)}` : ''}`}>
         <ResourceActions editHref={`/time/${entry.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/time-entries/${entry.id}`} returnTo="/time" label="time entry" />
-      </div>
+      </PageHeading>
       <DetailGrid items={[
         ['Client', entry.client_name ? <Link className="table-link" href={`/clients/${entry.client_id}`}>{entry.client_name}</Link> : null],
         ['Date', formatDate(entry.date)],

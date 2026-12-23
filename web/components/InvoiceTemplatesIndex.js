@@ -2,7 +2,7 @@ import Link from 'next/link';
 import NewButton from './NewButton.js';
 import ResourceActions from './ResourceActions.js';
 import { browserApiBaseUrl } from '../lib/api.js';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@seferdesign/ui';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardDescription, CardHeader, CardTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, PageHeading } from '@seferdesign/ui';
 
 export default function InvoiceTemplatesIndex({ initialTemplates, clients }) {
   const templates = Array.isArray(initialTemplates) ? initialTemplates : [];
@@ -28,15 +28,9 @@ export default function InvoiceTemplatesIndex({ initialTemplates, clients }) {
 
   return (
     <div className="space-y-8">
-      <header className="page-heading">
-        <div>
-          <h1>Invoice Templates</h1>
-          <p className="page-description">Reusable descriptions for any client or a specific client.</p>
-        </div>
-        <div className="heading-actions">
+      <PageHeading title="Invoice Templates" description="Reusable descriptions for any client or a specific client.">
           <NewButton href="/settings/templates/new" label="New template" />
-        </div>
-      </header>
+      </PageHeading>
 
       {templates.length === 0 ? (
         <Empty>

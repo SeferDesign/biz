@@ -7,6 +7,7 @@ import ResourceActions from '../../../../components/ResourceActions.js';
 import { browserApiBaseUrl, formatMoney, formatTableDate, newestExpensesFirst, parsePage } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';
+import { PageHeading } from '@seferdesign/ui';
 
 export const metadata = { title: 'Vendor Details' };
 
@@ -27,13 +28,10 @@ export default async function VendorDetailPage({ params, searchParams }) {
   return (
     <>
       <BreadcrumbLabel label={vendor.name} />
-      <div className="page-heading">
-        <div><h1>{vendor.name}</h1><p className="page-description">{vendor.category || 'Uncategorized vendor'}</p></div>
-        <div className="heading-actions">
+      <PageHeading title={vendor.name} description={vendor.category || 'Uncategorized vendor'}>
           <NewButton href={`/expenses/new?vendor_id=${encodeURIComponent(vendor.id)}`} label="New expense" />
           <ResourceActions editHref={`/vendors/${vendor.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/vendors/${vendor.id}`} returnTo="/vendors" label="vendor" />
-        </div>
-      </div>
+      </PageHeading>
       <DetailGrid items={[
         ['Category', vendor.category],
         ['Notes', vendor.notes],

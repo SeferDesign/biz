@@ -1,4 +1,5 @@
 import SwiftUI
+import SeferBrand
 
 enum ExpenseFilter: String, CaseIterable, Identifiable {
     case recent = "Recent", past = "Past", upcoming = "Upcoming"

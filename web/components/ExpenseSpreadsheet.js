@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
-import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@seferdesign/ui';
+import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, Badge } from '@seferdesign/ui';
 import { apiRequest } from '../lib/api-client.js';
 import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
@@ -203,19 +203,13 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
 
   return (
     <>
-      <div className="page-heading sheet-heading">
-        <div>
-          <h1>Expense spreadsheet</h1>
-          <p className="page-description">Edit existing expenses and add new records in batches.</p>
-        </div>
-        <div className="heading-actions sheet-heading-actions">
-          <span className="sheet-count">{expenses.length} records</span>
+      <PageHeading title="Expense spreadsheet" description="Edit existing expenses and add new records in batches.">
+          <Badge variant="outline">{expenses.length} records</Badge>
           <Button aria-busy={busy} type="button" disabled={busy || !changedCount} onClick={saveChanges}>
             {busy ? <Spinner /> : <Save className="size-4" aria-hidden="true" />}
             {busy ? 'Saving...' : `Save changes${changedCount ? ` (${changedCount})` : ''}`}
           </Button>
-        </div>
-      </div>
+      </PageHeading>
 
       <div className={`sheet-state${changedCount ? ' is-dirty' : ''}`} role="status" aria-live="polite">
         {changedCount ? <CircleDot className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}

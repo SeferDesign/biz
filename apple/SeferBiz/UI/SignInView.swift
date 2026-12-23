@@ -1,5 +1,6 @@
 import AuthenticationServices
 import SwiftUI
+import SeferBrand
 
 struct SignInView: View {
     @Environment(AppSession.self) private var session
