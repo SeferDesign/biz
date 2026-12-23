@@ -10,10 +10,8 @@ BIZ_VERSION = dev
 
 DEVELOPMENT_TEAM =
 
-// In-app updates (Sparkle), for the Mac app downloaded from a GitHub release. Only scripts/release_mac.sh sets the feed
-// address, so every other build (Xcode, the install scripts, TestFlight) never looks for updates. The public key checks
-// that an update was signed with the private key, which is in the maintainer's keychain.
-SPARKLE_FEED_URL =
-SPARKLE_PUBLIC_KEY = cTm00/TGwOFJhPUCzuNJXbZ00W1zPDUJV/lUsGS+bZY=
+// The app group the Mac app shares with sdc-update, which looks for and installs newer releases. Empty turns that off
+// (scripts/beta.sh does, as TestFlight updates its own builds).
+SDC_UPDATE_GROUP = $(DEVELOPMENT_TEAM).com.seferdesign.update
 
 #include? "../SeferBiz/LocalSigning.xcconfig"

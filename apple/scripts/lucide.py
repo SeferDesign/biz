@@ -23,7 +23,7 @@ house users file-text clock calendar settings landmark building-2 receipt-text w
 plus plus-bold search-medium pencil x check chevron-down chevron-right chevron-left circle-check circle-alert circle-plus circle-x
 triangle-alert list-plus file-plus clock-plus file-down circle-arrow-up circle-arrow-down undo-2 send inbox target percent equal
 ellipsis refresh-cw trash-2 circle-pause circle-play mail lock external-link user-round file-check log-out server key-round eye-off
-badge-check calendar-days archive file-pen calendar-clock
+badge-check calendar-days archive file-pen calendar-clock package code-xml download hourglass
 """.split()
 
 CATALOG = pathlib.Path(__file__).resolve().parent.parent / "SeferBiz" / "Assets.xcassets" / "Lucide"

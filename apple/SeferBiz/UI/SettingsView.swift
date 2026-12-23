@@ -3,9 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppSession.self) private var session
     @State private var confirmSignOut = false
-    #if os(macOS)
-    @State private var updater = AppUpdater.shared
-    #endif
 
     /// The release number (YYYY.MM.NNN, the same as `biz --version`), or "dev" / "dev-<commit>" for a build from source.
     private var release: String { Bundle.main.infoDictionary?["BizVersion"] as? String ?? "dev" }
@@ -38,18 +35,6 @@ struct SettingsView: View {
                     DetailLine(label: "Version", value: release)
                     DetailLine(label: "Build", value: build)
                 }
-                #if os(macOS)
-                if updater.isEnabled {
-                    Section {
-                        Toggle("Install updates automatically", isOn: $updater.installsAutomatically)
-                        Button("Check for Updates…") { updater.checkForUpdates() }
-                    } header: {
-                        Text("Updates")
-                    } footer: {
-                        Text("Biz checks for a new release every few hours. Turned off, it asks before installing one.")
-                    }
-                }
-                #endif
             }
             .listRowBackground(Theme.raised)
         }

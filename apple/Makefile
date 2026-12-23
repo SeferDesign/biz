@@ -2,7 +2,7 @@ PROJECT := SeferBiz.xcodeproj
 SCHEME  := SeferBiz
 export DEVICE_ID SIMULATOR_ID
 
-.PHONY: help run icons beta beta-ios beta-mac release-mac dev install install-iphone send-iphone send-iphone-stop install-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
+.PHONY: help run icons beta beta-ios beta-mac dev install install-iphone send-iphone send-iphone-stop install-mac update-mac install-cli install-simulator simulators devices build-ios build-mac check test test-ios test-mac
 
 help:
 	@printf '%s\n' \
@@ -24,8 +24,7 @@ help:
 		'make test            Run the unit tests on the Mac (make test-ios runs them in the configured simulator)' \
 		'make beta            Archive and upload the iOS and macOS builds to TestFlight (one shared build number)' \
 		'make beta-ios        Archive and upload the iPhone and iPad build to TestFlight' \
-		'make beta-mac        Archive and upload the Mac build to TestFlight' \
-		'make release-mac     Build the downloadable Mac app (Developer ID, notarized) and its update feed into build/release/'
+		'make beta-mac        Archive and upload the Mac build to TestFlight'
 
 beta:
 	@export BETA_BUILD_NUMBER=$${BETA_BUILD_NUMBER:-$$(date -u +%y%m%d%H%M)}; status=0; \
@@ -38,9 +37,6 @@ beta-ios:
 
 beta-mac:
 	bash ./scripts/beta.sh macos
-
-release-mac:
-	bash ./scripts/release_mac.sh
 
 # The iPhone app, the Mac app and biz build side by side (they share no build output); the Mac app skips biz here
 # because it has its own step. Each runs to the end even if another fails, and make fails if any did.
@@ -63,6 +59,10 @@ send-iphone-stop:
 
 install-mac:
 	./scripts/install_mac.sh
+
+# What sdc-update runs: the install quits the app, so open it again.
+update-mac: install-mac
+	open "$${DESTINATION_DIR:-/Applications}/Biz.app"
 
 install-cli:
 	./scripts/install_cli.sh
@@ -103,7 +103,6 @@ check:
 	bash -n scripts/quiet.sh
 	bash -n scripts/version.sh
 	bash -n scripts/beta.sh
-	bash -n scripts/release_mac.sh
 	bash -n scripts/local_signing.sh
 	bash -n scripts/quit_mac.sh
 	bash -n scripts/build_mac.sh

@@ -85,7 +85,7 @@ PLIST
 echo "Archiving $platform, build $build_number..."
 xcodebuild archive -project SeferBiz.xcodeproj -scheme SeferBiz -configuration Release \
   -destination "$destination" -archivePath "$work/SeferBiz.xcarchive" \
-  CURRENT_PROJECT_VERSION="$build_number" ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} "${auth[@]}"
+  CURRENT_PROJECT_VERSION="$build_number" SDC_UPDATE_GROUP= ${VERSION_SETTINGS[@]+"${VERSION_SETTINGS[@]}"} "${auth[@]}"
 
 if [[ "$upload" == "1" ]]; then
   echo "Exporting and uploading to App Store Connect..."

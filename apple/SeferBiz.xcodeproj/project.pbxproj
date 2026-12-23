@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		BB00000000000000000000A1 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = BB00000000000000000000A2 /* Sparkle */; };
+		BB00000000000000000000A1 /* SDCUpdate in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = BB00000000000000000000A2 /* SDCUpdate */; };
 		BB00000000000000000000B0 /* SeferBrand in Frameworks */ = {isa = PBXBuildFile; productRef = BB00000000000000000000B1 /* SeferBrand */; };
 		BB00000000000000000000B3 /* SeferUI in Frameworks */ = {isa = PBXBuildFile; productRef = BB00000000000000000000B4 /* SeferUI */; };
 /* End PBXBuildFile section */
@@ -60,7 +60,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BB00000000000000000000A1 /* Sparkle in Frameworks */,
+				BB00000000000000000000A1 /* SDCUpdate in Frameworks */,
 				BB00000000000000000000B0 /* SeferBrand in Frameworks */,
 				BB00000000000000000000B3 /* SeferUI in Frameworks */,
 			);
@@ -123,7 +123,7 @@
 			);
 			name = SeferBiz;
 			packageProductDependencies = (
-				BB00000000000000000000A2 /* Sparkle */,
+				BB00000000000000000000A2 /* SDCUpdate */,
 				BB00000000000000000000B1 /* SeferBrand */,
 				BB00000000000000000000B4 /* SeferUI */,
 			);
@@ -183,7 +183,7 @@
 			mainGroup = BB0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "app-utils" */,
 				BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -367,6 +367,7 @@
 				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = IconTest;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SeferBiz/SeferBiz.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/SeferBiz-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
@@ -423,6 +424,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = Icon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SeferBiz/SeferBiz.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/SeferBiz-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
@@ -558,12 +560,12 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+		BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "app-utils" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			repositoryURL = "https://github.com/SeferDesign/app-utils.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.6.0;
+				minimumVersion = 2026.12.2;
 			};
 		};
 		BB00000000000000000000B2 /* XCRemoteSwiftPackageReference "brand" */ = {
@@ -571,16 +573,16 @@
 			repositoryURL = "https://github.com/SeferDesign/brand.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2026.12.2;
+				minimumVersion = 2026.12.3;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		BB00000000000000000000A2 /* Sparkle */ = {
+		BB00000000000000000000A2 /* SDCUpdate */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "Sparkle" */;
-			productName = Sparkle;
+			package = BB00000000000000000000A3 /* XCRemoteSwiftPackageReference "app-utils" */;
+			productName = SDCUpdate;
 		};
 		BB00000000000000000000B1 /* SeferBrand */ = {
 			isa = XCSwiftPackageProductDependency;
