@@ -25,22 +25,31 @@ function initialValue(field, initialValues) {
   return field.multiplier && value !== '' ? Number(value) * field.multiplier : value;
 }
 
-export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, ruleLines = false, expandTemplates = true, initialLines = [], invoiceTemplates = [], emailEndpoint }) {
+function lineRow(line) {
+  return { description: line.description || '', hours: line.hours ?? '', rate: line.rate ?? '', total: line.total ?? line.amount ?? '' };
+}
+
+export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, ruleLines = false, expandTemplates = true, initialLines = [], linesByClient, invoiceTemplates = [], emailEndpoint }) {
   const router = useRouter();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field, initialValues)])));
-  const [lineItems, setLineItems] = useState(() => initialLines.map((line) => ({
-    description: line.description || '',
-    hours: line.hours ?? '',
-    rate: line.rate ?? '',
-    total: line.total ?? line.amount ?? ''
-  })));
+  const [lineItems, setLineItems] = useState(() => initialLines.map(lineRow));
+  // Once a line is changed by hand, choosing another client leaves the lines alone.
+  const linesEdited = useRef(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [activeOption, setActiveOption] = useState(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const descriptionRef = useRef(null);
 
+  function editLines(update) {
+    linesEdited.current = true;
+    setLineItems(update);
+  }
+
   function setField(name, value) {
+    if (name === 'client_id' && !linesEdited.current && linesByClient?.[String(value)]) {
+      setLineItems(linesByClient[String(value)].map(lineRow));
+    }
     setValues((current) => {
       const next = { ...current, [name]: value };
       // A field can take its starting value from another one (field.dependsOn, field.defaultsByValue), e.g. a
@@ -76,7 +85,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   }
 
   function updateLineItem(index, field, value) {
-    setLineItems((current) => current.map((item, itemIndex) => {
+    editLines((current) => current.map((item, itemIndex) => {
       if (itemIndex !== index) return item;
       const updated = { ...item, [field]: value };
       const hasHours = String(updated.hours ?? '').trim() !== '';
@@ -157,6 +166,9 @@ export default function RecordForm({ title, description, fields, initialValues =
       setError('Add a send time for an invoice dated in the future.');
       return;
     }
+    // The email call marks a draft sent, so a draft being sent is saved as a draft: if the email fails, it stays one.
+    const sending = Boolean(emailEndpoint) && (overrides.status ?? values.status) === 'sent' && initialValues.status !== 'sent';
+    if (sending && (initialValues.status ?? 'draft') === 'draft') overrides.status = 'draft';
     setSaving(true);
     try {
       const lines = lineItemsEnabled ? getLinePayload() : [];
@@ -185,7 +197,7 @@ export default function RecordForm({ title, description, fields, initialValues =
       }
       // The record is saved before it is emailed. If the email fails, go to the record, where it can be sent again.
       let destination = returnTo;
-      if (emailEndpoint && (overrides.status ?? values.status) === 'sent' && initialValues.status !== 'sent') {
+      if (sending) {
         try {
           await apiRequest(emailEndpoint.replace(':id', encodeURIComponent(saved?.id ?? initialValues.id)), { method: 'POST', failure: 'Could not send the email' });
         } catch (cause) {
@@ -246,10 +258,10 @@ export default function RecordForm({ title, description, fields, initialValues =
             <label><span>Hours</span><Input type="number" min="0" step="0.01" value={line.hours} onChange={(event) => updateLineItem(index, 'hours', event.target.value)} /></label>
             <label><span>Rate</span><Input type="number" min="0" step="0.01" placeholder={selectedClientRate == null ? '' : String(selectedClientRate)} value={line.rate} onChange={(event) => updateLineItem(index, 'rate', event.target.value)} /></label>
             <label><span>Amount</span><Input type="number" min="0" step="0.01" value={line.total === '' && line.hours !== '' && line.rate !== '' ? Number(line.hours) * Number(line.rate) : line.total} readOnly={line.hours !== '' && line.rate !== ''} onChange={(event) => updateLineItem(index, 'total', event.target.value)} /></label>
-            <Button className="invoice-line-remove md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove line item ${index + 1}`} title="Remove line item" onClick={() => setLineItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
+            <Button className="invoice-line-remove md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove line item ${index + 1}`} title="Remove line item" onClick={() => editLines((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
           </div>
         ))}
-        <Button className="invoice-line-add md:justify-self-end" variant="secondary" type="button" onClick={() => setLineItems((current) => [...current, { description: '', hours: '', rate: '', total: '' }])}><Plus className="size-4" aria-hidden="true" />Add line item</Button>
+        <Button className="invoice-line-add md:justify-self-end" variant="secondary" type="button" onClick={() => editLines((current) => [...current, { description: '', hours: '', rate: '', total: '' }])}><Plus className="size-4" aria-hidden="true" />Add line item</Button>
         <div className="invoice-line-total" aria-live="polite">
           <span className="invoice-line-total-label">Total</span>
           <span className="invoice-line-total-amount">{formatTotal(lineItemsTotal, values.currency)}</span>

@@ -7,4 +7,6 @@ case "$period" in
         *) echo "Usage: $0 <weekly|monthly>" >&2; exit 2 ;;
 esac
 
-docker exec biz-api node /app/api/src/jobs/activity-summary.js "$period"
+# Deploys alternate between biz-api-blue and biz-api-green; the state file names the running one.
+api="$(jq -er .api /opt/biz/deploy-state.json)"
+docker exec "$api" node /app/api/src/jobs/activity-summary.js "$period"

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, invoiceHours, parseDuration } from '../lib/duration.js';
+import { formatDuration, invoiceHours, openTimeLines, parseDuration } from '../lib/duration.js';
 
 // api.js refuses to load without an API URL.
 process.env.NEXT_PUBLIC_API_URL ??= 'http://api.test';
@@ -52,4 +52,10 @@ test('open billable time is invoiced rounded up to the next half hour, at least 
   for (const [minutes, hours] of Object.entries(cases)) assert.equal(invoiceHours(Number(minutes)), hours, `${minutes} min`);
   // Nothing open means nothing to prefill.
   for (const value of [0, -5, null, undefined, 'abc']) assert.equal(invoiceHours(value), 0, String(value));
+});
+
+test('a new invoice line bills the chosen client’s open time at its rate', () => {
+  assert.deepEqual(openTimeLines({ currentrate: '100.00' }, 100), [{ description: 'Hourly Work', hours: 2, rate: 100, total: 200 }]);
+  assert.deepEqual(openTimeLines({ currentrate: 80 }, 100, 3), [{ description: 'Hourly Work', hours: 3, rate: 80, total: 240 }]);
+  assert.deepEqual(openTimeLines({ currentrate: 80 }, 0), [{ description: '', hours: '', rate: '', total: '' }]);
 });
