@@ -7,6 +7,9 @@ set -a
 source /opt/biz/host.env
 set +a
 
+# The running API container (blue or green), looked up before anything is replaced.
+api="$(jq -er .api /opt/biz/deploy-state.json)"
+
 key="${1:-latest}"
 if [[ "$key" == "latest" ]]; then
 	key="$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix mysql/ \
@@ -20,5 +23,5 @@ fi
 aws s3 cp "s3://${BACKUP_BUCKET}/${key}" - --only-show-errors |
 	gunzip |
 	docker exec -i biz-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
-docker restart biz-api >/dev/null
+docker restart "$api" >/dev/null
 echo "Restored s3://${BACKUP_BUCKET}/${key}"

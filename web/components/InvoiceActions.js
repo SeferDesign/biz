@@ -42,14 +42,10 @@ export default function InvoiceActions({ invoice, lines, linesAvailable = true, 
   });
 
   const send = () => run('sent', async () => {
-    try {
-      await apiRequest(endpoint, { method: 'PATCH', body: { status: 'sent' } });
-      await apiRequest(`${endpoint}/email`, { method: 'POST' });
-      toast.success(`Invoice ${invoiceLabel} sent`);
-    } finally {
-      // Marked sent even if the email failed, so show what the server now holds.
-      router.refresh();
-    }
+    // The email call also marks the draft sent, so a failed send leaves it a draft.
+    await apiRequest(`${endpoint}/email`, { method: 'POST' });
+    toast.success(`Invoice ${invoiceLabel} sent`);
+    router.refresh();
   });
 
   const duplicate = () => run('duplicate', async () => {

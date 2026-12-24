@@ -1,6 +1,6 @@
 import RecordForm from '../../../../components/RecordForm.js';
 import { browserApiBaseUrl, formatHours, todayInBusinessZone } from '../../../../lib/api.js';
-import { invoiceHours } from '../../../../lib/duration.js';
+import { openTimeLines } from '../../../../lib/duration.js';
 import { settingOn } from '../../../../lib/time-settings.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import { invoiceFields } from '../../../../lib/record-fields.js';
@@ -29,13 +29,10 @@ export default async function NewInvoicePage({ searchParams }) {
   const initialClientId = clients.some((client) => Number(client.id) === requestedClientId)
     ? requestedClientId
     : (clients[0]?.id ?? '');
-  const initialClient = clients.find((client) => Number(client.id) === Number(initialClientId));
-  const rate = Number(initialClient?.currentrate);
-  // An explicit ?hours= wins. Otherwise the first line bills the client's open billable time, rounded up to the next half hour
-  // (at least an hour).
-  const hours = params?.hours ? Number(params.hours) : invoiceHours(openBillable[String(initialClientId)]);
-  const initialLines = Number.isFinite(hours) && hours > 0
-    ? [{ description: 'Hourly Work', hours, rate: Number.isFinite(rate) ? rate : '', total: Number.isFinite(rate) ? Math.round(hours * rate * 100) / 100 : '' }]
-    : [{ description: '', hours: '', rate: '', total: '' }];
-  return <RecordForm title="New Invoice" description="Create a client invoice with billing details and line items." fields={[...invoiceFields(clients, { scheduling: true }).filter((field) => !['status', 'currency', 'paiddate', 'paymenttype'].includes(field.name)), archiveTimeField]} scheduling initialValues={{ client_id: initialClientId, date: todayInBusinessZone(), currency: 'USD', status: 'draft', archive_time: archiveTimeField.defaultsByValue[String(initialClientId)] ?? true }} endpoint={`${browserApiBaseUrl}/invoices`} emailEndpoint={`${browserApiBaseUrl}/invoices/:id/email`} lineItemsEnabled initialLines={initialLines} invoiceTemplates={templateResult.data || []} returnTo="/invoices" createdRecordHref="/invoices/:id" submitOptions={[{ label: 'Create and send', scheduledLabel: 'Create and schedule', icon: 'send', values: { status: 'sent' } }, { label: 'Create as draft', hideWhenScheduled: true, values: { status: 'draft' } }]} />;
+  // Each client's starting line, so changing the client re-bills from its own open time. An explicit ?hours= wins for the
+  // client the page opened on.
+  const linesByClient = Object.fromEntries(clients.map((client) => [String(client.id), openTimeLines(client, openBillable[client.id],
+    params?.hours && Number(client.id) === Number(initialClientId) ? Number(params.hours) : undefined)]));
+  const initialLines = linesByClient[String(initialClientId)] ?? openTimeLines();
+  return <RecordForm title="New Invoice" description="Create a client invoice with billing details and line items." fields={[...invoiceFields(clients, { scheduling: true }).filter((field) => !['status', 'currency', 'paiddate', 'paymenttype'].includes(field.name)), archiveTimeField]} scheduling initialValues={{ client_id: initialClientId, date: todayInBusinessZone(), currency: 'USD', status: 'draft', archive_time: archiveTimeField.defaultsByValue[String(initialClientId)] ?? true }} endpoint={`${browserApiBaseUrl}/invoices`} emailEndpoint={`${browserApiBaseUrl}/invoices/:id/email`} lineItemsEnabled initialLines={initialLines} linesByClient={linesByClient} invoiceTemplates={templateResult.data || []} returnTo="/invoices" createdRecordHref="/invoices/:id" submitOptions={[{ label: 'Create and send', scheduledLabel: 'Create and schedule', icon: 'send', values: { status: 'sent' } }, { label: 'Create as draft', hideWhenScheduled: true, values: { status: 'draft' } }]} />;
 }

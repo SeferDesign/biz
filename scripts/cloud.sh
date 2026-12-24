@@ -76,14 +76,19 @@ case "$command_name" in
 		service_name="${1:-api}"
 		shift || true
 		container_command="${*:-sh}"
+		host_command="sudo docker exec -it biz-${service_name} ${container_command}"
+		# Deploys alternate the API and web containers between blue and green; the host's state file names the running one.
+		if [[ "$service_name" == api || "$service_name" == web ]]; then
+			host_command="sudo docker exec -it \"\$(sudo jq -er .${service_name} /opt/biz/deploy-state.json)\" ${container_command}"
+		fi
 		exec aws ssm start-session --target "$(output InstanceId)" \
 			--document-name AWS-StartInteractiveCommand \
-			--parameters "command=sudo docker exec -it biz-${service_name} ${container_command}"
+			--parameters "$(jq -cn --arg command "$host_command" '{command: [$command]}')"
 		;;
 	logs)
 		log_group="$(output LogGroupName)"
 		if [[ -n "${1:-}" ]]; then
-			exec aws logs tail "$log_group" --follow --log-stream-names "biz-$1"
+			exec aws logs tail "$log_group" --follow --log-stream-name-prefix "biz-$1"
 		fi
 		exec aws logs tail "$log_group" --follow
 		;;

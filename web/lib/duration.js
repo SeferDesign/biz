@@ -36,3 +36,11 @@ export function formatDuration(minutes) {
   const rest = Math.round(total - hours * 60);
   return [hours ? `${hours}h` : '', rest || !hours ? `${rest}m` : ''].filter(Boolean).join(' ');
 }
+
+// A new invoice's starting line: the client's open billable time at their rate. `hours` overrides the open time.
+export function openTimeLines(client, minutes, hours = invoiceHours(minutes)) {
+  if (!(Number.isFinite(hours) && hours > 0)) return [{ description: '', hours: '', rate: '', total: '' }];
+  const rate = Number(client?.currentrate);
+  if (!Number.isFinite(rate)) return [{ description: 'Hourly Work', hours, rate: '', total: '' }];
+  return [{ description: 'Hourly Work', hours, rate, total: Math.round(hours * rate * 100) / 100 }];
+}
