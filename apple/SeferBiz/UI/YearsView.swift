@@ -1,5 +1,4 @@
 import Charts
-import QuickLook
 import SwiftUI
 import SeferBrand
 import SeferUI
@@ -50,7 +49,6 @@ private struct YearBundle: Sendable {
     let income: YearIncome
     let expenses: YearExpenses
     let vendors: [Vendor]
-    let schedule: ScheduleC
 }
 
 struct YearDetailView: View {
@@ -63,8 +61,7 @@ struct YearDetailView: View {
             async let income: YearIncome = api.get("/years/\(year)/income")
             async let expenses: YearExpenses = api.get("/years/\(year)/expenses")
             async let vendors: [Vendor] = api.get("/vendors")
-            async let schedule: ScheduleC = api.get("/years/\(year)/schedule-c")
-            return try await YearBundle(year: record, income: income, expenses: expenses, vendors: vendors, schedule: schedule)
+            return try await YearBundle(year: record, income: income, expenses: expenses, vendors: vendors)
         }) { bundle in
             YearDetailContent(bundle: bundle)
                 .toolbar {
@@ -128,8 +125,6 @@ private struct YearDetailContent: View {
                     }
                 }
             }
-
-            ScheduleCCard(year: record.year, report: bundle.schedule)
 
             SectionCard(title: "Expenses by category", note: "To date") {
                 if categories.isEmpty {
@@ -203,60 +198,6 @@ private struct YearDetailContent: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .cardSurface()
-    }
-}
-
-private struct ScheduleCCard: View {
-    @Environment(AppSession.self) private var session
-    let year: Int
-    let report: ScheduleC
-    @State private var csvURL: URL?
-    @State private var csvError: String?
-
-    private var note: String {
-        (["To date"] + report.excluded.map { "\(Format.money($0.amount)) \($0.reason) left out" }).joined(separator: " · ")
-    }
-
-    var body: some View {
-        SectionCard(title: "Schedule C", note: note) {
-            VStack(spacing: 8) {
-                CardLine(label: "1 · Gross receipts", value: Format.money(report.grossReceipts))
-                ForEach(report.lines) { line in
-                    Hairline()
-                    CardLine(label: "\(line.line) · \(line.label)\(line.line == "24b" ? " (50%)" : "")", value: Format.money(line.amount))
-                    // TurboTax asks for each "Other expense" separately.
-                    if line.line == "27b" {
-                        ForEach(line.categories) { category in
-                            CardLine(label: category.category, value: Format.money(category.amount)).padding(.leading, 16)
-                        }
-                    }
-                }
-                Hairline()
-                CardLine(label: "28 · Total expenses", value: Format.money(report.totalExpenses), bold: true)
-                CardLine(label: "29 · Tentative profit or loss", value: Format.money(report.netProfit), bold: true)
-            }
-            .padding(14)
-            .cardSurface()
-            Button("CSV", icon: "file-down") { Task { await loadCSV() } }
-        }
-        .quickLookPreview($csvURL)
-        .alert("Couldn’t open the CSV", isPresented: Binding(get: { csvError != nil }, set: { if !$0 { csvError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(csvError ?? "")
-        }
-    }
-
-    private func loadCSV() async {
-        guard let api = session.api else { return }
-        do {
-            let data = try await api.getData("/years/\(year)/schedule-c/csv")
-            let url = FileManager.default.temporaryDirectory.appending(path: "\(year)schedulec.csv")
-            try data.write(to: url, options: .atomic)
-            csvURL = url
-        } catch {
-            csvError = error.localizedDescription
-        }
     }
 }
 

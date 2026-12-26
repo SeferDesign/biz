@@ -2,13 +2,13 @@ import Foundation
 
 /// The sections of the app, one per tab.
 nonisolated enum AppSection: String, Hashable, Sendable, CaseIterable {
-    case overview, clients, invoices, time, vendors, expenses, years, settings
+    case overview, clients, invoices, time, vendors, expenses, years, taxes, settings
 }
 
 /// A `seferbiz://` link, in either of two forms:
 ///
 ///     seferbiz://invoice/279                       open an invoice (also client, expense, vendor, time, year)
-///     seferbiz://invoices                          open a section (clients, invoices, time, vendors, expenses, years, settings, overview)
+///     seferbiz://invoices                          open a section (clients, invoices, time, vendors, expenses, years, taxes, settings, overview)
 ///     seferbiz://recurring-invoices                recurring-expenses, templates, time-charts
 ///     seferbiz://x-callback-url/invoice?id=279&x-success=other://done&x-error=other://failed
 ///
@@ -71,6 +71,7 @@ nonisolated struct DeepLink: Equatable, Sendable {
         switch name {
         case "overview", "home": return make(.section(.overview))
         case "settings": return make(.section(.settings))
+        case "taxes": return make(.section(.taxes))
         case "client", "clients": return record(Route.client, section: .clients)
         case "invoice", "invoices": return record(Route.invoice, section: .invoices)
         case "expense", "expenses": return record(Route.expense, section: .expenses)

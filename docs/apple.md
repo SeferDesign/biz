@@ -2,7 +2,7 @@
 
 `apple/` holds **Biz**, one SwiftUI app for iOS 27 and macOS 27 (Swift 6, Xcode 27). It shows what the web app's
 Overview, Clients, Invoices (with Recurring and Templates), Time (with Charts), Vendors, Expenses (with Recurring) and
-Years sections show, and nothing from the Insights group, and it can make a few changes (below). The rest of creating
+Years and Taxes sections show, and nothing from the Insights group, and it can make a few changes (below). The rest of creating
 and editing records, and the Insights pages, are for later rounds of [#13](https://github.com/SeferDesign/biz/issues/13).
 
 It talks to the same API as the web app (`<server>/v1/...`). There is no separate backend.
@@ -42,7 +42,7 @@ a record. iOS asks "Open in Biz?" the first time a link comes from another app; 
 | Link | Opens |
 | --- | --- |
 | `seferbiz://invoice/279` | that invoice (also `client/10`, `expense/5`, `vendor/2`, `time/126` for a time entry, `year/2026`) |
-| `seferbiz://invoices` | a section: `overview`, `clients`, `invoices`, `time`, `vendors`, `expenses`, `years`, `settings` |
+| `seferbiz://invoices` | a section: `overview`, `clients`, `invoices`, `time`, `vendors`, `expenses`, `years`, `taxes`, `settings` |
 | `seferbiz://recurring-invoices` | `recurring-expenses`, `templates` and `time-charts` too |
 
 The ids are the ones in the API and the web app's URLs (`https://biz…/invoices/279` is `seferbiz://invoice/279`). Names are

@@ -2,6 +2,13 @@ import Foundation
 
 /// The money maths behind the Overview and Years screens, ported from the web app's `chart-data.js`.
 nonisolated enum Finance {
+    /// The year most likely being filed: last year through April, this year after, or else the newest. `years` is newest first.
+    static func defaultTaxYear(_ years: [Int], today: Date, calendar: Calendar = .current) -> Int? {
+        let parts = calendar.dateComponents([.year, .month], from: today)
+        let wanted = (parts.year ?? 0) - ((parts.month ?? 1) <= 4 ? 1 : 0)
+        return years.contains(wanted) ? wanted : years.first
+    }
+
     struct Month: Identifiable, Hashable, Sendable {
         let year: Int
         let month: Int

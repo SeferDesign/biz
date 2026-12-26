@@ -117,3 +117,52 @@ test('Schedule C files expenses by vendor category, halves meals and leaves out 
   assert.match(csv.text, /24b,Deductible meals,Meals and Entertainment,50\.03/);
   assert.equal((await request(app).get('/v1/years/1900/schedule-c')).status, 404);
 });
+
+test('Schedule C adds Stripe processing fees, fees and refunds, and lists what needs a look', async () => {
+  const store = createMemoryStore();
+  const vendor = (await store.createVendor({ name: 'Host', category: 'Web Service' })).id;
+  const spend = (date, cost, extra) => store.createExpense({ name: 'Hosting', vendor_id: vendor, date, cost, account: 'Business', ...extra });
+  for (const month of ['01', '02', '03', '05', '06', '07', '08', '09', '10', '11', '12']) await spend(`2025-${month}-02`, 10);
+  await spend('2025-01-02', 10);
+  await spend('2025-06-20', 3000);
+  await spend('2025-06-21', 5, { vendor_id: null });
+  await spend('2025-06-22', 9, { name: 'Stripe fees' });
+  const at = (date) => Date.parse(`${date}T12:00:00Z`) / 1000;
+  const sale = (date, cents, fee, invoice, extra) => ({
+    type: 'charge', created: at(date), amount: cents, fee,
+    source: { id: `ch_${cents}`, amount: cents, currency: 'usd', status: 'succeeded', metadata: invoice ? { invoice_id: String(invoice), payment_method: 'card' } : {}, ...extra }
+  });
+  // Invoice 3 is paid and $2,150.00; a card pays $2,214.52 for it.
+  const ledger = [
+    sale('2025-03-15', 221452, 6452, 3),
+    sale('2025-04-01', 5000, 175, null),
+    sale('2025-04-02', 7000, 0, 3, { status: 'failed' }),
+    { type: 'payment_failure_refund', created: at('2025-04-05'), amount: -7000, fee: 0 },
+    { type: 'refund', created: at('2025-05-01'), amount: -2000, fee: 0 },
+    { type: 'stripe_fee', created: at('2025-05-02'), amount: -100, fee: 0 },
+    { type: 'payout', created: at('2025-05-03'), amount: -100000, fee: 0 },
+    sale('2024-12-30', 999, 9, null)
+  ];
+  const stripe = { balanceTransactions: { list: () => (async function* list() { yield* ledger; }()) } };
+
+  const report = (await request(createTestApp({ store, stripe })).get('/v1/years/2025/schedule-c')).body;
+  assert.equal(report.processing_fees, 64.52);
+  assert.equal(report.gross_receipts, 2214.52);
+  assert.equal(report.returns, 20);
+  assert.deepEqual(report.stripe, { status: 'ok', charges: 2264.52, fees: 67.27, refunds: 20 });
+  assert.equal(report.lines.find((row) => row.line === '10').amount, 67.27);
+  assert.equal(report.net_profit, Math.round((2214.52 - 20 - report.total_expenses) * 100) / 100);
+  const group = (key) => report.checklist.find((entry) => entry.key === key)?.items;
+  assert.equal(group('vendors').length, 1);
+  assert.equal(group('duplicates')[0].detail, '2 on 2025-01-02');
+  assert.equal(group('gaps')[0].detail, 'Nothing in Apr');
+  assert.equal(group('equipment')[0].amount, 3000);
+  assert.equal(group('stripe_expenses')[0].amount, 9);
+  assert.deepEqual(group('stripe_unmatched').map((item) => item.amount), [50]);
+  assert.equal(group('stripe_mismatched'), undefined);
+
+  const broken = { balanceTransactions: { list: () => { throw new Error('no permission'); } } };
+  const without = (await request(createTestApp({ store, stripe: broken })).get('/v1/years/2025/schedule-c')).body;
+  assert.deepEqual(without.stripe, { status: 'unavailable' });
+  assert.equal(without.gross_receipts, 2150);
+});

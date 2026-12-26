@@ -11,6 +11,7 @@ const pageLabels = {
   '/expenses/recurring': 'Recurring',
   '/expenses/bulk': 'Bulk Add',
   '/years': 'Years',
+  '/taxes': 'Taxes',
   '/best': 'Best Performances',
   '/payments': 'Payment Options',
   '/payment': 'Payment',

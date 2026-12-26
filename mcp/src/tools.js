@@ -182,8 +182,8 @@ export const tools = [
     request: ({ year }) => ({ path: `/years/${year}` })
   },
   {
-    name: 'get_schedule_c', access: 'read', annotations: read, title: 'Get a year\'s Schedule C figures',
-    description: 'Get the figures for IRS Schedule C for a year, to copy into TurboTax: gross receipts, expenses by line, and tentative profit (before business use of the home). Cash basis, to date; Personal and Charity expenses are left out.',
+    name: 'get_schedule_c', access: 'read', annotations: read, title: 'Get a year\'s tax figures',
+    description: 'Get the figures for IRS Schedule C for a year, to copy into TurboTax: gross receipts, expenses by line, and tentative profit (before business use of the home). Cash basis, to date; Personal and Charity expenses are left out. Also gives the year\'s Stripe charges and fees (to compare with a 1099-K) and a checklist of records to fix before filing.',
     input: { year: z.number().int().positive().describe('The year id, or the year such as 2026') },
     request: ({ year }) => ({ path: `/years/${year}/schedule-c` })
   },
