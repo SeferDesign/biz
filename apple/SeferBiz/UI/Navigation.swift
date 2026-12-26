@@ -9,10 +9,24 @@ nonisolated enum Route: Hashable, Sendable {
     case vendor(Int)
     case timeEntry(Int)
     case year(Int)
+    case tax(Int, TaxScreen)
     case recurringInvoices
     case recurringExpenses
     case templates
     case timeCharts
+}
+
+/// The tax screens under a year, named as in the web app's paths.
+nonisolated enum TaxScreen: String, Hashable, Sendable, CaseIterable {
+    case scheduleC = "schedule-c", stripe, checklist
+
+    var title: String {
+        switch self {
+        case .scheduleC: "Schedule C"
+        case .stripe: "Stripe"
+        case .checklist: "Checklist"
+        }
+    }
 }
 
 /// Picks the screen for a route.
@@ -27,6 +41,7 @@ struct RouteScreen: View {
         case .vendor(let id): VendorDetailView(id: id)
         case .timeEntry(let id): TimeEntryDetailView(id: id)
         case .year(let year): YearDetailView(year: year)
+        case .tax(let year, let screen): TaxView(year: year, screen: screen)
         case .recurringInvoices: RecurringInvoicesView()
         case .recurringExpenses: RecurringExpensesView()
         case .templates: TemplatesView()

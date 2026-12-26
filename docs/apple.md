@@ -41,7 +41,7 @@ a record. iOS asks "Open in Biz?" the first time a link comes from another app; 
 
 | Link | Opens |
 | --- | --- |
-| `seferbiz://invoice/279` | that invoice (also `client/10`, `expense/5`, `vendor/2`, `time/126` for a time entry, `year/2026`) |
+| `seferbiz://invoice/279` | that invoice (also `client/10`, `expense/5`, `vendor/2`, `time/126` for a time entry, `year/2026`, `year/2026/schedule-c`, `year/2026/stripe`, `year/2026/checklist`) |
 | `seferbiz://invoices` | a section: `overview`, `clients`, `invoices`, `time`, `vendors`, `expenses`, `years`, `settings` |
 | `seferbiz://recurring-invoices` | `recurring-expenses`, `templates` and `time-charts` too |
 

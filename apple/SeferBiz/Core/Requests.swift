@@ -144,7 +144,8 @@ nonisolated enum FormOptions {
     static let paymentTerms = ["Net 15", "Net 30", "Net 60", "Net 90"]
     static let vendorCategories = [
         "Software", "Transporation", "Web Service", "Supplies", "Business Service",
-        "Travel", "Contractor", "Meals and Entertainment", "Education", "Charity", "Other"
+        "Travel", "Contractor", "Meals and Entertainment", "Education", "Charity", "Advertising", "Insurance",
+        "Legal and Professional", "Office", "Utilities", "Taxes and Licenses", "Other"
     ]
 }
 

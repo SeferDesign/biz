@@ -9,6 +9,7 @@ nonisolated enum AppSection: String, Hashable, Sendable, CaseIterable {
 ///
 ///     seferbiz://invoice/279                       open an invoice (also client, expense, vendor, time, year)
 ///     seferbiz://invoices                          open a section (clients, invoices, time, vendors, expenses, years, settings, overview)
+///     seferbiz://year/2026/schedule-c              a year's tax screens: schedule-c, stripe, checklist
 ///     seferbiz://recurring-invoices                recurring-expenses, templates, time-charts
 ///     seferbiz://x-callback-url/invoice?id=279&x-success=other://done&x-error=other://failed
 ///
@@ -75,7 +76,10 @@ nonisolated struct DeepLink: Equatable, Sendable {
         case "invoice", "invoices": return record(Route.invoice, section: .invoices)
         case "expense", "expenses": return record(Route.expense, section: .expenses)
         case "vendor", "vendors": return record(Route.vendor, section: .vendors)
-        case "year", "years": return record(Route.year, section: .years)
+        case "year", "years":
+            guard segments.count > 2 else { return record(Route.year, section: .years) }
+            guard let page = TaxScreen(rawValue: segments[2]) else { return fail("Biz doesn’t have “\(segments[2])”.") }
+            return record({ .tax($0, page) }, section: .years)
         case "time": return record(Route.timeEntry, section: .time)
         case "time-charts", "charts": return make(.route(.timeCharts))
         case "recurring-invoices": return make(.route(.recurringInvoices))
@@ -109,6 +113,7 @@ extension Route {
         case .vendor(let id): "vendor/\(id)"
         case .timeEntry(let id): "time/\(id)"
         case .year(let year): "year/\(year)"
+        case .tax(let year, let screen): "year/\(year)/\(screen.rawValue)"
         case .recurringInvoices: "recurring-invoices"
         case .recurringExpenses: "recurring-expenses"
         case .templates: "templates"
@@ -124,7 +129,7 @@ extension Route {
         case .expense, .recurringExpenses: .expenses
         case .vendor: .vendors
         case .timeEntry, .timeCharts: .time
-        case .year: .years
+        case .year, .tax: .years
         }
     }
 }

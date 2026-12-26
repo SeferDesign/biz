@@ -310,6 +310,63 @@ nonisolated struct YearExpenses: Decodable, Sendable {
     let total: Double?
 }
 
+nonisolated struct ScheduleC: Decodable, Sendable {
+    nonisolated struct Line: Identifiable, Decodable, Sendable {
+        var id: String { line }
+        let line: String
+        let label: String
+        let amount: Double
+        let categories: [Category]
+    }
+
+    nonisolated struct Category: Identifiable, Decodable, Sendable {
+        var id: String { category }
+        let category: String
+        let amount: Double
+    }
+
+    nonisolated struct Excluded: Decodable, Sendable {
+        let reason: String
+        let amount: Double
+    }
+
+    nonisolated struct Stripe: Decodable, Sendable {
+        let status: String
+        let charges: Double?
+        let fees: Double?
+        let refunds: Double?
+    }
+
+    nonisolated struct Group: Identifiable, Decodable, Sendable {
+        var id: String { key }
+        let key: String
+        let title: String
+        let items: [Item]
+    }
+
+    nonisolated struct Item: Decodable, Sendable {
+        nonisolated struct Record: Decodable, Sendable {
+            let type: String
+            let id: Int
+        }
+
+        let label: String
+        let detail: String
+        let amount: Double
+        let record: Record?
+    }
+
+    let grossReceipts: Double
+    let processingFees: Double
+    let returns: Double
+    let stripe: Stripe
+    let checklist: [Group]
+    let lines: [Line]
+    let totalExpenses: Double
+    let netProfit: Double
+    let excluded: [Excluded]
+}
+
 // MARK: Dashboard
 
 nonisolated struct Dashboard: Decodable, Sendable {

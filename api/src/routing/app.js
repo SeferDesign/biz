@@ -259,7 +259,7 @@ export function createApp({
   app.use('/v1', backupStatusRouter({ statusFile: backupStatusFile, triggerFile: backupTriggerFile }));
   app.use('/v1', invoicesRouter(store, { sendInvoiceEmail }));
   app.use('/v1', stripeRouter(store, { stripe, appUrl: publicAppUrl, notify: sendPaymentNotification }));
-  app.use('/v1', yearsRouter(store));
+  app.use('/v1', yearsRouter(store, { stripe }));
   app.use('/v1', expensesRouter(store));
   app.use('/v1', recurringExpensesRouter(store));
   app.use('/v1', recurringInvoicesRouter(store));

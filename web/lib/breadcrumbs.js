@@ -34,6 +34,8 @@ const editOnlyParents = new Set(['/invoices/recurring', '/expenses/recurring', '
 
 const singulars = { clients: 'Client', invoices: 'Invoice', vendors: 'Vendor', expenses: 'Expense', time: 'Time entry' };
 
+const yearPages = { 'schedule-c': 'Schedule C', stripe: 'Stripe', checklist: 'Checklist' };
+
 export function getBreadcrumbItems(pathname, recordLabel) {
   const home = { label: 'Overview', href: '/' };
   const segments = pathname.split('/').filter(Boolean);
@@ -54,6 +56,8 @@ export function getBreadcrumbItems(pathname, recordLabel) {
     if (path === '/settings' || path === '/settings/account') { parentPath = path; continue; }
     if (pageLabels[path]) {
       items.push({ label: pageLabels[path], href: path });
+    } else if (segments[0] === 'years' && yearPages[segment]) {
+      items.push({ label: yearPages[segment], href: path });
     } else if (segment === 'new') {
       items.push({ label: 'New', href: path });
     } else if (segment === 'edit') {

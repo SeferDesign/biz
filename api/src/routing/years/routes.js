@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { sendCsv } from '../shared/csv.js';
 import { findYear, invoiceAmount, invoiceDate, sum, yearExpenses, yearIncome } from '../shared/finance.js';
+import { scheduleC, scheduleCRows } from '../shared/schedule-c.js';
+import { matchStripePayments, taxChecklist } from '../shared/tax-checklist.js';
+import { stripeYear } from '../../payments/stripe-year.js';
 import { isFiniteNumber, parseId } from '../shared/validation.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
@@ -27,7 +30,7 @@ function validateYearInput(input, { partial = false } = {}) {
   return null;
 }
 
-export default function yearsRouter(store) {
+export default function yearsRouter(store, { stripe = null } = {}) {
   const router = Router();
 
   router.get('/years', async (req, res) => {
@@ -160,6 +163,51 @@ export default function yearsRouter(store) {
         return [expense.date, expense.name, vendor?.name, vendor?.category, expense.account, Number(expense.cost || 0), expense.notes || null];
       });
     return sendCsv(res, `${year.year}expenses.csv`, ['Date', 'Item', 'Vendor', 'Category', 'Account', 'Cost', 'Description'], rows);
+  });
+
+  // Stripe's side of the year. `status` says whether the figures include it: a failed read must not pass for no fees.
+  const stripeFigures = async (year, invoices) => {
+    if (!stripe) return { status: 'off' };
+    try {
+      const totals = await stripeYear(stripe, year);
+      return { status: 'ok', ...totals, ...matchStripePayments(totals.payments, invoices) };
+    } catch (error) {
+      console.error(`Stripe figures for ${year} could not be read:`, error.message);
+      return { status: 'unavailable' };
+    }
+  };
+
+  const scheduleCReport = async (id) => {
+    const snapshot = await store.getSnapshot({
+      years: ['id', 'year'], vendors: ['id', 'name', 'category'],
+      invoices: ['id', 'date', 'paiddate', 'paid', 'status', 'cost', 'currency'],
+      expenses: ['id', 'name', 'vendor_id', 'date', 'account', 'cost', 'is_planned']
+    });
+    const year = findYear(id, snapshot.years);
+    if (!year) return null;
+    const asOf = businessDate();
+    const figures = await stripeFigures(year.year, snapshot.invoices);
+    const ok = figures.status === 'ok';
+    return {
+      ...scheduleC(year.year, snapshot, asOf, ok ? figures : null),
+      // `charges` is the gross figure to hold against a 1099-K.
+      stripe: ok
+        ? { status: 'ok', charges: figures.chargeCents / 100, fees: figures.feeCents / 100, refunds: figures.refundCents / 100 }
+        : { status: figures.status },
+      checklist: taxChecklist(year.year, snapshot, asOf, ok ? figures : null)
+    };
+  };
+
+  router.get('/years/:id/schedule-c', async (req, res) => {
+    const report = await scheduleCReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Year not found' });
+    return res.json(report);
+  });
+
+  router.get('/years/:id/schedule-c/csv', async (req, res) => {
+    const report = await scheduleCReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Year not found' });
+    return sendCsv(res, `${report.year}schedulec.csv`, ['Line', 'Description', 'Category', 'Amount'], scheduleCRows(report));
   });
 
   router.get('/years/:id/edit', async (req, res) => {

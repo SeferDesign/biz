@@ -20,6 +20,7 @@ test('record pages use the record name when the page supplies one', () => {
   assert.equal(trail('/clients/7', 'Acme Inc.'), 'Overview > Clients > Acme Inc.');
   assert.equal(trail('/vendors/2/edit', 'Hosting Co'), 'Overview > Vendors > Hosting Co > Edit');
   assert.equal(trail('/years/2025'), 'Overview > Years > 2025');
+  assert.equal(trail('/years/2025/schedule-c'), 'Overview > Years > 2025 > Schedule C');
   assert.equal(trail('/clients/7', 'Acme Inc.').includes('Workspace'), false);
 });
 

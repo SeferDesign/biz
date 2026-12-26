@@ -14,6 +14,7 @@ struct DeepLinkTests {
         #expect(try link("seferbiz://vendor/2").target == .route(.vendor(2)))
         #expect(try link("seferbiz://time/126").target == .route(.timeEntry(126)))
         #expect(try link("seferbiz://year/2026").target == .route(.year(2026)))
+        #expect(try link("seferbiz://year/2026/schedule-c").target == .route(.tax(2026, .scheduleC)))
         // The x-callback-url form takes the id as a path part or as ?id=.
         #expect(try link("seferbiz://x-callback-url/invoice/279").target == .route(.invoice(279)))
         #expect(try link("seferbiz://x-callback-url/invoice?id=279").target == .route(.invoice(279)))
@@ -42,6 +43,8 @@ struct DeepLinkTests {
         #expect(Route.timeCharts.section == .time)
         #expect(Route.timeEntry(9).section == .time)
         #expect(Route.year(2026).linkPath == "year/2026")
+        #expect(Route.tax(2026, .checklist).linkPath == "year/2026/checklist")
+        #expect(Route.tax(2026, .stripe).section == .years)
         #expect(Route.invoice(279).linkPath == "invoice/279")
     }
 

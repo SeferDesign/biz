@@ -83,6 +83,7 @@ const calls = [
   ['get_vendor', { id: 6 }, 'GET', '/v1/vendors/6'],
   ['list_years', {}, 'GET', '/v1/years'],
   ['get_year', { year: 2026 }, 'GET', '/v1/years/2026'],
+  ['get_schedule_c', { year: 2026 }, 'GET', '/v1/years/2026/schedule-c'],
   ['get_invoice_payments', { invoice_id: 9 }, 'GET', '/v1/invoices/9/payments'],
   ['list_recurring_invoices', {}, 'GET', '/v1/recurring-invoices'],
   ['list_recurring_expenses', {}, 'GET', '/v1/recurring-expenses'],

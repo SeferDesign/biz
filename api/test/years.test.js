@@ -87,3 +87,82 @@ test('best performances rank paid income by the month, quarter and year it was p
   assert.equal(body.months.length, 8);
   for (const rows of [body.months, body.quarters, body.years]) assert.deepEqual(incomes(rows), incomes(rows).toSorted((a, b) => b - a));
 });
+
+test('Schedule C files expenses by vendor category, halves meals, counts both accounts and leaves out Charity', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  const vendor = async (category) => (await store.createVendor({ name: `${category} vendor`, category })).id;
+  const [meals, charity, software] = [await vendor('Meals and Entertainment'), await vendor('Charity'), await vendor('Web Service')];
+  const spend = (vendor_id, cost, extra) => store.createExpense({ name: 'Expense', vendor_id, date: '2025-04-01', cost, account: 'Business', ...extra });
+  const before = (await request(app).get('/v1/years/2025/schedule-c')).body;
+  await spend(meals, 100.05);
+  await spend(charity, 40);
+  await spend(software, 30);
+  await spend(software, 25, { account: 'Personal' });
+  await spend(software, 999, { is_planned: true });
+
+  const report = (await request(app).get('/v1/years/2025/schedule-c')).body;
+  const line = (number) => report.lines.find((row) => row.line === number);
+  assert.equal(report.gross_receipts, 2150);
+  assert.equal(line('24b').spent, 100.05);
+  assert.equal(line('24b').amount, 50.03);
+  assert.deepEqual(line('27b').categories.find((row) => row.category === 'Web Service'), { category: 'Web Service', spent: 55, amount: 55 });
+  assert.equal(report.total_expenses, Math.round((before.total_expenses + 105.03) * 100) / 100);
+  assert.equal(report.net_profit, Math.round((2150 - report.total_expenses) * 100) / 100);
+  assert.deepEqual(report.excluded, [{ reason: 'Charity', amount: 40 }]);
+
+  const csv = await request(app).get('/v1/years/2025/schedule-c/csv');
+  assert.equal(csv.headers['content-disposition'], 'attachment; filename="2025schedulec.csv"');
+  assert.match(csv.text, /^Line,Description,Category,Amount\r\n1,Gross receipts,,2150\r\n/);
+  assert.match(csv.text, /24b,Deductible meals,Meals and Entertainment,50\.03/);
+  assert.equal((await request(app).get('/v1/years/1900/schedule-c')).status, 404);
+});
+
+test('Schedule C adds Stripe processing fees, fees and refunds, and lists what needs a look', async () => {
+  const store = createMemoryStore();
+  const vendor = (await store.createVendor({ name: 'Host', category: 'Web Service' })).id;
+  const spend = (date, cost, extra) => store.createExpense({ name: 'Hosting', vendor_id: vendor, date, cost, account: 'Business', ...extra });
+  for (const month of ['01', '02', '03', '05', '06', '07', '08', '09', '10', '11', '12']) await spend(`2025-${month}-02`, 10);
+  await spend('2025-01-02', 10);
+  await spend('2025-06-20', 3000);
+  await spend('2025-06-21', 5, { vendor_id: null });
+  await spend('2025-06-22', 9, { name: 'Stripe fees' });
+  const at = (date) => Date.parse(`${date}T12:00:00Z`) / 1000;
+  const sale = (date, cents, fee, invoice, extra) => ({
+    type: 'charge', created: at(date), amount: cents, fee,
+    source: { id: `ch_${cents}`, amount: cents, currency: 'usd', status: 'succeeded', metadata: invoice ? { invoice_id: String(invoice), payment_method: 'card' } : {}, ...extra }
+  });
+  // Invoice 3 is paid and $2,150.00; a card pays $2,214.52 for it.
+  const ledger = [
+    sale('2025-03-15', 221452, 6452, 3),
+    sale('2025-04-01', 5000, 175, null),
+    sale('2025-04-02', 7000, 0, 3, { status: 'failed' }),
+    { type: 'payment_failure_refund', created: at('2025-04-05'), amount: -7000, fee: 0 },
+    { type: 'refund', created: at('2025-05-01'), amount: -2000, fee: 0 },
+    { type: 'stripe_fee', created: at('2025-05-02'), amount: -100, fee: 0 },
+    { type: 'payout', created: at('2025-05-03'), amount: -100000, fee: 0 },
+    sale('2024-12-30', 999, 9, null)
+  ];
+  const stripe = { balanceTransactions: { list: () => (async function* list() { yield* ledger; }()) } };
+
+  const report = (await request(createTestApp({ store, stripe })).get('/v1/years/2025/schedule-c')).body;
+  assert.equal(report.processing_fees, 64.52);
+  assert.equal(report.gross_receipts, 2214.52);
+  assert.equal(report.returns, 20);
+  assert.deepEqual(report.stripe, { status: 'ok', charges: 2264.52, fees: 67.27, refunds: 20 });
+  assert.equal(report.lines.find((row) => row.line === '10').amount, 67.27);
+  assert.equal(report.net_profit, Math.round((2214.52 - 20 - report.total_expenses) * 100) / 100);
+  const group = (key) => report.checklist.find((entry) => entry.key === key)?.items;
+  assert.equal(group('vendors').length, 1);
+  assert.equal(group('duplicates')[0].detail, '2 on 2025-01-02');
+  assert.equal(group('gaps')[0].detail, 'Nothing in Apr');
+  assert.equal(group('equipment')[0].amount, 3000);
+  assert.equal(group('stripe_expenses')[0].amount, 9);
+  assert.deepEqual(group('stripe_unmatched').map((item) => item.amount), [50]);
+  assert.equal(group('stripe_mismatched'), undefined);
+
+  const broken = { balanceTransactions: { list: () => { throw new Error('no permission'); } } };
+  const without = (await request(createTestApp({ store, stripe: broken })).get('/v1/years/2025/schedule-c')).body;
+  assert.deepEqual(without.stripe, { status: 'unavailable' });
+  assert.equal(without.gross_receipts, 2150);
+});

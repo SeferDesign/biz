@@ -954,6 +954,134 @@ paths:
                           type: number
         '404':
           description: Year not found
+  /years/{id}/schedule-c:
+    get:
+      summary: Get a year's Schedule C figures
+      description: Cash-basis figures through the business date `asOf`, to copy into tax software, with a Stripe summary and a checklist of records to look over. Vendor categories decide each expense's line; meals count half; Charity expenses are left out. Stripe processing fees paid by clients are added to gross receipts and Stripe's fees are line 10.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Schedule C report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  year:
+                    type: integer
+                  asOf:
+                    type: string
+                    format: date
+                  gross_receipts:
+                    type: number
+                    description: Paid invoices plus `processing_fees`.
+                  processing_fees:
+                    type: number
+                    description: What clients paid through Stripe above their invoices.
+                  returns:
+                    type: number
+                    description: Stripe refunds and disputes (line 2).
+                  stripe:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        enum: [ok, 'off', unavailable]
+                        description: The figures include Stripe only when `ok`.
+                      charges:
+                        type: number
+                        description: Gross charges, to compare with a 1099-K.
+                      fees:
+                        type: number
+                      refunds:
+                        type: number
+                  checklist:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        title:
+                          type: string
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              label:
+                                type: string
+                              detail:
+                                type: string
+                              amount:
+                                type: number
+                              record:
+                                type: object
+                                nullable: true
+                                properties:
+                                  type:
+                                    type: string
+                                    enum: [vendor, expense, invoice]
+                                  id:
+                                    type: integer
+                  lines:
+                    type: array
+                    description: Expense lines with anything on them, in form order.
+                    items:
+                      type: object
+                      properties:
+                        line:
+                          type: string
+                        label:
+                          type: string
+                        spent:
+                          type: number
+                        amount:
+                          type: number
+                          description: The deductible amount.
+                        categories:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              category:
+                                type: string
+                              spent:
+                                type: number
+                              amount:
+                                type: number
+                  total_expenses:
+                    type: number
+                  net_profit:
+                    type: number
+                    description: Before business use of the home (line 30).
+                  excluded:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        reason:
+                          type: string
+                          enum: [Charity]
+                        amount:
+                          type: number
+        '404':
+          description: Year not found
+  /years/{id}/schedule-c/csv:
+    get:
+      summary: Download a year's Schedule C figures as CSV
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: CSV with a row per line and category
+          content:
+            text/csv:
+              schema:
+                type: string
+        '404':
+          description: Year not found
   /years/{id}/expenses:
     get:
       summary: Get expenses for a year
