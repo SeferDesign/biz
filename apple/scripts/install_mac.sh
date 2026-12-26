@@ -23,6 +23,13 @@ if [[ ! -d "$DESTINATION_DIR" ]]; then
   exit 1
 fi
 
+# sdc-update (SeferDesign/app-utils) does the install itself, so the apps share one way of doing it.
+HELPER="$HOME/.sdc-update/bin/sdc-update"
+if ! grep -q ' replace ' <<<"$("$HELPER" 2>/dev/null || true)"; then
+  echo "Installing needs a current sdc-update: run 'make install TEAM=<team id>' in app-utils." >&2
+  exit 1
+fi
+
 release_version_settings
 
 # sdc-update builds what "Update available" asks for from the checkout registered here. A worktree is left out.
@@ -51,23 +58,9 @@ if [[ ! -d "$SOURCE_APP" ]]; then
 fi
 
 DEST_APP="$DESTINATION_DIR/$(basename "$SOURCE_APP")"
-# A running copy keeps the old binary open; ask it to quit (not kill it) before it is replaced. If it stays running, the old copy is left alone.
-"$SCRIPT_DIR/quit_mac.sh"
-if [[ -w "$DESTINATION_DIR" ]]; then
-  rm -rf "$DEST_APP"
-  ditto "$SOURCE_APP" "$DEST_APP"
-else
-  sudo rm -rf "$DEST_APP"
-  sudo ditto "$SOURCE_APP" "$DEST_APP"
-fi
-
-# The app used to be called "Sefer Biz": take the old copy away so there is only one.
-OLD_APP="$DESTINATION_DIR/Sefer Biz.app"
-if [[ -d "$OLD_APP" ]]; then
-  if [[ -w "$DESTINATION_DIR" ]]; then rm -rf "$OLD_APP"; else sudo rm -rf "$OLD_APP"; fi
-fi
-
-echo "Installed: $DEST_APP"
+# Asks the installed copy to quit and replaces it; if it stays running, it is left alone. The app used to be called "Sefer Biz":
+# that copy is quit and removed too.
+"$HELPER" replace "$SOURCE_APP" "$DEST_APP" --also "$DESTINATION_DIR/Sefer Biz.app" --no-open
 
 # The biz command goes with the app (SKIP_CLI=1 leaves it out). The app is installed either way if this cannot build.
 if [[ "${SKIP_CLI:-0}" != "1" ]]; then
