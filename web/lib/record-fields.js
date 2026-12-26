@@ -35,7 +35,7 @@ export const vendorFields = [
   { name: 'category', label: 'Category', type: 'select', options: [
     'Software', 'Transporation', 'Web Service', 'Supplies', 'Business Service',
     'Travel', 'Contractor', 'Meals and Entertainment', 'Education', 'Charity', 'Advertising', 'Insurance',
-    'Legal and Professional', 'Office', 'Utilities', 'Taxes and Licenses', 'Other'
+    'Legal and Professional', 'Office', 'Utilities', 'Taxes and Licenses', 'Rent', 'Other'
   ].map((category) => ({ value: category, label: category })) },
   { name: 'notes', label: 'Notes', type: 'textarea', wide: true }
 ];

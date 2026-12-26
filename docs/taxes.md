@@ -23,6 +23,7 @@ The figures are cash basis, through today:
 | Insurance | 15 |
 | Legal and Professional | 17 |
 | Office | 18 |
+| Rent | 20b |
 | Supplies | 22 |
 | Taxes and Licenses | 23 |
 | Travel | 24a |

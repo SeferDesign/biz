@@ -5,7 +5,7 @@ const vagueCategories = new Set(['', 'Other', 'Business Service']);
 // Costs of $2,500 or more in these are services or rent, not equipment to depreciate.
 const serviceCategories = new Set([
   'Advertising', 'Marketing', 'Contractor', 'Contractors', 'Insurance', 'Legal and Professional', 'Professional Services',
-  'Taxes and Licenses', 'Travel', 'Charity'
+  'Taxes and Licenses', 'Rent', 'Travel', 'Charity'
 ]);
 const equipmentThreshold = 2500;
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

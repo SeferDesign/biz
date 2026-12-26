@@ -100,6 +100,7 @@ test('Schedule C files expenses by vendor category, halves meals, counts both ac
   await spend(software, 30);
   await spend(software, 25, { account: 'Personal' });
   await spend(software, 999, { is_planned: true });
+  await spend(await vendor('Rent'), 200);
 
   const report = (await request(app).get('/v1/years/2025/schedule-c')).body;
   const line = (number) => report.lines.find((row) => row.line === number);
@@ -107,7 +108,8 @@ test('Schedule C files expenses by vendor category, halves meals, counts both ac
   assert.equal(line('24b').spent, 100.05);
   assert.equal(line('24b').amount, 50.03);
   assert.deepEqual(line('27b').categories.find((row) => row.category === 'Web Service'), { category: 'Web Service', spent: 55, amount: 55 });
-  assert.equal(report.total_expenses, Math.round((before.total_expenses + 105.03) * 100) / 100);
+  assert.equal(line('20b').amount, 200);
+  assert.equal(report.total_expenses, Math.round((before.total_expenses + 305.03) * 100) / 100);
   assert.equal(report.net_profit, Math.round((2150 - report.total_expenses) * 100) / 100);
   assert.deepEqual(report.excluded, [{ reason: 'Charity', amount: 40 }]);
 

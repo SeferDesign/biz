@@ -13,6 +13,7 @@ const expenseLines = [
   { line: '15', label: 'Insurance', categories: ['Insurance'] },
   { line: '17', label: 'Legal and professional services', categories: ['Legal and Professional', 'Professional Services'] },
   { line: '18', label: 'Office expense', categories: ['Office'] },
+  { line: '20b', label: 'Rent or lease of other business property', categories: ['Rent'] },
   { line: '22', label: 'Supplies', categories: ['Supplies'] },
   { line: '23', label: 'Taxes and licenses', categories: ['Taxes and Licenses'] },
   { line: '24a', label: 'Travel', categories: ['Travel'] },
