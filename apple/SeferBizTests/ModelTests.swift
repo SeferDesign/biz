@@ -33,7 +33,7 @@ struct ModelTests {
                         "items": [{"label": "Domain", "detail": "2026-01-02", "amount": 12, "record": {"type": "expense", "id": 7}}]}],
          "lines": [{"line": "24b", "label": "Deductible meals", "spent": 10, "amount": 5,
                     "categories": [{"category": "Meals and Entertainment", "spent": 10, "amount": 5}]}],
-         "excluded": [{"reason": "Personal", "amount": 3}]}
+         "excluded": [{"reason": "Charity", "amount": 3}]}
         """.utf8))
         #expect(report.netProfit == 95)
         #expect(report.lines.first?.categories.first?.amount == 5)

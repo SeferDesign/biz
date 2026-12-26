@@ -24,7 +24,7 @@ const otherLine = { line: '27b', label: 'Other expenses' };
 const lineByCategory = new Map(expenseLines.flatMap((entry) => entry.categories.map((category) => [category, entry])));
 
 // A year's cash-basis Schedule C figures through `asOf`: invoices by the day they were paid, and business expenses that
-// are not planned. Personal-account expenses are left out, and so is Charity, which is not a business expense there.
+// are not planned, from either account. Charity is left out: it is not a business expense there.
 // `stripe` adds what clients paid toward processing to the receipts, Stripe's fees to the expenses, and refunds on line 2.
 export function scheduleC(year, { invoices, expenses, vendors }, asOf, stripe = null) {
   const invoiced = sum(yearIncome(year, invoices).filter((invoice) => invoiceDate(invoice) <= asOf).map(invoiceAmount));
@@ -33,13 +33,12 @@ export function scheduleC(year, { invoices, expenses, vendors }, asOf, stripe = 
   const returns = (stripe?.refundCents || 0) / 100;
   const categoryByVendor = new Map(vendors.map((vendor) => [Number(vendor.id), vendor.category]));
   const costs = new Map();
-  const excluded = { Personal: [], Charity: [] };
+  const excluded = { Charity: [] };
   for (const expense of yearExpenses(year, expenses)) {
     if (expense.date > asOf) continue;
     const category = categoryByVendor.get(Number(expense.vendor_id)) || 'Uncategorized';
     const cost = Number(expense.cost || 0);
-    if (expense.account === 'Personal') excluded.Personal.push(cost);
-    else if (category === 'Charity') excluded.Charity.push(cost);
+    if (category === 'Charity') excluded.Charity.push(cost);
     else {
       if (!costs.has(category)) costs.set(category, []);
       costs.get(category).push(cost);

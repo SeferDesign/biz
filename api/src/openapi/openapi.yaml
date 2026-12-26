@@ -957,7 +957,7 @@ paths:
   /years/{id}/schedule-c:
     get:
       summary: Get a year's Schedule C figures
-      description: Cash-basis figures through the business date `asOf`, to copy into tax software, with a Stripe summary and a checklist of records to look over. Vendor categories decide each expense's line; meals count half; Personal-account and Charity expenses are left out. Stripe processing fees paid by clients are added to gross receipts and Stripe's fees are line 10.
+      description: Cash-basis figures through the business date `asOf`, to copy into tax software, with a Stripe summary and a checklist of records to look over. Vendor categories decide each expense's line; meals count half; Charity expenses are left out. Stripe processing fees paid by clients are added to gross receipts and Stripe's fees are line 10.
       parameters:
         - $ref: '#/components/parameters/IdParam'
       responses:
@@ -1063,7 +1063,7 @@ paths:
                       properties:
                         reason:
                           type: string
-                          enum: [Personal, Charity]
+                          enum: [Charity]
                         amount:
                           type: number
         '404':

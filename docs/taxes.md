@@ -9,8 +9,9 @@ The figures are cash basis, through today:
 
 - **Gross receipts:** invoices by the day they were paid, plus the processing fees clients paid through Stripe.
 - **Returns (line 2):** Stripe refunds and disputes.
-- **Expenses:** by expense date, leaving out planned expenses, the **Personal** account and the **Charity** category
-  (not a business expense on Schedule C). Year totals elsewhere in Biz still include both.
+- **Expenses:** by expense date, from the **Business** and **Personal** accounts (a Personal expense is a business purchase
+  paid from a personal account), leaving out planned expenses and the **Charity** category (not a business expense on
+  Schedule C). Year totals elsewhere in Biz still include Charity.
 - **Lines:** the vendor's category decides. Change a vendor's category to move its expenses.
 
 | Vendor category | Line |

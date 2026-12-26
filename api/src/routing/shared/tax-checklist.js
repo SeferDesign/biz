@@ -40,7 +40,7 @@ export function matchStripePayments(payments, invoices) {
 export function taxChecklist(year, { expenses, vendors }, asOf, stripe) {
   const vendorById = new Map(vendors.map((vendor) => [Number(vendor.id), vendor]));
   const spent = yearExpenses(year, expenses)
-    .filter((expense) => expense.date <= asOf && expense.account !== 'Personal')
+    .filter((expense) => expense.date <= asOf)
     .sort((left, right) => left.date.localeCompare(right.date) || left.id - right.id);
   const byVendor = Map.groupBy(spent.filter((expense) => vendorById.has(Number(expense.vendor_id))), (expense) => Number(expense.vendor_id));
   const vendorItem = (id, detail, costs) => ({
