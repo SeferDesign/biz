@@ -41,6 +41,13 @@ test('revalidating does not skip authentication', async () => {
   }
 });
 
+test('signing out clears what the browser kept', async () => {
+  const { app, token } = await signedInApp();
+  const out = await anonymous(app).post('/v1/auth/logout').set('Authorization', `Bearer ${token}`);
+  assert.equal(out.status, 204);
+  assert.equal(out.headers['clear-site-data'], '"cache"');
+});
+
 test('sign-in, token and secret-bearing responses are never stored', async () => {
   const { app, token } = await signedInApp();
   const signedIn = (path) => anonymous(app).get(path).set('Authorization', `Bearer ${token}`);

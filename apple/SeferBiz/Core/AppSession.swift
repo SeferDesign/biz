@@ -113,7 +113,7 @@ final class AppSession {
         Keychain.deleteTokens()
         Keychain.deleteKey()
         // Reads the API let the system keep.
-        URLCache.shared.removeAllCachedResponses()
+        APIClient.session.configuration.urlCache?.removeAllCachedResponses()
         credentials = nil
     }
 
