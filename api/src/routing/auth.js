@@ -325,6 +325,8 @@ export function createAuthRouter(store, {
     if (!requireUser(req, res)) return;
     await store.revokeUserSession(req.authUser.id, req.authSessionId);
     res.clearCookie('biz_session', cookieOptions(req, 0, sessionCookieDomain));
+    // Drops the reads the browser kept from this API.
+    res.set('Clear-Site-Data', '"cache"');
     return res.status(204).end();
   });
 

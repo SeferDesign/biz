@@ -24,6 +24,13 @@ nonisolated struct APIClient: Sendable {
     let baseURL: URL
     var credentials: Credentials?
 
+    /// Reads the server allows are kept in memory only, so unchanged ones come back as 304 and no record reaches the disk.
+    static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 10_000_000, diskCapacity: 0)
+        return URLSession(configuration: configuration)
+    }()
+
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -118,7 +125,7 @@ nonisolated struct APIClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await Self.session.data(for: request)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {

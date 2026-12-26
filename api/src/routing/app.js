@@ -6,6 +6,7 @@ import yaml from 'yaml';
 import swaggerUi from 'swagger-ui-express';
 import helmet from 'helmet';
 import { createOriginProtection, createRateLimiters } from './security.js';
+import { cachePolicy } from './caching.js';
 import { MySqlStore } from '../db/store.js';
 import clientsRouter from './clients/routes.js';
 import expensesRouter from './expenses/routes.js';
@@ -169,10 +170,7 @@ export function createApp({
     crossOriginResourcePolicy: false,
     strictTransportSecurity: buildEnv === 'prod'
   }));
-  app.use('/v1', (req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    return next();
-  });
+  app.use('/v1', cachePolicy);
   // Signature verification needs the raw request body.
   app.post('/v1/stripe/webhook', express.raw({ type: 'application/json' }),
     createStripeWebhookHandler(store, { stripe, webhookSecret: stripeWebhookSecret, notify: sendPaymentNotification }));

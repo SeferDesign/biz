@@ -47,6 +47,11 @@ Protected API routes accept the opaque user session or
 `API_ACCESS_TOKEN`. Health, OpenAPI, and docs routes remain public; invoice and
 client links grant access only to matching reads.
 
+A signed-in user's JSON reads are sent `Cache-Control: private, no-cache` with an ETag, so their own client may keep them,
+asks again every time, and gets an empty `304` when nothing changed. Everything else is `no-store`: sign-in, account and
+payment routes, errors, files, reads through a public link, and any response that carries a token (which includes clients and
+invoices that have a public link). Signing out sends `Clear-Site-Data: "cache"`; the Apple apps keep reads in memory only.
+
 Signed-in users can also create personal API keys under **Settings > API keys** and send them as
 `Authorization: Bearer <key>`. A key can use the resource routes (clients, invoices, time entries, and so on) but not the
 account routes under `/v1/auth`, which need a browser session. `biz login --password` (and a script that sets `BIZ_PASSWORD`) creates one
