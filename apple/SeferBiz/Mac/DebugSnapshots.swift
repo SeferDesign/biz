@@ -15,7 +15,7 @@ enum DebugSnapshots {
         let steps: [(String, DeepLink.Target)] = [
             ("overview", .section(.overview)), ("clients", .section(.clients)), ("client", .route(.client(1))),
             ("invoices", .section(.invoices)), ("invoice", .route(.invoice(1))), ("time", .section(.time)), ("vendors", .section(.vendors)),
-            ("expenses", .section(.expenses)), ("years", .section(.years)), ("taxes", .section(.taxes)), ("settings", .section(.settings))
+            ("expenses", .section(.expenses)), ("years", .section(.years)), ("settings", .section(.settings))
         ]
         while !session.isSignedIn { try? await Task.sleep(for: .seconds(1)) }
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)

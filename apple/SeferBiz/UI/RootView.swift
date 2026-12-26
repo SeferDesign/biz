@@ -67,7 +67,6 @@ extension AppSection {
         case .vendors: "Vendors"
         case .expenses: "Expenses"
         case .years: "Years"
-        case .taxes: "Taxes"
         case .settings: "Settings"
         }
     }
@@ -82,7 +81,6 @@ extension AppSection {
         case .vendors: "building-2"
         case .expenses: "receipt-text"
         case .years: "calendar"
-        case .taxes: "landmark"
         case .settings: "settings"
         }
     }
@@ -105,11 +103,6 @@ private struct SectionScreen: View {
         case .vendors: VendorsView().environment(\.appSection, .vendors)
         case .expenses: ExpensesView().environment(\.appSection, .expenses)
         case .years: YearsView().environment(\.appSection, .years)
-        case .taxes:
-            NavigationStack {
-                TaxesView()
-                    .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
-            }
         case .settings: NavigationStack { SettingsView() }
         }
     }
@@ -169,7 +162,7 @@ private struct Sidebar: View {
     @Environment(AppSession.self) private var session
     @Environment(AppRouter.self) private var router
 
-    private let records: [AppSection] = [.clients, .invoices, .time, .vendors, .expenses, .years, .taxes]
+    private let records: [AppSection] = [.clients, .invoices, .time, .vendors, .expenses, .years]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

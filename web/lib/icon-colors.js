@@ -6,7 +6,6 @@ export const iconColors = {
   vendors: 'text-chart-5',
   expenses: 'text-chart-1',
   years: 'text-chart-4',
-  taxes: 'text-success',
   best: 'text-warning',
   payments: 'text-success',
   backups: 'text-info'

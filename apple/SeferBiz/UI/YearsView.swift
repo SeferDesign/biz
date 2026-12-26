@@ -105,6 +105,24 @@ private struct YearDetailContent: View {
                 StatCard(title: "Annual goal", value: Format.money(record.goalYear), icon: "target", tint: Theme.goal)
             }
 
+            SectionCard(title: "Taxes") {
+                rows {
+                    ForEach(TaxScreen.allCases, id: \.self) { screen in
+                        NavigationLink(value: Route.tax(record.year, screen)) {
+                            HStack {
+                                Text(screen.title).font(Theme.rowTitle)
+                                Spacer()
+                                Lucide("chevron-right", size: 14).foregroundStyle(Theme.secondary).accessibilityHidden(true)
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Hairline()
+                    }
+                }
+            }
+
             SectionCard(title: "Monthly", note: "Average is the monthly revenue run rate from income collected to date") {
                 FinanceChart(rows: monthly, description: "Monthly revenue, expenses and goals for \(record.year)",
                              average: Finance.monthlyRunRate(total: income, year: record.year, asOf: asOf))

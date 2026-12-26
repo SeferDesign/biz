@@ -2,13 +2,14 @@ import Foundation
 
 /// The sections of the app, one per tab.
 nonisolated enum AppSection: String, Hashable, Sendable, CaseIterable {
-    case overview, clients, invoices, time, vendors, expenses, years, taxes, settings
+    case overview, clients, invoices, time, vendors, expenses, years, settings
 }
 
 /// A `seferbiz://` link, in either of two forms:
 ///
 ///     seferbiz://invoice/279                       open an invoice (also client, expense, vendor, time, year)
-///     seferbiz://invoices                          open a section (clients, invoices, time, vendors, expenses, years, taxes, settings, overview)
+///     seferbiz://invoices                          open a section (clients, invoices, time, vendors, expenses, years, settings, overview)
+///     seferbiz://year/2026/schedule-c              a year's tax screens: schedule-c, stripe, checklist
 ///     seferbiz://recurring-invoices                recurring-expenses, templates, time-charts
 ///     seferbiz://x-callback-url/invoice?id=279&x-success=other://done&x-error=other://failed
 ///
@@ -71,12 +72,14 @@ nonisolated struct DeepLink: Equatable, Sendable {
         switch name {
         case "overview", "home": return make(.section(.overview))
         case "settings": return make(.section(.settings))
-        case "taxes": return make(.section(.taxes))
         case "client", "clients": return record(Route.client, section: .clients)
         case "invoice", "invoices": return record(Route.invoice, section: .invoices)
         case "expense", "expenses": return record(Route.expense, section: .expenses)
         case "vendor", "vendors": return record(Route.vendor, section: .vendors)
-        case "year", "years": return record(Route.year, section: .years)
+        case "year", "years":
+            guard segments.count > 2 else { return record(Route.year, section: .years) }
+            guard let page = TaxScreen(rawValue: segments[2]) else { return fail("Biz doesn’t have “\(segments[2])”.") }
+            return record({ .tax($0, page) }, section: .years)
         case "time": return record(Route.timeEntry, section: .time)
         case "time-charts", "charts": return make(.route(.timeCharts))
         case "recurring-invoices": return make(.route(.recurringInvoices))
@@ -110,6 +113,7 @@ extension Route {
         case .vendor(let id): "vendor/\(id)"
         case .timeEntry(let id): "time/\(id)"
         case .year(let year): "year/\(year)"
+        case .tax(let year, let screen): "year/\(year)/\(screen.rawValue)"
         case .recurringInvoices: "recurring-invoices"
         case .recurringExpenses: "recurring-expenses"
         case .templates: "templates"
@@ -125,7 +129,7 @@ extension Route {
         case .expense, .recurringExpenses: .expenses
         case .vendor: .vendors
         case .timeEntry, .timeCharts: .time
-        case .year: .years
+        case .year, .tax: .years
         }
     }
 }

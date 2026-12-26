@@ -3,37 +3,24 @@ import SwiftUI
 import SeferBrand
 import SeferUI
 
-/// Schedule C figures, the Stripe summary and the checklist for one year, as on the web's Taxes page.
-struct TaxesView: View {
-    @State private var selected: Int?
+/// One of a year's tax screens. They share one report from the API.
+struct TaxView: View {
+    let year: Int
+    let screen: TaxScreen
 
     var body: some View {
-        Loaded(load: { api in try await api.get("/years") as [YearRecord] }) { years in
-            // A year that has not started has nothing to file.
-            let past = years.map(\.year).filter { $0 <= Calendar.current.component(.year, from: Date()) }.sorted(by: >)
-            if let year = selected ?? Finance.defaultTaxYear(past, today: Date()) {
-                Loaded(reloadID: year, load: { api in try await api.get("/years/\(year)/schedule-c") as ScheduleC }) { report in
-                    TaxReport(year: year, report: report)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Picker("Year", selection: Binding(get: { year }, set: { selected = $0 })) {
-                            ForEach(past, id: \.self) { Text(String($0)).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                }
-            } else {
-                Text("No years yet.").foregroundStyle(Theme.secondary)
-            }
+        Loaded(reloadID: year, load: { api in try await api.get("/years/\(year)/schedule-c") as ScheduleC }) { report in
+            TaxReport(year: year, screen: screen, report: report)
         }
-        .navigationTitle("Taxes")
+        .navigationTitle("\(screen.title) \(String(year))")
+        .inlineTitle()
     }
 }
 
 private struct TaxReport: View {
     @Environment(AppSession.self) private var session
     let year: Int
+    let screen: TaxScreen
     let report: ScheduleC
     @State private var csvURL: URL?
     @State private var csvError: String?
@@ -47,35 +34,42 @@ private struct TaxReport: View {
             if report.stripe.status == "unavailable" {
                 Label("Stripe unavailable, so these figures leave it out.", icon: "triangle-alert").foregroundStyle(Theme.warning)
             }
-            SectionCard(title: "Schedule C", note: note) {
-                schedule
-                Button("CSV", icon: "file-down") { Task { await loadCSV() } }
-            }
-            if report.stripe.status == "ok" {
-                SectionCard(title: "Stripe") {
-                    VStack(spacing: 8) {
-                        CardLine(label: "Charges (compare with 1099-K)", value: Format.money(report.stripe.charges))
-                        CardLine(label: "Processing fees from clients", value: Format.money(report.processingFees))
-                        CardLine(label: "Stripe fees", value: Format.money(report.stripe.fees))
-                        CardLine(label: "Refunds", value: Format.money(report.stripe.refunds))
-                    }
-                    .padding(14)
-                    .cardSurface()
+            switch screen {
+            case .scheduleC:
+                SectionCard(title: "Schedule C", note: note) {
+                    schedule
+                    Button("CSV", icon: "file-down") { Task { await loadCSV() } }
                 }
-            }
-            SectionCard(title: "Checklist") {
-                if report.checklist.isEmpty { Text("Nothing to check.").foregroundStyle(Theme.secondary) }
-                ForEach(report.checklist) { group in
-                    Text(group.title).font(Theme.rowTitle).foregroundStyle(Theme.primary).accessibilityAddTraits(.isHeader)
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
-                            row(item)
-                            Hairline()
+            case .stripe:
+                if report.stripe.status == "off" {
+                    Text("Stripe isn’t set up.").foregroundStyle(Theme.secondary)
+                } else if report.stripe.status == "ok" {
+                    SectionCard(title: "Stripe") {
+                        VStack(spacing: 8) {
+                            CardLine(label: "Charges (compare with 1099-K)", value: Format.money(report.stripe.charges))
+                            CardLine(label: "Processing fees from clients", value: Format.money(report.processingFees))
+                            CardLine(label: "Stripe fees", value: Format.money(report.stripe.fees))
+                            CardLine(label: "Refunds", value: Format.money(report.stripe.refunds))
                         }
+                        .padding(14)
+                        .cardSurface()
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .cardSurface()
+                }
+            case .checklist:
+                SectionCard(title: "Checklist") {
+                    if report.checklist.isEmpty { Text("Nothing to check.").foregroundStyle(Theme.secondary) }
+                    ForEach(report.checklist) { group in
+                        Text(group.title).font(Theme.rowTitle).foregroundStyle(Theme.primary).accessibilityAddTraits(.isHeader)
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in
+                                row(item)
+                                Hairline()
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .cardSurface()
+                    }
                 }
             }
         }

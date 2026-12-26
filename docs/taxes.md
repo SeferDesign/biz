@@ -1,7 +1,7 @@
 # Taxes
 
-The **Taxes** section (web and Apple apps) has each year's Schedule C figures to type into TurboTax (with a CSV on the
-web), a Stripe summary and a checklist. The MCP server has `get_schedule_c`, and the API
+Each year has three tax pages (web: `/years/2026/schedule-c`, `/stripe` and `/checklist`; also in the Apple apps): the
+Schedule C figures to type into TurboTax (with a CSV), a Stripe summary and a checklist. The MCP server has `get_schedule_c`, and the API
 `GET /v1/years/{id}/schedule-c` and `.../schedule-c/csv`. The `biz` command has no year commands, so it has no tax one.
 TurboTax Online imports neither this CSV nor any other Schedule C file we know of.
 

@@ -21,7 +21,6 @@ import {
   ChevronDown,
   LogOut,
   History,
-  Landmark,
   Settings
 } from 'lucide-react';
 import BizIcon from './BizIcon.js';
@@ -88,8 +87,7 @@ const overviewNavigation = [
     iconColor: iconColors.expenses,
     children: [{ href: '/expenses/recurring', label: 'Recurring' }]
   },
-  { href: '/years', label: 'Years', icon: CalendarDays, iconColor: iconColors.years },
-  { href: '/taxes', label: 'Taxes', icon: Landmark, iconColor: iconColors.taxes }
+  { href: '/years', label: 'Years', icon: CalendarDays, iconColor: iconColors.years }
 ];
 
 const insightsNavigation = [
