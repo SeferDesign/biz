@@ -116,18 +116,11 @@ jobs:
     # A skipped job skips everything after it unless the condition says otherwise, and verify is skipped on the default
     # branch (as deploy notes), so each job after deploy checks for cancellation and failure itself.
     if: ${{ !cancelled() && !failure() && needs.deploy.outputs.release == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    uses: SeferDesign/app-utils/.github/workflows/app-release.yml@main
     permissions:
       contents: write
-    steps:
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.deploy.outputs.version }}
-        run: |
-          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
-          echo "Released $VERSION" >> "$GITHUB_STEP_SUMMARY"
+    with:
+      version: ${{ needs.deploy.outputs.version }}
 
   # Builds the biz command line tool for Linux and attaches it to the release, so `biz update` and cli/install.sh install the
   # prebuilt binary (stamped with the release number) instead of compiling it. Runs after the release exists; until the files
