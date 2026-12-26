@@ -164,7 +164,7 @@ The bundle identifier is `com.seferdesign.biz` (`apple/Config/Base.xcconfig`).
 | `make install-iphone` | Builds, installs and launches on every `DEVICE_ID`; when a phone cannot be reached it sends the build over Tailscale instead (`IPHONE_FALLBACK=0` turns that off) |
 | `make send-iphone`, `make send-iphone-stop` | Builds the iPhone app and serves an install page on your tailnet, with no cable and no TestFlight; `-stop` ends it ([below](#away-from-home)) |
 
-| `make install-mac` | Builds the Release Mac app (incremental Swift compilation, so a rebuild after an edit takes seconds), installs it into `/Applications`, then installs the `biz` command ([cli.md](cli.md)) from the same checkout; `SKIP_CLI=1` leaves `biz` out |
+| `make install-mac` | Builds the Release Mac app (incremental Swift compilation, so a rebuild after an edit takes seconds), installs it into `/Applications`, then installs the `biz` command ([cli.md](cli.md)) from the same checkout; `SKIP_CLI=1` leaves `biz` out. Needs the `sdc-update` helper (below) |
 | `make install-cli` | Installs just `biz`, at the same version as the app (needs Rust; without it `install-mac` still installs the app and says so) |
 | `make install` | iPhone, Mac and `biz`, built side by side; each runs to the end even if another fails. Also works from the repository root |
 | `make test` | Unit tests (Swift Testing) on the Mac; `make test-ios` runs them in the simulator |
@@ -233,7 +233,7 @@ checkout and runs `make update-mac` there, which installs the app and the `biz` 
 
 One-time setup: install the helper (`make install TEAM=<team id>` in app-utils), then run `make install-mac` from the main
 checkout of this repository to register it (a worktree is never registered). Without the helper the app does not look for
-updates. TestFlight builds never do; TestFlight updates them.
+updates, and `make install-mac` stops. TestFlight builds never do; TestFlight updates them.
 
 Releases have no Mac app attached: use `make install-mac` from a checkout, or TestFlight. The two share a bundle identifier
 and data; keep one of them in `/Applications`.
