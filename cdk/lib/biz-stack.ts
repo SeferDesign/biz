@@ -398,41 +398,6 @@ export class BizStack extends Stack {
       treatMissingData: cloudwatch.TreatMissingData.BREACHING,
     });
 
-    // Route 53 health checks publish their metrics only in us-east-1, and only make sense with real DNS.
-    if (props.hostedZoneId && this.region === 'us-east-1') {
-      for (const [checkId, domainName, resourcePath, label] of [
-        ['AppHealthCheck', props.appDomainName, '/healthz', 'web app'],
-        ['ApiHealthCheck', props.apiDomainName, '/v1/health', 'API'],
-      ]) {
-        const check = new route53.CfnHealthCheck(this, checkId, {
-          healthCheckConfig: {
-            type: 'HTTPS',
-            fullyQualifiedDomainName: domainName,
-            port: 443,
-            resourcePath,
-            requestInterval: 30,
-            failureThreshold: 3,
-            enableSni: true,
-          },
-          healthCheckTags: [{ key: 'Name', value: `${this.stackName}-${label}` }],
-        });
-        addAlarm(`${checkId}Alarm`, {
-          alarmDescription: `The ${label} at https://${domainName}${resourcePath} is failing external health checks.`,
-          metric: new cloudwatch.Metric({
-            namespace: 'AWS/Route53',
-            metricName: 'HealthCheckStatus',
-            dimensionsMap: { HealthCheckId: check.attrHealthCheckId },
-            statistic: 'Minimum',
-            period: Duration.minutes(1),
-          }),
-          threshold: 1,
-          evaluationPeriods: 3,
-          comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
-          treatMissingData: cloudwatch.TreatMissingData.BREACHING,
-        });
-      }
-    }
-
     if (props.hostedZoneId) {
       const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
         hostedZoneId: props.hostedZoneId,
