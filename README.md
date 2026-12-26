@@ -74,6 +74,7 @@ open time). See [Time tracking](docs/time-tracking.md) and [The biz command line
 
 ## Documentation
 
+- [Taxes](docs/taxes.md): the Schedule C figures for TurboTax
 - [Time tracking](docs/time-tracking.md): billable and unbillable time, archiving, the sync protocol, and the CSV export
 - [The `biz` command line tool](docs/cli.md): install, update, everyday use, `--json` for other programs, and syncing
 - [Database and seed data](docs/database.md): seeding, reseeding, importing a legacy dump, refreshing the screenshots

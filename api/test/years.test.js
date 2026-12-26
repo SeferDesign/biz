@@ -87,3 +87,33 @@ test('best performances rank paid income by the month, quarter and year it was p
   assert.equal(body.months.length, 8);
   for (const rows of [body.months, body.quarters, body.years]) assert.deepEqual(incomes(rows), incomes(rows).toSorted((a, b) => b - a));
 });
+
+test('Schedule C files expenses by vendor category, halves meals and leaves out Personal and Charity', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  const vendor = async (category) => (await store.createVendor({ name: `${category} vendor`, category })).id;
+  const [meals, charity, software] = [await vendor('Meals and Entertainment'), await vendor('Charity'), await vendor('Web Service')];
+  const spend = (vendor_id, cost, extra) => store.createExpense({ name: 'Expense', vendor_id, date: '2025-04-01', cost, account: 'Business', ...extra });
+  const before = (await request(app).get('/v1/years/2025/schedule-c')).body;
+  await spend(meals, 100.05);
+  await spend(charity, 40);
+  await spend(software, 30);
+  await spend(software, 25, { account: 'Personal' });
+  await spend(software, 999, { is_planned: true });
+
+  const report = (await request(app).get('/v1/years/2025/schedule-c')).body;
+  const line = (number) => report.lines.find((row) => row.line === number);
+  assert.equal(report.gross_receipts, 2150);
+  assert.equal(line('24b').spent, 100.05);
+  assert.equal(line('24b').amount, 50.03);
+  assert.deepEqual(line('27b').categories.find((row) => row.category === 'Web Service'), { category: 'Web Service', spent: 30, amount: 30 });
+  assert.equal(report.total_expenses, Math.round((before.total_expenses + 80.03) * 100) / 100);
+  assert.equal(report.net_profit, Math.round((2150 - report.total_expenses) * 100) / 100);
+  assert.deepEqual(report.excluded, [{ reason: 'Personal', amount: 25 }, { reason: 'Charity', amount: 40 }]);
+
+  const csv = await request(app).get('/v1/years/2025/schedule-c/csv');
+  assert.equal(csv.headers['content-disposition'], 'attachment; filename="2025schedulec.csv"');
+  assert.match(csv.text, /^Line,Description,Category,Amount\r\n1,Gross receipts,,2150\r\n/);
+  assert.match(csv.text, /24b,Deductible meals,Meals and Entertainment,50\.03/);
+  assert.equal((await request(app).get('/v1/years/1900/schedule-c')).status, 404);
+});

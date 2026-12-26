@@ -18,11 +18,12 @@ export const metadata = { title: 'Year Details' };
 export default async function YearDetailPage({ params, searchParams }) {
   const { id } = await params;
   const query = await searchParams;
-  const [yearResult, incomeResult, expenseResult, vendorResult] = await Promise.all([
+  const [yearResult, incomeResult, expenseResult, vendorResult, scheduleResult] = await Promise.all([
     getApiData(`/years/${encodeURIComponent(id)}`),
     getApiData(`/years/${encodeURIComponent(id)}/income`),
     getApiData(`/years/${encodeURIComponent(id)}/expenses`),
-    getApiData('/vendors')
+    getApiData('/vendors'),
+    getApiData(`/years/${encodeURIComponent(id)}/schedule-c`)
   ]);
   if (yearResult.status === 404) notFound();
   if (yearResult.error) {
@@ -47,6 +48,19 @@ export default async function YearDetailPage({ params, searchParams }) {
     ? annualRunRate(income, Number(year.year), now)
     : null;
   const quarters = quarterlyTaxes(monthlyData, year.taxrate);
+  const schedule = scheduleResult.data;
+  const scheduleRows = schedule ? [
+    { id: '1', label: 'Gross receipts', amount: schedule.gross_receipts },
+    ...schedule.lines.map((row) => ({
+      id: row.line,
+      label: row.line === '24b' ? `${row.label} (50%)` : row.label,
+      // TurboTax asks for each "Other expense" separately.
+      categories: row.line === '27b' ? row.categories : [],
+      amount: row.amount
+    })),
+    { id: '28', label: 'Total expenses', amount: schedule.total_expenses },
+    { id: '29', label: 'Tentative profit or loss', amount: schedule.net_profit }
+  ] : [];
   const expensesToDate = onOrBefore(expenses, (expense) => expense.date);
   const expenseCategories = totalsByCategory(expensesToDate, vendorResult.data || []);
   const expenseMonths = monthlyFinances(calendarMonths(Number(year.year)), { expenses: expensesToDate });
@@ -120,6 +134,36 @@ export default async function YearDetailPage({ params, searchParams }) {
           ))}
         </div>
         <p className="text-sm text-muted-foreground">* Based on IRS estimated-tax payment periods: January - March, April - May, June - August, September - December.</p>
+      </section>
+      <section className="detail-section">
+        <div className="section-heading">
+          <h2>Schedule C</h2>
+          <span className="section-note">
+            To date
+            {schedule?.excluded.map((entry) => ` · ${formatMoney(entry.amount)} ${entry.reason} left out`)}
+            {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${year.id}/schedule-c/csv`} download>Download CSV</a>
+          </span>
+        </div>
+        {scheduleResult.error ? <Notice>{scheduleResult.error}</Notice> : (
+          <ResourcePage
+            hideHeading
+            data={scheduleRows}
+            columns={[
+              { key: 'id', label: 'Line' },
+              {
+                key: 'label', label: 'Description', render: (row) => (
+                  <>
+                    {row.label}
+                    {row.categories?.map((category) => (
+                      <div className="text-muted-foreground" key={category.category}>{category.category}: {formatMoney(category.amount)}</div>
+                    ))}
+                  </>
+                )
+              },
+              { key: 'amount', label: 'Amount', className: 'numeric-cell', render: (row) => formatMoney(row.amount) }
+            ]}
+          />
+        )}
       </section>
       <div className="chart-columns detail-section">
         <section>

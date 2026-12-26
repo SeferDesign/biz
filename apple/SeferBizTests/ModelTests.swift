@@ -23,6 +23,19 @@ struct ModelTests {
         #expect(invoice.displayStatus == "processing")
     }
 
+    @Test func scheduleCDecodes() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let report = try decoder.decode(ScheduleC.self, from: Data("""
+        {"year": 2026, "asOf": "2026-12-06", "gross_receipts": 100, "total_expenses": 5, "net_profit": 95,
+         "lines": [{"line": "24b", "label": "Deductible meals", "spent": 10, "amount": 5,
+                    "categories": [{"category": "Meals and Entertainment", "spent": 10, "amount": 5}]}],
+         "excluded": [{"reason": "Personal", "amount": 3}]}
+        """.utf8))
+        #expect(report.netProfit == 95)
+        #expect(report.lines.first?.categories.first?.amount == 5)
+    }
+
     @Test func dashboardYearRecordsHaveNoDatabaseId() throws {
         let dashboard: Dashboard = try decode("""
         {"year": 2026, "asOf": "2026-12-06", "openInvoices": {"count": 2, "total": 10},

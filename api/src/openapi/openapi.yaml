@@ -954,6 +954,84 @@ paths:
                           type: number
         '404':
           description: Year not found
+  /years/{id}/schedule-c:
+    get:
+      summary: Get a year's Schedule C figures
+      description: Cash-basis figures through the business date `asOf`, to copy into tax software. Vendor categories decide each expense's line; meals count half; Personal-account and Charity expenses are left out.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Schedule C report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  year:
+                    type: integer
+                  asOf:
+                    type: string
+                    format: date
+                  gross_receipts:
+                    type: number
+                  lines:
+                    type: array
+                    description: Expense lines with anything on them, in form order.
+                    items:
+                      type: object
+                      properties:
+                        line:
+                          type: string
+                        label:
+                          type: string
+                        spent:
+                          type: number
+                        amount:
+                          type: number
+                          description: The deductible amount.
+                        categories:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              category:
+                                type: string
+                              spent:
+                                type: number
+                              amount:
+                                type: number
+                  total_expenses:
+                    type: number
+                  net_profit:
+                    type: number
+                    description: Before business use of the home (line 30).
+                  excluded:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        reason:
+                          type: string
+                          enum: [Personal, Charity]
+                        amount:
+                          type: number
+        '404':
+          description: Year not found
+  /years/{id}/schedule-c/csv:
+    get:
+      summary: Download a year's Schedule C figures as CSV
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: CSV with a row per line and category
+          content:
+            text/csv:
+              schema:
+                type: string
+        '404':
+          description: Year not found
   /years/{id}/expenses:
     get:
       summary: Get expenses for a year

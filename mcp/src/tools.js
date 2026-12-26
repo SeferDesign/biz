@@ -182,6 +182,12 @@ export const tools = [
     request: ({ year }) => ({ path: `/years/${year}` })
   },
   {
+    name: 'get_schedule_c', access: 'read', annotations: read, title: 'Get a year\'s Schedule C figures',
+    description: 'Get the figures for IRS Schedule C for a year, to copy into TurboTax: gross receipts, expenses by line, and tentative profit (before business use of the home). Cash basis, to date; Personal and Charity expenses are left out.',
+    input: { year: z.number().int().positive().describe('The year id, or the year such as 2026') },
+    request: ({ year }) => ({ path: `/years/${year}/schedule-c` })
+  },
+  {
     name: 'get_invoice_payments', access: 'read', annotations: read, title: 'Get an invoice\'s online payments',
     description: 'List the online (Stripe) payments made toward an invoice: method, amount, and whether each is processing, succeeded or failed. Good for "did Acme pay?" when a payment was started but the invoice is not marked paid yet.',
     input: { invoice_id: id('invoice') },

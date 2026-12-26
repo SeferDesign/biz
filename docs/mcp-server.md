@@ -19,7 +19,7 @@ API, which validates the values, enforces the token's scopes and records the cha
 
 **Read** (`GET` only): `list_clients`, `get_client`, `list_client_invoices`, `list_invoices`, `get_invoice`,
 `get_invoice_lines`, `list_time_entries`, `get_time_summary`, `list_expenses`, `get_expense`, `list_vendors`, `get_vendor`,
-`list_years`, `get_year`, `get_invoice_payments`, `list_recurring_invoices`, `list_recurring_expenses`, `list_history`,
+`list_years`, `get_year`, `get_schedule_c`, `get_invoice_payments`, `list_recurring_invoices`, `list_recurring_expenses`, `list_history`,
 `get_dashboard`, and `search`. Lists are paged (25 by default, up to 100).
 
 **Write** (need the `write` scope):

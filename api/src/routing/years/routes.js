@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sendCsv } from '../shared/csv.js';
 import { findYear, invoiceAmount, invoiceDate, sum, yearExpenses, yearIncome } from '../shared/finance.js';
+import { scheduleC, scheduleCRows } from '../shared/schedule-c.js';
 import { isFiniteNumber, parseId } from '../shared/validation.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
@@ -160,6 +161,28 @@ export default function yearsRouter(store) {
         return [expense.date, expense.name, vendor?.name, vendor?.category, expense.account, Number(expense.cost || 0), expense.notes || null];
       });
     return sendCsv(res, `${year.year}expenses.csv`, ['Date', 'Item', 'Vendor', 'Category', 'Account', 'Cost', 'Description'], rows);
+  });
+
+  const scheduleCReport = async (id) => {
+    const snapshot = await store.getSnapshot({
+      years: ['id', 'year'], vendors: ['id', 'category'],
+      invoices: ['date', 'paiddate', 'paid', 'status', 'cost'],
+      expenses: ['vendor_id', 'date', 'account', 'cost', 'is_planned']
+    });
+    const year = findYear(id, snapshot.years);
+    return year ? scheduleC(year.year, snapshot, businessDate()) : null;
+  };
+
+  router.get('/years/:id/schedule-c', async (req, res) => {
+    const report = await scheduleCReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Year not found' });
+    return res.json(report);
+  });
+
+  router.get('/years/:id/schedule-c/csv', async (req, res) => {
+    const report = await scheduleCReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Year not found' });
+    return sendCsv(res, `${report.year}schedulec.csv`, ['Line', 'Description', 'Category', 'Amount'], scheduleCRows(report));
   });
 
   router.get('/years/:id/edit', async (req, res) => {
