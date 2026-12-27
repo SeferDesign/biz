@@ -78,7 +78,7 @@ export default function TriageCard({ triage }) {
                 amount={formatMoney(invoice.cost ?? invoice.total, invoice.currency)} dismissKey={invoice.dismiss_key} />
             ))}
           </Section>
-          <Section icon={TriangleAlert} iconClass="text-danger" title={`Unpaid after ${triage.overdue_after_days} days`} count={overdue.count} total={overdue.total} href="/invoices">
+          <Section icon={TriangleAlert} iconClass="text-danger" title="Overdue" count={overdue.count} total={overdue.total} href="/invoices">
             {overdue.items.slice(0, maxRows).map((invoice) => (
               <Row key={invoice.id} href={`/invoices/${invoice.id}`} primary={invoiceLabel(invoice)}
                 secondary={`${invoice.display_id_number || invoice.id} · ${invoice.days_old} days old`}

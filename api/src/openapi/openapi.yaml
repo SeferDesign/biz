@@ -552,7 +552,7 @@ paths:
       summary: Read bounded dashboard totals and recent invoices
       responses:
         '200':
-          description: Aggregated monthly and annual finance totals, receivables, goals, and up to six recent invoices. Includes `yearRevenueToDate` through the business date `asOf`.
+          description: Aggregated monthly and annual finance totals, receivables, goals, and up to six recent invoices. Includes `yearRevenueToDate` through the business date `asOf`. `triage.overdue` lists sent, unpaid invoices past their due date (the invoice date plus the client's payment terms).
   /history:
     get:
       summary: List business record change history

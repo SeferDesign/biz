@@ -394,6 +394,23 @@ for (const backend of backends) {
       assert.equal(after.openInvoices.total - before.openInvoices.total, 111);
     });
 
+    test('invoice triage counts sent invoices as overdue once past the client payment terms', async () => {
+      const before = (await store.getInvoiceTriage({ today: '2026-05-01' })).overdue;
+      const net15 = await newClient({ payment_terms: 'Net 15' });
+      const net60 = await newClient({ payment_terms: 'Net 60' });
+      const send = (client, date) => store.createInvoice({ client_id: client.id, date, cost: 100, status: 'sent' });
+      const late = await send(net15, '2026-04-15'); // due 2026-04-30
+      await send(net15, '2026-04-16'); // due today
+      await send(net60, '2026-04-15'); // due 2026-06-14
+      const after = (await store.getInvoiceTriage({ today: '2026-05-01', limit: 100 })).overdue;
+      assert.equal(after.count - before.count, 1);
+      assert.equal(after.total - before.total, 100);
+      assert.ok(after.items.some((invoice) => invoice.id === late.id));
+      const dismissed = (await store.getInvoiceTriage({ today: '2026-05-01', dismissed: { overdue: [late.id] } })).overdue;
+      assert.equal(dismissed.hidden, 1);
+      assert.equal(dismissed.count, before.count);
+    });
+
     test('invoices keep their lines, report paid status, and can be paid only once', async () => {
       const client = await newClient();
       const invoice = await store.createInvoice({ client_id: client.id, date: '2026-03-31', cost: 250 });

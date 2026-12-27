@@ -47,7 +47,7 @@ private struct TriageCard: View {
                         }
                         more(triage.drafts.count)
                     }
-                    group("Unpaid after \(triage.overdueAfterDays) days", icon: "triangle-alert", tint: Theme.danger,
+                    group("Overdue", icon: "triangle-alert", tint: Theme.danger,
                           count: triage.overdue.count, total: triage.overdue.total) {
                         ForEach(triage.overdue.items.prefix(maxRows)) { item in
                             invoiceRow(item, secondary: "\(item.label) · \(item.daysOld ?? 0) days old")

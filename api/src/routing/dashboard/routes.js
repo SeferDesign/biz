@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { estimateRuleAmount, withInvoiceDisplayIds } from '@seferbiz/company';
 import { businessDate } from '../../date.js';
 
-const overdueAfterDays = 30;
 const upcomingLimit = 5;
 const recurringLookaheadDays = 7;
 const money = (value) => Math.round(value * 100) / 100;
@@ -19,7 +18,7 @@ async function buildTriage(store) {
   const dismissed = new Set(dismissals);
   const [{ drafts, overdue }, rules, scheduledInvoices] = await Promise.all([
     store.getInvoiceTriage({
-      overdueBefore: addDays(today, -overdueAfterDays),
+      today,
       dismissed: { drafts: idsFor(dismissals, 'draft'), overdue: idsFor(dismissals, 'overdue') }
     }),
     store.listRecurringInvoiceRules(),
@@ -70,7 +69,8 @@ async function buildTriage(store) {
   const allFailed = rules.filter((rule) => rule.last_error);
   const failed = allFailed.filter((rule) => !dismissed.has(failureKey(rule)));
   return {
-    overdue_after_days: overdueAfterDays,
+    // Unused since overdue follows each client's payment terms; installed Apple apps still require it to decode.
+    overdue_after_days: 15,
     drafts: withIds(drafts, 'draft'),
     overdue: withIds(overdue, 'overdue'),
     scheduled: await Promise.all(visibleUpcoming.slice(0, upcomingLimit).map(describeUpcoming)),

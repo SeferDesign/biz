@@ -17,29 +17,32 @@ export const dashboardMethods = {
   },
 
   // Invoices that need a decision: unsent drafts, and sent invoices still unpaid
-  // on or before `overdueBefore` (YYYY-MM-DD). Ids in `dismissed` are left out
-  // of the results and counted as hidden.
-  async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
+  // past their due date (the invoice date plus the client's payment terms, Net 15
+  // if none) as of `today` (YYYY-MM-DD). Ids in `dismissed` are left out of the
+  // results and counted as hidden.
+  async getInvoiceTriage({ today, limit = 5, dismissed = {} }) {
+    const from = 'invoices LEFT JOIN clients ON clients.id = invoices.client_id';
+    const termDays = "CASE clients.payment_terms WHEN 'Net 30' THEN 30 WHEN 'Net 60' THEN 60 WHEN 'Net 90' THEN 90 ELSE 15 END";
     const section = async (where, values, hiddenIds = []) => {
       const placeholders = hiddenIds.map(() => '?').join(', ');
       const visible = hiddenIds.length ? `${where} AND invoices.id NOT IN (${placeholders})` : where;
       const visibleValues = [...values, ...hiddenIds];
       const [[totals], [items], [hidden]] = await Promise.all([
-        this.database.execute(`SELECT COUNT(*) AS count, COALESCE(SUM(cost), 0) AS total FROM invoices WHERE ${visible}`, visibleValues),
+        this.database.execute(`SELECT COUNT(*) AS count, COALESCE(SUM(cost), 0) AS total FROM ${from} WHERE ${visible}`, visibleValues),
         this.database.execute(`SELECT invoices.id, invoices.client_id, invoices.date, invoices.cost, invoices.cost AS total,
             invoices.paid, invoices.currency, invoices.status, clients.name AS client_name
-          FROM invoices LEFT JOIN clients ON clients.id = invoices.client_id
+          FROM ${from}
           WHERE ${visible}
           ORDER BY invoices.date, invoices.id LIMIT ${Number(limit)}`, visibleValues),
         hiddenIds.length
-          ? this.database.execute(`SELECT COUNT(*) AS count FROM invoices WHERE ${where} AND invoices.id IN (${placeholders})`, visibleValues)
+          ? this.database.execute(`SELECT COUNT(*) AS count FROM ${from} WHERE ${where} AND invoices.id IN (${placeholders})`, visibleValues)
           : Promise.resolve([[{ count: 0 }]])
       ]);
       return { count: Number(totals[0].count), total: Number(totals[0].total), items, hidden: Number(hidden[0].count) };
     };
     const [drafts, overdue] = await Promise.all([
       section("invoices.paid = FALSE AND invoices.status = 'draft' AND invoices.scheduled_date IS NULL", [], dismissed.drafts),
-      section("invoices.paid = FALSE AND invoices.status = 'sent' AND invoices.date <= ?", [overdueBefore], dismissed.overdue)
+      section(`invoices.paid = FALSE AND invoices.status = 'sent' AND DATE_ADD(invoices.date, INTERVAL ${termDays} DAY) < ?`, [today], dismissed.overdue)
     ]);
     return { drafts, overdue };
   },

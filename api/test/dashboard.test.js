@@ -28,6 +28,22 @@ test('dashboard triage lists drafts, stale unsent invoices, and upcoming recurri
   assert.ok(triage.drafts.items[0].dismiss_key.startsWith('draft:'));
 });
 
+test('an invoice is overdue the day after its client payment terms run out', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const daysAgo = (days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const expected = [];
+  for (const days of [15, 30, 60, 90]) {
+    const client = (await request(app).post('/v1/clients').send({ name: `Net ${days}`, payment_terms: `Net ${days}` })).body;
+    await request(app).post('/v1/invoices').send({ client_id: client.id, date: daysAgo(days), cost: 10, status: 'sent' });
+    expected.push((await request(app).post('/v1/invoices').send({ client_id: client.id, date: daysAgo(days + 1), cost: 20, status: 'sent' })).body.id);
+  }
+  const { overdue } = (await request(app).get('/v1/dashboard')).body.triage;
+  // The seeded sent invoice (id 2) is long past due.
+  assert.equal(overdue.count, expected.length + 1);
+  assert.equal(overdue.total - overdue.items.find((invoice) => invoice.id === 2).total, 80);
+});
+
 test('triage upcoming includes scheduled invoices on any date and only recurring invoices due within a week', async () => {
   const app = createTestApp();
   const today = businessDate();
