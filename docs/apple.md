@@ -63,15 +63,17 @@ xcrun simctl openurl booted "seferbiz://client/10"               # a simulator
 ## Look
 
 The Apple apps share one look with the web app, pm and the rest of Sefer Design Co.: the brand package's (`SeferBrand` and
-`SeferUI`, from github.com/SeferDesign/brand, applied once with `.brandTheme(.biz)`). Calm and roomy rather than dense: 14 pt
-text (a tenth larger on iPhone and iPad), a 28 pt page title, one 40 pt line per record (44 pt on a touch screen), hairline
-dividers, capsule labels, a quiet sidebar, and one blue accent (`Theme.accent`, `AccentColor` in the asset catalog, written by
+`SeferUI`, from github.com/SeferDesign/brand, applied once with `.brandTheme(.biz)`), in its calm style (the brand's
+`guidelines/calm.md`): the sidebar lies on the window's chrome and the page is a rounded sheet inset in it; one line per record
+with a rounded fill when selected, no cards or chips, plain grey words for a status (red only when late or failed), 14 pt text
+(a tenth larger on iPhone and iPad), and one blue accent (`Theme.accent`, `AccentColor` in the asset catalog, written by
 `brand accent biz`). Money in, money out and the goal are the brand's `success`, `danger` and muted roles, and chart series are
 `chart-1` to `chart-5`.
 
 - **Tokens and parts:** `UI/Theme.swift` (names the brand's colors, type and row heights; change a value in the brand's tokens,
-  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`, `cardSurface`)
-  and `SeferUI` (`.quiet` buttons, `Hairline`, the sidebar). A line between two parts of a page
+  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`),
+  `UI/Page.swift` (`.page`, `PageAction`, `FilterChoice`)
+  and `SeferUI` (`ContentSheet`, `PageHeader`, `lineRow`, `CalmSegments`, the sidebar). A line between two parts of a page
   is `Hairline()`, never `Divider()`. `npm run lint` runs `brand literals apple` too: no color value or SF Symbol in the app.
 - **Icons** are [Lucide](https://lucide.dev)'s, as on the web, never an SF Symbol: `Lucide("name")`, `Label("Title", icon: "name")`,
   `Button("Title", icon: "name")`, from `SeferBrand` (`UI/Icon.swift` adds what it lacks). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds
@@ -87,7 +89,12 @@ dividers, capsule labels, a quiet sidebar, and one blue accent (`Theme.accent`, 
 - **Folded iPhone Duo or any iPhone:** a tab bar (extra sections fall into More); each list opens its records one after
   the other.
 - **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
-  Expenses and Years a list with the selected record beside it. Cards (Overview, Years) flow into as many columns as fit.
+  Expenses and Years a list with the selected record beside it. Figures (Overview, Years) flow into as many columns as fit.
+- The Mac has no system toolbar: each page draws its own header at the top of its sheet (never add `.toolbar` or
+  `navigationTitle` alone; use `.page(title) { PageAction… }`, which is the navigation bar on iPhone and iPad). ⌘B hides
+  and shows the sidebar.
+- An iPad shows the list and record side by side only when the space beside the sidebar is 700 pt or more; narrower (held
+  upright), the record opens over the list.
 - On the Mac, Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and
   version screen as the Settings tab).
 - Records link to each other (an invoice to its client, a year to its invoices, …) inside the detail side.
@@ -246,7 +253,7 @@ and data; keep one of them in `/Applications`.
   `web/lib/time-chart-data.js`).
 - `apple/SeferBiz/App/`: the app entry point and its scenes.
 - `apple/SeferBiz/UI/`: one file per section, `Navigation.swift` (the `Route` every screen can link to, and
-  `MasterDetail`), `Components.swift` (`Loaded`, `PagedList`, cards, rows).
+  `MasterDetail`), `Page.swift` (page headers and filters), `Components.swift` (`Loaded`, `PagedList`, rows).
 - `apple/SeferBizTests/`: unit tests for formatting, decoding and the finance maths.
 
 Models are `nonisolated` (the project defaults to main-actor isolation). The API sends MySQL booleans as `0`/`1` on some

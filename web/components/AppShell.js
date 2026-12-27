@@ -6,7 +6,6 @@ import { Fragment, useState } from 'react';
 import { getBreadcrumbItems } from '../lib/breadcrumbs.js';
 import { BreadcrumbProvider, useBreadcrumbLabel } from './BreadcrumbLabel.js';
 import { apiRequest } from '../lib/api-client.js';
-import { iconColors } from '../lib/icon-colors.js';
 import {
   Building2,
   CalendarDays,
@@ -49,8 +48,8 @@ import {
   SidebarRail,
   SidebarSection,
   SidebarTrigger,
-  useSidebar,
-  Hairline
+  ContentSheet,
+  useSidebar
 } from '@seferdesign/ui';
 import { companyInfo } from '@seferbiz/company';
 import {
@@ -63,38 +62,35 @@ import {
 } from './ui/breadcrumb.js';
 
 const overviewNavigation = [
-	{ href: '/', label: 'Overview', icon: House, iconColor: iconColors.overview },
-  { href: '/clients', label: 'Clients', icon: Users, iconColor: iconColors.clients },
+	{ href: '/', label: 'Overview', icon: House },
+  { href: '/clients', label: 'Clients', icon: Users },
   {
     href: '/invoices',
     label: 'Invoices',
     icon: FileText,
-    iconColor: iconColors.invoices,
     children: [{ href: '/invoices/recurring', label: 'Recurring' }, { href: '/settings/templates', label: 'Templates' }]
   },
   {
     href: '/time',
     label: 'Time',
     icon: Clock,
-    iconColor: iconColors.time,
     children: [{ href: '/time/charts', label: 'Charts' }]
   },
-  { href: '/vendors', label: 'Vendors', icon: Building2, iconColor: iconColors.vendors },
+  { href: '/vendors', label: 'Vendors', icon: Building2 },
   {
     href: '/expenses',
     label: 'Expenses',
     icon: Receipt,
-    iconColor: iconColors.expenses,
     children: [{ href: '/expenses/recurring', label: 'Recurring' }]
   },
-  { href: '/years', label: 'Years', icon: CalendarDays, iconColor: iconColors.years }
+  { href: '/years', label: 'Years', icon: CalendarDays }
 ];
 
 const insightsNavigation = [
-  { href: '/best', label: 'Best Performances', icon: Award, iconColor: iconColors.best },
-  { href: '/payments', label: 'Payment Options', icon: CreditCard, iconColor: iconColors.payments },
-  { href: '/history', label: 'Change History', icon: History, iconColor: iconColors.overview },
-  { href: '/settings/backups', label: 'Backup Status', icon: HardDrive, iconColor: iconColors.backups }
+  { href: '/best', label: 'Best Performances', icon: Award },
+  { href: '/payments', label: 'Payment Options', icon: CreditCard },
+  { href: '/history', label: 'Change History', icon: History },
+  { href: '/settings/backups', label: 'Backup Status', icon: HardDrive }
 ];
 
 function NavItem({ pathname, item }) {
@@ -108,7 +104,7 @@ function NavItem({ pathname, item }) {
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
         <Link href={item.href} aria-current={!activeChild && isRouteActive(item.href) ? 'page' : undefined} onClick={() => setOpenMobile(false)}>
-          <item.icon className={item.iconColor} />
+          <item.icon className={active ? 'text-foreground' : 'text-muted-foreground'} />
           <span>{item.label}</span>
         </Link>
       </SidebarMenuButton>
@@ -118,7 +114,7 @@ function NavItem({ pathname, item }) {
             const childActive = isRouteActive(child.href);
             return (
               <SidebarMenuSubItem key={child.href}>
-                <SidebarMenuSubButton asChild isActive={childActive}>
+                <SidebarMenuSubButton asChild isActive={childActive} className="text-[13px] text-muted-foreground data-[active=true]:text-foreground">
                   <Link href={child.href} aria-current={childActive ? 'page' : undefined} onClick={() => setOpenMobile(false)}>
                     <span>{child.label}</span>
                   </Link>
@@ -159,8 +155,11 @@ function TeamSwitcher() {
   );
 }
 
+// The trail above a page's title, on the pages it says more than the title does: those under another page. Overview is the sidebar's.
 function Breadcrumbs({ pathname }) {
-  const items = getBreadcrumbItems(pathname, useBreadcrumbLabel(pathname));
+  const trail = getBreadcrumbItems(pathname, useBreadcrumbLabel(pathname));
+  if (trail.length < 3) return null;
+  const items = trail.slice(1);
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap overflow-hidden">
@@ -209,9 +208,9 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
 
   return (
     <BreadcrumbProvider>
-    <SidebarProvider defaultOpen={sidebarOpen}>
+    <SidebarProvider defaultOpen={sidebarOpen} style={{ '--sidebar-width': '15.25rem' }}>
       <OmniSearch disabled={!searchable}>
-      <Sidebar collapsible="icon">
+      <Sidebar collapsible="icon" variant="chrome">
         <SidebarHeader>
           <TeamSwitcher />
           {searchable && <CommandPaletteTrigger />}
@@ -285,13 +284,15 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-2 px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+      <SidebarInset className="bg-chrome">
+        {/* A phone opens the sidebar from here; wide, only one shrunk to icons needs the button (⌘B does the same). */}
+        <header className="flex h-12 shrink-0 items-center gap-2 bg-background px-4 md:hidden md:bg-chrome md:px-2 md:group-has-data-[collapsible=icon]/sidebar-wrapper:flex md:group-has-data-[collapsible=icon]/sidebar-wrapper:h-10">
           <SidebarTrigger />
-          <Hairline vertical aria-hidden="true" className="h-4 self-center" />
-          <Breadcrumbs pathname={pathname} />
         </header>
-        <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>
+        <ContentSheet data-calm className="min-w-0 gap-6 p-4 md:p-6">
+          <Breadcrumbs pathname={pathname} />
+          {children}
+        </ContentSheet>
       </SidebarInset>
       </OmniSearch>
     </SidebarProvider>

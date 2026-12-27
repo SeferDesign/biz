@@ -38,7 +38,7 @@ struct TimeChartsView: View {
                 content(entries: entries, today: today)
             }
         }
-        .navigationTitle("Time charts")
+        .page("Time charts")
         .inlineTitle()
     }
 
@@ -139,7 +139,7 @@ private struct ClientRanking: View {
                                 .foregroundStyle(Theme.secondary).frame(minWidth: 36, alignment: .trailing)
                         }
                         ProgressBar(value: Double(row.minutes) / top, tint: Theme.palette[index % Theme.palette.count])
-                        Text("\(Format.hours(row.billableMinutes)) h billable · \(row.days) days").font(Theme.tiny).foregroundStyle(Theme.secondary)
+                        Text("\(Format.hours(row.billableMinutes)) h billable, \(row.days) days").font(Theme.tiny).foregroundStyle(Theme.secondary)
                     }
                 }
                 .buttonStyle(.plain)

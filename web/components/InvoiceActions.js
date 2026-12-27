@@ -8,7 +8,6 @@ import { apiRequest } from '../lib/api-client.js';
 import { StatusBadge } from './ResourcePage.js';
 import SendInvoiceDialog from './SendInvoiceDialog.js';
 import { Button, Spinner } from '@seferdesign/ui';
-import { ButtonGroup } from './ui/button-group.js';
 import { toast } from 'sonner';
 
 export default function InvoiceActions({ invoice, lines, linesAvailable = true, compact = false }) {
@@ -90,11 +89,11 @@ export default function InvoiceActions({ invoice, lines, linesAvailable = true, 
 
   return <>
     <StatusBadge status={status} />
-    <ButtonGroup aria-label="Invoice actions">
+    <div role="group" className="flex flex-wrap items-center gap-1" aria-label="Invoice actions">
       {status === 'draft' && <Button aria-busy={busy === 'sent'} type="button" disabled={pending || duplicated} onClick={() => setConfirming(true)}>{busy === 'sent' ? <Spinner /> : <Mail className="size-4" aria-hidden="true" />}{busy === 'sent' ? 'Sending...' : 'Send'}</Button>}
-      {status !== 'paid' && <Button aria-busy={busy === 'paid'} variant="outline" type="button" disabled={pending || duplicated} onClick={markPaid}>{busy === 'paid' ? <Spinner /> : <CircleCheck className="size-4" aria-hidden="true" />}{busy === 'paid' ? 'Updating...' : 'Mark as paid'}</Button>}
-      <Button aria-busy={busy === 'duplicate'} variant="outline" type="button" disabled={pending || duplicated || !linesAvailable} onClick={duplicate}>{busy === 'duplicate' ? <Spinner /> : <Copy className="size-4" aria-hidden="true" />}{busy === 'duplicate' ? 'Duplicating...' : 'Duplicate'}</Button>
-    </ButtonGroup>
+      {status !== 'paid' && <Button aria-busy={busy === 'paid'} variant="ghost" type="button" disabled={pending || duplicated} onClick={markPaid}>{busy === 'paid' ? <Spinner /> : <CircleCheck className="size-4" aria-hidden="true" />}{busy === 'paid' ? 'Updating...' : 'Mark as paid'}</Button>}
+      <Button aria-busy={busy === 'duplicate'} variant="ghost" type="button" disabled={pending || duplicated || !linesAvailable} onClick={duplicate}>{busy === 'duplicate' ? <Spinner /> : <Copy className="size-4" aria-hidden="true" />}{busy === 'duplicate' ? 'Duplicating...' : 'Duplicate'}</Button>
+    </div>
     {error && <span className="action-error" role="alert">{error}</span>}
     {confirmSend}
   </>;

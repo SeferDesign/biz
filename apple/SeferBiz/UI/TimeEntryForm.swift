@@ -65,7 +65,7 @@ struct TimeEntryFormView: View {
                 if durationText.nilIfBlank == nil {
                     Text("Minutes (90), hours (1.5h), or both (1h30m). Up to 24 hours.")
                 } else if let minutes {
-                    Text("\(DurationInput.format(minutes)) · \(Format.hours(minutes)) hours")
+                    Text("\(DurationInput.format(minutes)), \(Format.hours(minutes)) hours")
                 } else {
                     Text("That isn’t a time. Try 90, 1.5h or 1h30m, up to 24 hours.").foregroundStyle(Theme.danger)
                 }

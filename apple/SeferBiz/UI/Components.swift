@@ -129,8 +129,11 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
     var emptyTitle = "Nothing here yet"
     @Binding var selection: Route?
     @ViewBuilder let header: (PagedLoader<Item>) -> Header
+    /// Where a row leads.
+    let route: (Item) -> Route
     @ViewBuilder let row: (Item) -> Row
 
+    @Environment(\.wideLayout) private var wide
     @State private var loader = PagedLoader<Item>()
 
     private struct Key: Hashable {
@@ -140,20 +143,9 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
     }
 
     var body: some View {
-        List(selection: $selection) {
-            header(loader)
-            ForEach(loader.items) { item in
-                row(item)
-                    .frame(minHeight: Theme.rowHeight)
-                    .onAppear {
-                        if item.id == loader.items.last?.id { Task { await loadMore() } }
-                    }
-            }
-            if loader.isLoading, !loader.items.isEmpty {
-                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
-            }
+        Group {
+            if wide { lines } else { list }
         }
-        .quietList()
         .overlay {
             if !loader.hasLoaded {
                 ProgressView()
@@ -169,6 +161,56 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
         .refreshable { await reload() }
     }
 
+    /// Beside the sidebar: one line each, rounded under the pointer and when selected, moved through with the arrows.
+    private var lines: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    header(loader)
+                    ForEach(loader.items) { item in
+                        let target = route(item)
+                        Button { selection = target } label: {
+                            row(item).lineRow(isSelected: selection == target)
+                        }
+                        .buttonStyle(.plain)
+                        .id(target)
+                        .onAppear { loadMore(after: item) }
+                    }
+                    if loader.isLoading, !loader.items.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.bottom, BrandLayout.sheetInset)
+            }
+            .canvasBackground()
+            .listKeys(loader.items.map(route), selection: $selection) { selection = $0 }
+            .onChange(of: selection) { if let selection { scroll.scrollTo(selection) } }
+        }
+    }
+
+    private var list: some View {
+        List(selection: $selection) {
+            header(loader)
+            ForEach(loader.items) { item in
+                NavigationLink(value: route(item)) { row(item) }
+                    .frame(minHeight: BrandLayout.touchHeight)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.canvas)
+                    .onAppear { loadMore(after: item) }
+            }
+            if loader.isLoading, !loader.items.isEmpty {
+                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
+            }
+        }
+        // A List with a selection is what collapses the phone's split view into pushes.
+        .environment(\.defaultMinListRowHeight, BrandLayout.touchHeight)
+        .quietList()
+    }
+
+    private func loadMore(after item: Item) {
+        if item.id == loader.items.last?.id { Task { await loadMore() } }
+    }
+
     private func reload() async {
         guard let api = session.api else { return }
         do { try await loader.reload(api: api, path: path, query: query) } catch APIError.unauthorized { session.signOut() } catch {}
@@ -182,27 +224,12 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
 
 // MARK: Building blocks
 
+/// A record's status, as quiet words: red only for what is late or failed.
 struct StatusBadge: View {
     let status: String
 
-    private var colors: (text: Color, fill: Color) {
-        switch status.lowercased() {
-        case "paid", "succeeded", "active", "billable": (Theme.success, Theme.successSoft)
-        case "sent", "scheduled", "processing", "submitted", "open": (Theme.info, Theme.infoSoft)
-        case "due", "planned", "paused": (Theme.warning, Theme.warningSoft)
-        case "overdue", "failed": (Theme.danger, Theme.dangerSoft)
-        default: (Theme.secondary, Theme.hover)
-        }
-    }
-
     var body: some View {
-        Text(status.lowercased())
-            .font(Theme.tiny.weight(.medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .foregroundStyle(colors.text)
-            .background(colors.fill, in: .capsule)
-            .overlay(Capsule().strokeBorder(colors.text.opacity(0.2), lineWidth: 1))
+        MetaText(status.lowercased(), isDanger: ["overdue", "failed"].contains(status.lowercased()))
     }
 }
 
@@ -239,7 +266,7 @@ extension EmptyState where Actions == EmptyView {
     }
 }
 
-/// A card with a small caption, a big value, and optional detail lines.
+/// A small caption, a big value, and optional detail lines.
 struct StatCard<Detail: View>: View {
     let title: String
     let value: String
@@ -271,8 +298,7 @@ struct StatCard<Detail: View>: View {
             detail
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .cardSurface()
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 }
@@ -319,7 +345,7 @@ struct SectionCard<Content: View>: View {
     }
 }
 
-/// Cards that sit side by side when there is room: two on a folded phone's landscape, more on an unfolded Duo, iPad or Mac.
+/// Blocks that sit side by side when there is room: two on a folded phone's landscape, more on an unfolded Duo, iPad or Mac.
 struct AdaptiveGrid<Content: View>: View {
     var minimum: CGFloat = 280
     @ViewBuilder var content: Content
@@ -344,12 +370,13 @@ struct PageScroll<Content: View>: View {
             .frame(maxWidth: 1100, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.canvas)
+        .canvasBackground()
     }
 }
 
 extension View {
-    /// A card: the raised surface with a hairline around it.
+    /// A summary that has to stand apart from the rows around it (the Overview's figures, what needs attention): the raised
+    /// surface with a hairline around it.
     func cardSurface() -> some View {
         let shape = RoundedRectangle(cornerRadius: BrandLayout.radius, style: .continuous)
         return background(Theme.raised, in: shape).overlay(shape.strokeBorder(Theme.divider, lineWidth: 1))
@@ -376,8 +403,8 @@ extension View {
     func quietList() -> some View {
         listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Theme.canvas)
-            .listRowSeparatorTint(Theme.divider)
+            .canvasBackground()
+            .listRowSeparator(.hidden)
     }
 
     /// A form that is a whole page sits on the page's own background: a grouped form paints a different color of its own.
@@ -398,38 +425,123 @@ struct RouteLink<Label: View>: View {
     }
 }
 
+/// One record on one line: its name, a quiet description, then plain words about it and the amount. `stacked` puts a description
+/// that has to be read in full under the name.
 struct MoneyRow: View {
     let primary: String
     var secondary: String?
     var tertiary: String?
     let amount: String
     var badge: String?
+    var stacked = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(primary).font(Theme.rowTitle).foregroundStyle(Theme.primary).lineLimit(1)
-                if let secondary { Text(secondary).font(Theme.small).foregroundStyle(Theme.secondary).lineLimit(2) }
-                if let tertiary { Text(tertiary).font(Theme.tiny).foregroundStyle(Theme.secondary).lineLimit(1) }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(amount).monospacedDigit().font(Theme.body).foregroundStyle(Theme.primary)
-                if let badge { StatusBadge(status: badge) }
+        Group {
+            if stacked {
+                line {
+                    VStack(alignment: .leading, spacing: 2) {
+                        name
+                        if let secondary { description(secondary) }
+                    }
+                }
+            } else if Platform.isMac {
+                line {
+                    name.layoutPriority(1)
+                    if let secondary { description(secondary) }
+                }
+                .lineLimit(1)
+            } else {
+                // A finger's row has no room to lose: it grows rather than cutting the description off.
+                ViewThatFits(in: .horizontal) {
+                    line {
+                        name.fixedSize()
+                        if let secondary { description(secondary).fixedSize() }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            name
+                            Spacer(minLength: 0)
+                            money
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            if let secondary { description(secondary).lineLimit(1) }
+                            Spacer(minLength: 0)
+                            words
+                        }
+                    }
+                }
             }
         }
-        .padding(.vertical, 2)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func line<Lead: View>(@ViewBuilder _ lead: () -> Lead) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            lead()
+            Spacer(minLength: 0)
+            words
+            money
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        if let badge { StatusBadge(status: badge).fixedSize() }
+        if let tertiary { MetaText(tertiary).lineLimit(1).fixedSize() }
+    }
+
+    private var money: some View {
+        Text(amount).monospacedDigit().font(Theme.body).foregroundStyle(Theme.primary).fixedSize()
+    }
+
+    private func description(_ text: String) -> some View {
+        Text(text).font(Theme.small).foregroundStyle(Theme.secondary)
+    }
+
+    private var name: some View {
+        Text(primary).font(Theme.body).foregroundStyle(Theme.primary).lineLimit(1)
     }
 }
 
-/// Sets a Form up as the detail screen used everywhere.
+/// A record's page: its facts as label and value lines under quiet headings, without boxes. Takes `Section`s, as a `Form` does.
 struct DetailForm<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form { content.listRowBackground(Theme.raised) }
-            .pageForm()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Group(sections: content) { sections in
+                    ForEach(sections) { section in
+                        VStack(alignment: .leading, spacing: 0) {
+                            if !section.header.isEmpty {
+                                section.header.font(Theme.small.weight(.medium)).foregroundStyle(Theme.tertiary)
+                                    .padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+                            }
+                            ForEach(subviews: section.content) { line in
+                                line.padding(.vertical, 3).frame(maxWidth: .infinity, minHeight: BrandLayout.compactRowHeight, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Platform.isPhone ? 16 : 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(Theme.body)
+        .labeledContentStyle(PropertyLine())
+        .buttonStyle(.plain)
+        .canvasBackground()
+    }
+}
+
+private struct PropertyLine: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            configuration.label.foregroundStyle(Theme.tertiary).frame(width: 150, alignment: .leading)
+            configuration.content.foregroundStyle(Theme.primary).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -441,7 +553,7 @@ struct DetailLine: View {
     var body: some View {
         if let value = value?.nilIfBlank {
             LabeledContent(label) {
-                Text(value).multilineTextAlignment(.trailing).textSelection(.enabled)
+                Text(value).textSelection(.enabled)
             }
         }
     }

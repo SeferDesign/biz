@@ -27,8 +27,8 @@ export default function ScheduleCPage({ params }) {
               <h2>Schedule C</h2>
               <span className="section-note">
                 To date
-                {report.excluded.map((entry) => ` · ${formatMoney(entry.amount)} ${entry.reason} left out`)}
-                {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${report.year}/schedule-c/csv`} download>Download CSV</a>
+                {report.excluded.map((entry) => `, ${formatMoney(entry.amount)} ${entry.reason} left out`)}
+                <a className="inline-link ml-3" href={`${browserApiBaseUrl}/years/${report.year}/schedule-c/csv`} download>Download CSV</a>
               </span>
             </div>
             <ResourcePage

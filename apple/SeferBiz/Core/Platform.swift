@@ -8,6 +8,12 @@ import UIKit
 /// The few things that differ between the Mac and an iPhone or iPad. AppKit stays in `Mac/` or behind `#if os(macOS)`, UIKit behind
 /// `#if !os(macOS)`; anything the two disagree on goes here.
 nonisolated enum Platform {
+    #if os(macOS)
+    static let isMac = true
+    #else
+    static let isMac = false
+    #endif
+
     /// Whether this is an iPhone (a screen too narrow for a sidebar, whose content is laid out in one column).
     @MainActor
     static var isPhone: Bool {

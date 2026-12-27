@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import NewButton from '../../../../components/NewButton.js';
-import { DetailGrid, ResourcePage } from '../../../../components/ResourcePage.js';
+import { DetailColumns, DetailGrid, ResourcePage } from '../../../../components/ResourcePage.js';
 import Notice from '../../../../components/Notice.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
 import { browserApiBaseUrl, formatMoney, formatTableDate, newestExpensesFirst, parsePage } from '../../../../lib/api.js';
@@ -32,12 +32,12 @@ export default async function VendorDetailPage({ params, searchParams }) {
           <NewButton href={`/expenses/new?vendor_id=${encodeURIComponent(vendor.id)}`} label="New expense" />
           <ResourceActions editHref={`/vendors/${vendor.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/vendors/${vendor.id}`} returnTo="/vendors" label="vendor" />
       </PageHeading>
-      <DetailGrid items={[
+      <DetailColumns side={<DetailGrid aside items={[
         ['Category', vendor.category],
         ['Notes', vendor.notes],
         ['Expense records', expenses.length],
         ['Recorded spend', formatMoney(expenses.reduce((total, expense) => total + Number(expense.cost || 0), 0))]
-      ]} />
+      ]} />}>
       <section className="detail-section">
         <div className="section-heading"><h2>Expenses</h2></div>
         {expenseResult.error ? <Notice>{expenseResult.error}</Notice> : (
@@ -56,6 +56,7 @@ export default async function VendorDetailPage({ params, searchParams }) {
           />
         )}
       </section>
+      </DetailColumns>
     </>
   );
 }

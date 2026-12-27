@@ -5,7 +5,7 @@ import { useTransition } from 'react';
 import { X } from 'lucide-react';
 import { rangePresets } from '../lib/time-chart-data.js';
 import { Button, RichSelect } from '@seferdesign/ui';
-import { ButtonGroup } from './ui/button-group.js';
+import Segments from './Segments.js';
 import { DatePicker } from './ui/date-picker.js';
 
 const billingChoices = [{ value: '', label: 'All' }, { value: 'billable', label: 'Billable' }, { value: 'unbillable', label: 'Unbillable' }];
@@ -61,30 +61,11 @@ export default function TimeChartFilters({ clients, range, from, to, selectedCli
       <div className="filter-row">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">Period</span>
-          <ButtonGroup aria-label="Period" className="flex-wrap">
-            {rangePresets.map((preset) => (
-              <Button
-                key={preset.value}
-                type="button"
-                size="sm"
-                variant={range === preset.value ? 'default' : 'outline'}
-                aria-pressed={range === preset.value}
-                onClick={() => go({ range: preset.value, from: '', to: '' })}
-              >
-                {preset.label}
-              </Button>
-            ))}
-          </ButtonGroup>
+          <Segments label="Period" options={rangePresets.map((preset) => ({ label: preset.label, current: range === preset.value, onSelect: () => go({ range: preset.value, from: '', to: '' }) }))} />
         </div>
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">Billing</span>
-          <ButtonGroup aria-label="Billing filter">
-            {billingChoices.map((choice) => (
-              <Button key={choice.label} type="button" size="sm" variant={billing === choice.value ? 'default' : 'outline'} aria-pressed={billing === choice.value} onClick={() => go({ billing: choice.value })}>
-                {choice.label}
-              </Button>
-            ))}
-          </ButtonGroup>
+          <Segments label="Billing filter" options={billingChoices.map((choice) => ({ label: choice.label, current: billing === choice.value, onSelect: () => go({ billing: choice.value }) }))} />
         </div>
       </div>
       <div className="filter-row">

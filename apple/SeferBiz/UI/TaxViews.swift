@@ -12,7 +12,7 @@ struct TaxView: View {
         Loaded(reloadID: year, load: { api in try await api.get("/years/\(year)/schedule-c") as ScheduleC }) { report in
             TaxReport(year: year, screen: screen, report: report)
         }
-        .navigationTitle("\(screen.title) \(String(year))")
+        .page("\(screen.title) \(String(year))")
         .inlineTitle()
     }
 }
@@ -26,7 +26,7 @@ private struct TaxReport: View {
     @State private var csvError: String?
 
     private var note: String {
-        (["To date"] + report.excluded.map { "\(Format.money($0.amount)) \($0.reason) left out" }).joined(separator: " · ")
+        (["To date"] + report.excluded.map { "\(Format.money($0.amount)) \($0.reason) left out" }).joined(separator: ", ")
     }
 
     var body: some View {
@@ -51,8 +51,7 @@ private struct TaxReport: View {
                             CardLine(label: "Stripe fees", value: Format.money(report.stripe.fees))
                             CardLine(label: "Refunds", value: Format.money(report.stripe.refunds))
                         }
-                        .padding(14)
-                        .cardSurface()
+
                     }
                 }
             case .checklist:
@@ -66,9 +65,7 @@ private struct TaxReport: View {
                                 Hairline()
                             }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .cardSurface()
+
                     }
                 }
             }
@@ -83,11 +80,11 @@ private struct TaxReport: View {
 
     private var schedule: some View {
         VStack(spacing: 8) {
-            CardLine(label: "1 · Gross receipts", value: Format.money(report.grossReceipts))
-            if report.returns != 0 { CardLine(label: "2 · Returns and allowances", value: Format.money(report.returns)) }
+            CardLine(label: "1. Gross receipts", value: Format.money(report.grossReceipts))
+            if report.returns != 0 { CardLine(label: "2. Returns and allowances", value: Format.money(report.returns)) }
             ForEach(report.lines) { line in
                 Hairline()
-                CardLine(label: "\(line.line) · \(line.label)\(line.line == "24b" ? " (50%)" : "")", value: Format.money(line.amount))
+                CardLine(label: "\(line.line). \(line.label)\(line.line == "24b" ? " (50%)" : "")", value: Format.money(line.amount))
                 // TurboTax asks for each "Other expense" separately.
                 if line.line == "27b" {
                     ForEach(line.categories) { category in
@@ -96,15 +93,15 @@ private struct TaxReport: View {
                 }
             }
             Hairline()
-            CardLine(label: "28 · Total expenses", value: Format.money(report.totalExpenses), bold: true)
-            CardLine(label: "29 · Tentative profit or loss", value: Format.money(report.netProfit), bold: true)
+            CardLine(label: "28. Total expenses", value: Format.money(report.totalExpenses), bold: true)
+            CardLine(label: "29. Tentative profit or loss", value: Format.money(report.netProfit), bold: true)
         }
-        .padding(14)
-        .cardSurface()
+
     }
 
     @ViewBuilder private func row(_ item: ScheduleC.Item) -> some View {
-        let content = MoneyRow(primary: item.label, secondary: item.detail, amount: Format.money(item.amount))
+        let content = MoneyRow(primary: item.label, secondary: item.detail, amount: Format.money(item.amount), stacked: true)
+            .padding(.vertical, 6)
         if let route = item.record.flatMap(route) {
             NavigationLink(value: route) { content }.buttonStyle(.plain)
         } else {

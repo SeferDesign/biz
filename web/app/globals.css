@@ -164,6 +164,12 @@
     @apply underline underline-offset-4;
   }
 
+  /* In the calm layout a table has no rules, so its rows' fill runs into the margin and its words stay in line with the headings. */
+  [data-calm] .table-wrap {
+    @apply -mx-2;
+    max-width: calc(100% + var(--spacing) * 4);
+  }
+
   .date-cell,
   .numeric-cell {
     @apply whitespace-nowrap;

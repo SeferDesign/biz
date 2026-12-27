@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import { Button } from '@seferdesign/ui';
-import { ButtonGroup } from '../../../components/ui/button-group.js';
+import Segments from '../../../components/Segments.js';
 import { emptyValue, formatHours, formatTableDate, formatTime, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
@@ -30,38 +30,24 @@ export default async function TimePage({ searchParams }) {
     next.delete('page');
     return next.size ? `/time?${next}` : '/time';
   };
-  const choice = (key, current, value, label) => (
-    <Button asChild size="sm" variant={current === value ? 'default' : 'outline'} key={label}>
-      <Link href={withFilter(key, value)} aria-current={current === value ? 'page' : undefined}>{label}</Link>
-    </Button>
-  );
+  const choices = (key, current, options) => options.map(([value, label]) => ({ label, href: withFilter(key, value), current: current === value }));
   const totalMinutes = result.data?.total_minutes;
   const scope = [status, billing].filter(Boolean).join(' ');
 
+  const filterBar = (
+    <nav className="filter-row" aria-label="Time filters">
+      <Segments label="Status filter" options={choices('status', status, [['', 'All'], ['open', 'Open'], ['archived', 'Archived']])} />
+      <Segments label="Billing filter" options={choices('billing', billing, [['', 'Any billing'], ['billable', 'Billable'], ['unbillable', 'Unbillable']])} />
+      {clientId && <Button asChild size="sm" variant="link"><Link href={withFilter('client_id', '')}>Showing {clientName || `client ${clientId}`} only. Show everyone</Link></Button>}
+    </nav>
+  );
+
   return (
     <>
-      <nav className="filter-row" aria-label="Time filters">
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="text-sm text-muted-foreground">Status</span>
-          <ButtonGroup aria-label="Status filter">
-            {choice('status', status, '', 'All')}
-            {choice('status', status, 'open', 'Open')}
-            {choice('status', status, 'archived', 'Archived')}
-          </ButtonGroup>
-        </div>
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="text-sm text-muted-foreground">Billing</span>
-          <ButtonGroup aria-label="Billing filter">
-            {choice('billing', billing, '', 'All')}
-            {choice('billing', billing, 'billable', 'Billable')}
-            {choice('billing', billing, 'unbillable', 'Unbillable')}
-          </ButtonGroup>
-        </div>
-        {clientId && <Button asChild size="sm" variant="link"><Link href={withFilter('client_id', '')}>Showing {clientName || `client ${clientId}`} only. Show everyone</Link></Button>}
-      </nav>
       <ResourcePage
         title="Time"
-        description={totalMinutes === undefined ? undefined : `${formatHours(totalMinutes)} hours${scope ? ` · ${scope}` : ' logged'}`}
+        filters={filterBar}
+        description={totalMinutes === undefined ? undefined : `${formatHours(totalMinutes)} hours${scope ? `, ${scope}` : ' logged'}`}
         data={result.data?.items}
         total={result.data?.total}
         error={result.error}

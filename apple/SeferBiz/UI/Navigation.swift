@@ -1,5 +1,6 @@
 import SwiftUI
 import SeferBrand
+import SeferUI
 
 /// Everything one screen can link to. Detail screens load their record by id, so a link works from anywhere.
 nonisolated enum Route: Hashable, Sendable {
@@ -80,46 +81,52 @@ extension EnvironmentValues {
     @Entry var appSection: AppSection = .overview
 }
 
-/// A list that opens its records beside it when there is room (iPad, Mac, an unfolded iPhone Duo) and one after the other
-/// on a phone. The detail side is its own stack, so links between records push inside it.
+/// A list that opens its records beside it when there is room (a wide iPad, the Mac) and one after the other on a phone or a
+/// narrow window. The detail side is its own stack, so links between records push inside it.
 struct MasterDetail<Master: View>: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.appSection) private var section
+    @Environment(\.wideLayout) private var wide
     let emptyTitle: String
     let emptyImage: String
     @ViewBuilder let master: (Binding<Route?>) -> Master
-    #if os(macOS)
-    @State private var listPath: [Route] = []
-    #endif
 
     var body: some View {
         let selection = router.selection(for: section)
         #if os(macOS)
-        // A split view nested in the window's own would squeeze its list and shift its toolbar, so the Mac lays the two panes out itself.
+        // Both panes lie in the one sheet, with the split's own line between them.
         HSplitView {
-            NavigationStack(path: $listPath) {
-                master(selection)
-                    // A row is a link; here it selects the record in the pane beside the list instead of pushing it on the list's own stack.
-                    .navigationDestination(for: Route.self) { _ in Color.clear }
-            }
-            .onChange(of: listPath) {
-                if let route = listPath.last {
-                    selection.wrappedValue = route
-                    listPath = []
-                }
-            }
-            .frame(minWidth: 320, idealWidth: 380, maxWidth: 440)
+            NavigationStack { master(selection) }
+                .frame(minWidth: 300, idealWidth: 380, maxWidth: 440)
             detail(selection)
-                .frame(minWidth: 420, maxWidth: .infinity)
+                .frame(minWidth: 400, maxWidth: .infinity)
+                .environment(\.showSidebarButton, nil)
         }
         #else
-        NavigationSplitView {
-            master(selection)
-                .navigationSplitViewColumnWidth(min: 340, ideal: 440, max: 560)
-                // The window's own sidebar has the toggle; a second one for this list would be a button that hides nothing useful.
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
-            detail(selection)
+        if !wide {
+            NavigationSplitView {
+                master(selection)
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 440, max: 560)
+                    .toolbar(removing: .sidebarToggle)
+            } detail: {
+                detail(selection)
+            }
+        } else {
+            GeometryReader { proxy in
+                if proxy.size.width >= 700 {
+                    HStack(spacing: 0) {
+                        NavigationStack { master(selection) }.frame(width: proxy.size.width >= 900 ? 420 : 340)
+                        Theme.divider.frame(width: 1).ignoresSafeArea()
+                        // Side by side the two share one navigation bar, which names the list; the record's name goes over it.
+                        detail(selection).environment(\.titleInPage, true)
+                    }
+                } else {
+                    // Too narrow for two panes (an iPad upright): the record is pushed over the list.
+                    NavigationStack(path: Binding(get: { selection.wrappedValue.map { [$0] } ?? [] }, set: { selection.wrappedValue = $0.first })) {
+                        master(selection).pageDestinations()
+                    }
+                }
+            }
         }
         #endif
     }
@@ -133,8 +140,43 @@ struct MasterDetail<Master: View>: View {
                     EmptyState(emptyTitle, icon: emptyImage)
                 }
             }
-            .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
+            .pageDestinations()
         }
         .id(selection.wrappedValue)
+    }
+}
+
+extension View {
+    /// Pages pushed onto a stack, which the Mac's header gives a way back from.
+    func pageDestinations() -> some View {
+        navigationDestination(for: Route.self) { route in
+            PushedPage { RouteScreen(route: route) }
+        }
+    }
+}
+
+/// A pushed page. The Mac has no system back button, so while the page has no header of its own (loading, or it could not) one is drawn.
+private struct PushedPage<Content: View>: View {
+    @ViewBuilder var content: Content
+    #if os(macOS)
+    @Environment(\.dismiss) private var dismiss
+    #endif
+
+    #if !os(macOS)
+    @Environment(\.wideLayout) private var wide
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        content
+            .environment(\.pagePushed, true)
+            .navigationBarBackButtonHidden()
+            .overlayPreferenceValue(HasPageHeader.self, alignment: .topLeading) { drawn in
+                if !drawn { HeaderBackButton { dismiss() }.padding(24) }
+            }
+        #else
+        // Beside the sidebar an iPad pushes over the whole detail column, sheet and all, so a pushed page draws its own.
+        if wide { ContentSheet { content } } else { content }
+        #endif
     }
 }

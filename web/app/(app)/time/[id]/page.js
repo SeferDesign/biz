@@ -18,11 +18,11 @@ export default async function TimeEntryDetailPage({ params }) {
   if (result.error) return <Notice title="Time entry unavailable">{result.error}</Notice>;
 
   const entry = result.data;
-  const label = entry.client_name ? `${entry.client_name} · ${entry.date}` : `Time entry #${entry.id}`;
+  const label = entry.client_name ? `${entry.client_name}, ${entry.date}` : `Time entry #${entry.id}`;
   return (
     <>
       <BreadcrumbLabel label={label} />
-      <PageHeading title={label} description={`${formatHours(entry.minutes)} hours · ${formatDate(entry.date)}${entry.time ? ` at ${formatTime(entry.time)}` : ''}`}>
+      <PageHeading title={label} description={`${formatHours(entry.minutes)} hours, ${formatDate(entry.date)}${entry.time ? ` at ${formatTime(entry.time)}` : ''}`}>
         <ResourceActions editHref={`/time/${entry.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/time-entries/${entry.id}`} returnTo="/time" label="time entry" />
       </PageHeading>
       <DetailGrid items={[

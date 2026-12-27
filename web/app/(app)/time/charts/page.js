@@ -7,7 +7,7 @@ import Notice from '../../../../components/Notice.js';
 import TimeCalendar from '../../../../components/TimeCalendar.js';
 import TimeChartFilters from '../../../../components/TimeChartFilters.js';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, ProgressBar } from '@seferdesign/ui';
-import { ButtonGroup } from '../../../../components/ui/button-group.js';
+import Segments from '../../../../components/Segments.js';
 import { businessTimeZone, formatHours } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import {
@@ -83,11 +83,7 @@ export default async function TimeChartsPage({ searchParams }) {
     }
     return `/time/charts?${next}`;
   };
-  const choice = (key, current, item) => (
-    <Button asChild size="sm" variant={current === item.value ? 'default' : 'outline'} key={item.value}>
-      <Link href={link({ [key]: item.value })} aria-current={current === item.value ? 'page' : undefined} scroll={false}>{item.label}</Link>
-    </Button>
-  );
+  const choices = (key, current, items) => items.map((item) => ({ label: item.label, href: link({ [key]: item.value }), current: current === item.value }));
 
   const clientLabel = chosenClients.length === 0 ? 'all clients'
     : chosenClients.length === 1 ? (clients.find((client) => client.id === chosenClients[0])?.name || 'one client')
@@ -111,8 +107,8 @@ export default async function TimeChartsPage({ searchParams }) {
 
   return (
     <>
-      <PageHeading title="Time charts" description={`${rangeLabel(from, to)} · ${clientLabel}${billing ? ` · ${billing}` : ''}`}>
-          <Button asChild variant="outline"><Link href="/time"><Clock aria-hidden="true" />Time entries</Link></Button>
+      <PageHeading title="Time charts" description={`${rangeLabel(from, to)}, ${clientLabel}${billing ? `, ${billing}` : ''}`}>
+          <Button asChild variant="ghost"><Link href="/time"><Clock aria-hidden="true" />Time entries</Link></Button>
       </PageHeading>
 
       <TimeChartFilters
@@ -129,18 +125,18 @@ export default async function TimeChartsPage({ searchParams }) {
       {error && <Notice title="Some data is unavailable">{error}</Notice>}
 
       <section aria-label="Totals" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Total hours" value={formatHours(summary.total)} detail={`${formatHours(summary.billable)} billable · ${formatHours(summary.unbillable)} unbillable`} />
-        <Stat label="Days with time" value={summary.activeDays} detail={`of ${summary.spanDays} days · ${summary.entries} ${summary.entries === 1 ? 'entry' : 'entries'}`} />
+        <Stat label="Total hours" value={formatHours(summary.total)} detail={`${formatHours(summary.billable)} billable, ${formatHours(summary.unbillable)} unbillable`} />
+        <Stat label="Days with time" value={summary.activeDays} detail={`of ${summary.spanDays} days, ${summary.entries} ${summary.entries === 1 ? 'entry' : 'entries'}`} />
         <Stat label="Average per active day" value={`${formatHours(summary.averagePerActiveDay)} h`} detail={`${formatHours(summary.total / Math.max(summary.spanDays, 1))} h per calendar day`} />
         <Stat label="Busiest day" value={summary.busiest ? `${formatHours(summary.busiest.minutes)} h` : '—'} detail={summary.busiest ? formatLongDay(summary.busiest.date) : 'No time in this period'} />
       </section>
 
       <nav className="filter-row" aria-label="Chart type">
-        <ButtonGroup aria-label="Chart type" className="flex-wrap">{views.map((item) => choice('view', view, item))}</ButtonGroup>
+        <Segments label="Chart type" options={choices('view', view, views)} scroll={false} />
         {view === 'timeline' && (
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="text-sm text-muted-foreground">Group by</span>
-            <ButtonGroup aria-label="Group by">{groupings.map((item) => choice('group', grouping, item))}</ButtonGroup>
+            <Segments label="Group by" options={choices('group', grouping, groupings)} scroll={false} />
           </div>
         )}
       </nav>
@@ -194,10 +190,10 @@ export default async function TimeChartsPage({ searchParams }) {
                       <li key={client.id} className="grid gap-1">
                         <div className="flex items-baseline justify-between gap-3 text-sm">
                           <Link className="table-link truncate" href={link({ clients: String(client.id), view: 'calendar' })}>{client.name}</Link>
-                          <span className="shrink-0 tabular-nums">{formatHours(client.minutes)} h <span className="text-muted-foreground">· {share}%</span></span>
+                          <span className="shrink-0 tabular-nums">{formatHours(client.minutes)} h <span className="ml-2 text-muted-foreground">{share}%</span></span>
                         </div>
                         <ProgressBar size="lg" value={Math.max(share, 1) / 100} color={colorByClient.get(client.id) || chartColors.goal} label={`${client.name}, share of hours`} valueText={`${share}%`} />
-                        <span className="text-xs text-muted-foreground">{formatHours(detail?.billable)} h billable · {detail?.days.size} {detail?.days.size === 1 ? 'day' : 'days'}</span>
+                        <span className="text-xs text-muted-foreground">{formatHours(detail?.billable)} h billable, {detail?.days.size} {detail?.days.size === 1 ? 'day' : 'days'}</span>
                       </li>
                     );
                   })}

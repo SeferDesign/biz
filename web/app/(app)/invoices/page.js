@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { estimateRuleAmount } from '@seferbiz/company';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import InvoiceActions from '../../../components/InvoiceActions.js';
-import { Badge, Button } from '@seferdesign/ui';
-import { ButtonGroup } from '../../../components/ui/button-group.js';
+import { MetaText } from '@seferdesign/ui';
+import Segments from '../../../components/Segments.js';
 import { emptyValue, formatMoney, formatTableDate, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
@@ -53,28 +53,22 @@ export default async function InvoicesPage({ searchParams }) {
   const clientsById = new Map((scheduled?.clients || []).map((client) => [Number(client.id), client]));
   const showScheduled = Boolean(scheduled && (scheduled.error || scheduled.rules.length));
 
+  const filterBar = (
+    <nav className="filter-row" aria-label="Invoice filters">
+      <Segments label="Invoice date filters" options={[
+        ...Object.entries(filters).map(([key, item]) => ({ label: item.label, href: invoicesHref(key, statusKey), current: filterKey === key })),
+        { label: 'Recurring', href: '/invoices/recurring' }
+      ]} />
+      <Segments label="Invoice status filters" options={Object.entries(statuses).map(([key, item]) => ({ label: item.label, href: invoicesHref(filterKey, key), current: statusKey === key }))} />
+    </nav>
+  );
+
   return (
     <>
-      <nav className="filter-row" aria-label="Invoice filters">
-        <ButtonGroup aria-label="Invoice date filters">
-          {Object.entries(filters).map(([key, item]) => (
-            <Button asChild size="sm" variant={filterKey === key ? 'default' : 'outline'} key={key}>
-              <Link href={invoicesHref(key, statusKey)} aria-current={filterKey === key ? 'page' : undefined}>{item.label}</Link>
-            </Button>
-          ))}
-          <Button asChild size="sm" variant="outline"><Link href="/invoices/recurring">Recurring</Link></Button>
-        </ButtonGroup>
-        <ButtonGroup aria-label="Invoice status filters">
-          {Object.entries(statuses).map(([key, item]) => (
-            <Button asChild size="sm" variant={statusKey === key ? 'default' : 'outline'} key={key}>
-              <Link href={invoicesHref(filterKey, key)} aria-current={statusKey === key ? 'page' : undefined}>{item.label}</Link>
-            </Button>
-          ))}
-        </ButtonGroup>
-      </nav>
       {showScheduled && (
         <ResourcePage
           title="Invoices"
+          filters={filterBar}
           description="Invoices scheduled by recurring rules, followed by any invoices dated in the future."
           data={scheduled.rules}
           error={scheduled.error}
@@ -88,7 +82,7 @@ export default async function InvoicesPage({ searchParams }) {
               const client = clientsById.get(Number(rule.client_id));
               return client ? <Link className="table-link" href={`/clients/${client.id}`}>{client.name}</Link> : emptyValue;
             } },
-            { key: 'status', label: 'Status', render: (rule) => <Badge variant="secondary">{rule.delivery === 'send' ? 'Scheduled to send' : 'Scheduled draft'}</Badge> },
+            { key: 'status', label: 'Status', render: (rule) => <MetaText>{rule.delivery === 'send' ? 'Scheduled to send' : 'Scheduled draft'}</MetaText> },
             { key: 'cost', label: 'Amount', className: 'numeric-cell', render: (rule) => formatMoney(estimateRuleAmount(rule, clientsById.get(Number(rule.client_id))), rule.currency) }
           ]}
         />
@@ -96,6 +90,7 @@ export default async function InvoicesPage({ searchParams }) {
       {!(showScheduled && !invoiceResult.error && !invoiceResult.data?.items?.length) && <ResourcePage
         title="Invoices"
         hideHeading={showScheduled}
+        filters={showScheduled ? undefined : filterBar}
         data={invoiceResult.data?.items}
         total={invoiceResult.data?.total}
         error={invoiceResult.error}

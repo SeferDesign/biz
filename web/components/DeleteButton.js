@@ -41,7 +41,7 @@ export default function DeleteButton({ endpoint, returnTo, label = 'Delete recor
     <>
       <AlertDialog open={open} onOpenChange={(nextOpen) => { if (!deleting) setOpen(nextOpen); }}>
         <AlertDialogTrigger asChild>
-          <Button variant="destructive" type="button"><Trash2 className="size-4" aria-hidden="true" />{label}</Button>
+          <Button variant="ghost" className="text-danger hover:text-danger" type="button"><Trash2 className="size-4" aria-hidden="true" />{label}</Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
