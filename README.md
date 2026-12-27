@@ -77,7 +77,7 @@ open time). See [Time tracking](docs/time-tracking.md) and [The biz command line
 - [Taxes](docs/taxes.md): each year's Schedule C figures for TurboTax, Stripe summary and checklist
 - [Time tracking](docs/time-tracking.md): billable and unbillable time, archiving, the sync protocol, and the CSV export
 - [The `biz` command line tool](docs/cli.md): install, update, everyday use, `--json` for other programs, and syncing
-- [Database and seed data](docs/database.md): seeding, reseeding, importing a legacy dump, refreshing the screenshots
+- [Database and seed data](docs/database.md): seeding, reseeding, refreshing the screenshots
 - [The Apple app](docs/apple.md): the iPhone, iPhone Duo, iPad and Mac app in `apple/`, how to build and install it
 - [Authentication and API access](docs/authentication.md): sign-in, sessions, password reset, API tokens, CORS
 - [MCP server](docs/mcp-server.md): the stdio and remote MCP servers for the REST API, including OAuth sign-in and read/write scopes

@@ -194,6 +194,9 @@ export default function clientsRouter(store) {
     if (before && await store.hasClientTimeEntries(id)) {
       return res.status(409).json({ error: 'This client has logged time. Delete its time entries first.' });
     }
+    if (before && await store.hasClientBilling(id)) {
+      return res.status(409).json({ error: 'This client has invoices, recurring invoices or templates. Delete them first.' });
+    }
     if (!before || !await store.deleteClient(id)) return res.status(404).json({ error: 'Client not found' });
     await writeHistory(store, req, { entityType: 'client', entityId: id, action: 'deleted', before, fields: historyFields.client });
     return res.sendStatus(204);

@@ -6,17 +6,11 @@ import { createInvoicePdf } from '../../pdf/invoice-pdf.js';
 import { displayIdNumber, withInvoiceDisplayIds } from '@seferbiz/company';
 import { historyFields, writeHistory } from '../shared/history.js';
 import { runTimePattern } from '../../recurring/invoice-schedule.js';
-import { invoiceRecipients } from '../../people.js';
+import { deliverInvoice, deliveryClientFields, deliveryInvoiceFields } from '../../email/deliver-invoice.js';
 import { businessDate } from '../../date.js';
 import { roundMoney } from '../shared/finance.js';
 
 const invoiceStatuses = new Set(['draft', 'sent', 'paid']);
-const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
-const deliveryClientFields = [
-  'id', 'name', 'email', 'people',
-  'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
-];
-
 function normalizeInvoiceInput(input = {}) {
   const normalized = { ...input };
   if (normalized.cost === undefined && normalized.total !== undefined) normalized.cost = normalized.total;
@@ -259,23 +253,8 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
       store.getInvoiceLines(invoice.id)
     ]);
     if (!client) return res.status(400).json({ error: 'Invoice client not found' });
-    const [invoiceAccessToken, clientAccessToken] = await Promise.all([
-      invoice.access_token || store.ensureInvoiceAccessToken(invoice.id),
-      client.access_token || store.ensureClientAccessToken(client.id)
-    ]);
-    if (!invoice.access_token) invoice.access_token = invoiceAccessToken;
-    if (!client.access_token) client.access_token = clientAccessToken;
     try {
-      const result = await sendInvoiceEmail({ invoice, client, lines });
-      const recipient = result?.recipient || invoiceRecipients(client).to;
-      const emailSend = await store.recordInvoiceEmailSend(invoice.id, recipient);
-      if (invoice.status === 'draft') {
-        const updated = await store.updateInvoice(invoice.id, { status: 'sent' }, ['status']);
-        await writeHistory(store, req, {
-          entityType: 'invoice', entityId: invoice.id, action: 'email_sent', changeMode: 'updated',
-          before: { status: 'draft' }, after: { status: updated.status }, fields: ['status']
-        });
-      }
+      const { recipient, emailSend } = await deliverInvoice(store, req, { invoice, client, lines }, sendInvoiceEmail);
       return res.json({
         invoice_id: invoice.id,
         status: 'sent',
@@ -291,16 +270,6 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
   router.get('/invoices/:invoice_id/lines', async (req, res) => {
     const lines = await store.getInvoiceLines(Number(req.params.invoice_id));
     res.json(req.recordAccess ? lines.map(publicLine) : lines);
-  });
-
-  router.post('/invoices/:invoice_id/lines', async (req, res) => {
-    const invoiceId = Number(req.params.invoice_id);
-    const line = await store.createInvoiceLine(invoiceId, req.body);
-    await writeHistory(store, req, {
-      entityType: 'invoice', entityId: invoiceId, action: 'line_created', changeMode: 'created',
-      after: line, fields: historyFields.invoiceLine
-    });
-    res.status(201).json(line);
   });
 
   router.put('/invoices/:invoice_id/lines', async (req, res) => {

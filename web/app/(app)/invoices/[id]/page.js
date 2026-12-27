@@ -79,7 +79,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
       columns={[
         { key: 'description', label: 'Description' },
         { key: 'hours', label: 'Hours', className: 'numeric-cell', render: (line) => line.hours ?? emptyValue },
-        { key: 'rate', label: 'Rate', className: 'numeric-cell', render: (line) => line.rate ? formatMoney(line.rate) : emptyValue },
+        { key: 'rate', label: 'Rate', className: 'numeric-cell', render: (line) => line.rate ? formatMoney(line.rate, invoice.currency) : emptyValue },
         { key: 'total', label: 'Line total', className: 'numeric-cell', render: (line) => formatMoney(line.total ?? line.amount, invoice.currency) }
       ]}
     />
@@ -204,7 +204,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
         linkPath={`/invoices/${invoice.id}`}
         initialAccessToken={invoice.access_token}
       />}
-      {!accessToken && <InvoiceEmailPanel invoiceId={invoice.id} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />}
+      {!accessToken && <InvoiceEmailPanel invoice={invoice} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />}
     </>
   );
 }

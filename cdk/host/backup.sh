@@ -2,6 +2,10 @@
 # Streams a gzipped mysqldump of the biz database to the backup bucket.
 set -euo pipefail
 
+# One backup at a time, and no patching reboot (patch.sh) in the middle of one.
+exec 8>/var/lock/biz-backup.lock
+flock 8
+
 set -a
 # shellcheck disable=SC1091
 source /opt/biz/host.env
@@ -41,6 +45,8 @@ key="mysql/biz-$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
 docker exec biz-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --set-gtid-purged=OFF --databases "$MYSQL_DATABASE"' |
 	gzip -9 |
 	aws s3 cp - "s3://${BACKUP_BUCKET}/${key}" --only-show-errors
+# Nightly dumps expire after 30 days; this copy, the month's latest, is kept.
+aws s3 cp "s3://${BACKUP_BUCKET}/${key}" "s3://${BACKUP_BUCKET}/monthly/biz-${key:10:7}.sql.gz" --only-show-errors
 write_status success "$attempt_at" "$attempt_at" "$key" ''
 trap - ERR
 echo "Backed up to s3://${BACKUP_BUCKET}/${key}"

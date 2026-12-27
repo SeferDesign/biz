@@ -317,7 +317,7 @@ test('a client or invoice link can neither reach nor see anything about logged t
   // Client 1 has every kind of time and both time settings, marked so a leak is easy to spot.
   const client = await store.getClient(1);
   Object.assign(client, { access_token: 'client-link-token', time_billable: false, archive_time_on_invoice: false });
-  (await store.getInvoice(1)).access_token = 'invoice-link-token';
+  Object.assign(await store.getInvoice(1), { access_token: 'invoice-link-token', status: 'sent' });
   const log = (extra) => store.createTimeEntry({ client_id: 1, date: '2025-06-01', time: '09:00', minutes: 90, description: 'SECRET internal note', ...extra });
   await log({});
   await log({ billable: false });

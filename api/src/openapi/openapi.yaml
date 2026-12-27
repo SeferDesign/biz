@@ -690,19 +690,6 @@ paths:
       responses:
         '200':
           description: Invoice lines
-    post:
-      summary: Create invoice line
-      parameters:
-        - $ref: '#/components/parameters/InvoiceIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InvoiceLineInput'
-      responses:
-        '201':
-          description: Invoice line created
     put:
       summary: Replace all invoice lines
       parameters:
@@ -794,7 +781,7 @@ paths:
         '404':
           description: Client not found
         '409':
-          description: The client has logged time; delete its time entries first
+          description: The client has logged time, invoices, recurring invoices or invoice templates; delete them first
   /clients/{id}/access-token:
     post:
       summary: Create or retrieve a client portal access token
@@ -1799,7 +1786,7 @@ components:
       type: apiKey
       in: query
       name: access_token
-      description: A matching invoice or client access token; client tokens also allow reads of that client's invoices.
+      description: A matching invoice or client access token; client tokens also allow reads of that client's invoices. Neither opens a draft invoice.
   parameters:
     PageParam:
       name: page

@@ -72,7 +72,7 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
   return async (req, res, next) => {
     const bearerToken = req.get('authorization')?.match(bearerPattern)?.[1];
     const cookieToken = readCookie(req, 'biz_session');
-    if (tokenMatches(bearerToken || req.query.access_token, apiAccessToken)) {
+    if (tokenMatches(bearerToken, apiAccessToken)) {
       req.authSource = 'api_access_token';
       req.authRateLimitKey = 'api_access_token';
       return next();
@@ -116,18 +116,17 @@ function createAuthenticationMiddleware(store, apiAccessToken) {
       const clientMatch = req.method === 'GET' && req.path.match(clientAccessPattern);
       const invoiceMatch = req.path.match(invoiceAccessPattern);
       const invoiceLinesMatch = req.path.match(invoiceLinesPattern);
+      const invoiceId = invoiceMatch?.[1] ?? invoiceLinesMatch?.[1];
       const record = clientMatch
         ? await store.getClientAccess(clientMatch[1])
-        : invoiceMatch
-          ? await store.getInvoiceAccess(invoiceMatch[1])
-          : invoiceLinesMatch
-            ? await store.getInvoiceAccess(invoiceLinesMatch[1])
-          : null;
+        : invoiceId ? await store.getInvoiceAccess(invoiceId) : null;
+      // A draft is not the client's to see or pay yet, whichever link they hold.
+      if (invoiceId && record?.status === 'draft' && !record.paid) return next();
       if (record?.access_token && tokenMatches(req.query.access_token, record.access_token)) {
         req.recordAccess = { type: clientMatch ? 'client' : 'invoice', id: record.id };
         return next();
       }
-      if ((invoiceMatch || invoiceLinesMatch) && record?.client_id) {
+      if (invoiceId && record?.client_id) {
         const client = await store.getClientAccess(record.client_id);
         if (client?.access_token && tokenMatches(req.query.access_token, client.access_token)) {
           req.recordAccess = { type: 'client', id: client.id };

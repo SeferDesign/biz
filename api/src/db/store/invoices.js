@@ -146,7 +146,7 @@ export const invoicesMethods = {
   },
 
   async getInvoiceAccess(id) {
-    const [rows] = await this.database.execute('SELECT id, client_id, access_token FROM invoices WHERE id = ?', [id]);
+    const [rows] = await this.database.execute('SELECT id, client_id, access_token, status, paid FROM invoices WHERE id = ?', [id]);
     return rows[0];
   },
 
@@ -196,27 +196,6 @@ export const invoicesMethods = {
     );
     const [rows] = await this.database.query(
       'SELECT id, invoice_id, recipient, sent_at FROM invoice_email_sends WHERE id = ?',
-      [result.insertId]
-    );
-    return rows[0];
-  },
-
-  async createInvoiceLine(invoiceId, input) {
-    const [result] = await this.database.execute(
-      `INSERT INTO \`lines\` (description, hourly, hours, rate, total, invoice_id, discount)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.description ?? null,
-        input.hourly ?? null,
-        input.hours ?? null,
-        input.rate ?? null,
-        input.total ?? input.amount ?? null,
-        invoiceId,
-        input.discount ?? false
-      ]
-    );
-    const [rows] = await this.database.query(
-      'SELECT *, total AS amount FROM `lines` WHERE id = ?',
       [result.insertId]
     );
     return rows[0];

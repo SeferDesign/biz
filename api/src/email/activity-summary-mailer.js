@@ -51,7 +51,7 @@ export function activitySummaryRange(period, now = new Date()) {
 export function buildActivitySummary({ period, invoices = [], expenses = [], now = new Date() }) {
   const range = activitySummaryRange(period, now);
   const inRange = (date) => typeof date === 'string' && date.slice(0, 10) >= range.start && date.slice(0, 10) <= range.end;
-  const invoicesSent = invoices.filter((invoice) => inRange(invoice.date));
+  const invoicesSent = invoices.filter((invoice) => invoice.status !== 'draft' && inRange(invoice.date));
   const invoicesPaid = invoices.filter((invoice) =>
     (invoice.paid === true || invoice.paid === 1 || invoice.status === 'paid') && inRange(invoice.paiddate));
   const periodExpenses = expenses.filter((expense) => !expense.is_planned && Number(expense.is_planned) !== 1 && inRange(expense.date));

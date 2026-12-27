@@ -9,7 +9,6 @@ export const historyFields = {
     'international', 'intinfo',
     'preferred_paymenttype', 'currentrate', 'payment_terms', 'time_billable', 'archive_time_on_invoice', 'people'],
   invoice: ['client_id', 'date', 'cost', 'paid', 'paiddate', 'paymenttype', 'description', 'status', 'currency', 'scheduled_date', 'scheduled_time'],
-  invoiceLine: ['description', 'hours', 'rate', 'total', 'hourly', 'discount'],
   expense: ['name', 'vendor_id', 'date', 'cost', 'notes', 'account', 'is_planned', 'recurring_rule_id'],
   recurringExpense: ['name', 'vendor_id', 'cost', 'account', 'interval_unit', 'interval_count', 'start_date', 'end_date'],
   recurringInvoice: ['name', 'client_id', 'day_of_month', 'last_day', 'run_time', 'delivery', 'archive_time', 'currency', 'description',

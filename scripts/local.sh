@@ -25,11 +25,10 @@ Commands:
 	seed-recurring       Add sample recurring expenses without reseeding other records
 	seed-time            Add sample time entries without reseeding other records
 	seed-user            Create or preserve the local sign-in account
-	import-live <path>   Import a PostgreSQL Rails dump and reconcile into local MySQL
   sh <service> [cmd]   Open a shell (or run a command) in a service container
 	mysql [arguments]    Open the MySQL client against the local database
   reset                Recreate the stack and wipe volumes
-  clean                Remove local and cloud compose resources including images
+  clean                Remove local compose resources including images
 EOF
 }
 
@@ -149,10 +148,6 @@ case "$command_name" in
 		load_local_env
 		compose_local exec api npm run db:seed-recurring --workspace @seferbiz/api
 		;;
-	import-live)
-		load_local_env
-		exec bash "$REPO_ROOT/scripts/import-live-db.sh" "$@"
-		;;
 	sh)
 		load_local_env
 		service_name="${1:-api}"
@@ -175,7 +170,6 @@ case "$command_name" in
 		;;
 	clean)
 		docker compose --env-file "$REPO_ROOT/build.env" -f "$REPO_ROOT/docker-compose.local.yml" down --rmi all -v --remove-orphans
-		docker compose --env-file "$REPO_ROOT/build.env" -f "$REPO_ROOT/docker-compose.cloud.yml" down --rmi all -v --remove-orphans
 		;;
 	*)
 		printf 'Unknown local command: %s\n\n' "$command_name" >&2

@@ -37,15 +37,15 @@ back to the parent of its own host, which is right for `biz.loc` locally but too
 Set `OTP_SECRET_ENCRYPTION_KEY` to the legacy OTP encryption key when
 two-factor accounts are used. Local Compose uses a development-only key by
 default so the web setup flow is available; override it with the legacy key
-when importing users who already have two-factor authentication enabled.
+when the database holds users whose two-factor secrets were encrypted with it.
 
 ## API access
 
 Protected API routes accept the opaque user session or
 `Authorization: Bearer <API_ACCESS_TOKEN>`. Local Compose uses
-`local-development-api-token` unless overridden; cloud Compose requires a secret
-`API_ACCESS_TOKEN`. Health, OpenAPI, and docs routes remain public; invoice and
-client links grant access only to matching reads.
+`local-development-api-token` unless overridden; production generates one. It is
+accepted only in that header, never in the URL. Health, OpenAPI, and docs routes remain public; invoice and
+client links grant access only to matching reads (and checkout), and never to a draft invoice.
 
 A signed-in user's JSON reads are sent `Cache-Control: private, no-cache` with an ETag, so their own client may keep them,
 asks again every time, and gets an empty `304` when nothing changed. Everything else is `no-store`: sign-in, account and
@@ -61,13 +61,15 @@ page; the next `biz` request then reports it as rejected.
 A key's value is shown once, when you create or rotate it. The API stores only a SHA-256 digest (and a preview of the first and
 last four characters, so you can tell keys apart in the list), so a database dump or backup holds nothing that works as a key.
 Keys created before that change were converted in place and keep working. A lost key is rotated (**Rotate** on the settings
-page), not recovered. A password **reset** (not a change) also deletes every API key and disconnects every connected app, since
+page), not recovered. A new or rotated key must be at least 32 characters. A password **reset** (not a change) also deletes every API key and disconnects every connected app, since
 a reset is how you recover from a lost or exposed password; sign in to the `biz` tool and the apps again afterwards.
 
 Each key has an access level, chosen when you create it and changeable later: **Read and write** (the default, and what
 the `biz` tool and the Apple apps create) or **Read only**, which allows `GET` requests and answers every other request
 with `403` and `"code": "insufficient_scope"`. Keys that existed before access levels keep full access. Over the API, send
 `"scope": "read"` or `"scope": "read write"` when creating or updating a key.
+
+A two-factor code works once: after it is used, only a later code is accepted.
 
 Remote MCP clients can instead sign in with OAuth and be limited to `read` or `read` plus `write` scopes; their access
 tokens work like API keys (resource routes only, never `/v1/auth`) but are short-lived and can be revoked from **Connected

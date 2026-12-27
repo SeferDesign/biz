@@ -59,7 +59,8 @@ test('sign-in, token and secret-bearing responses are never stored', async () =>
   await unstored(signedIn('/v1/auth/session'));
   await unstored(signedIn('/v1/auth/api-keys'));
   await unstored(signedIn('/v1/vendors/999999'), 404);
-  await unstored(anonymous(app).get('/v1/vendors').query({ access_token: TEST_API_ACCESS_TOKEN }));
+  // The API token is not accepted from a URL.
+  await unstored(anonymous(app).get('/v1/vendors').query({ access_token: TEST_API_ACCESS_TOKEN }), 401);
 
   const client = (await request(app).post('/v1/clients').send({ name: 'Linked' })).body;
   const { access_token: link } = (await request(app).post(`/v1/clients/${client.id}/access-token`)).body;

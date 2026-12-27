@@ -12,7 +12,6 @@
     "db:seed-user": "node src/db/seed.js --user-only",
     "db:seed-recurring": "node src/db/seed.js --recurring-only",
     "db:seed-time": "node src/db/seed.js --time-only",
-    "db:import-live": "node src/db/import-live.js",
     "summary:weekly": "node src/jobs/activity-summary.js weekly",
     "summary:monthly": "node src/jobs/activity-summary.js monthly",
     "openapi:validate": "node --input-type=module -e \"import fs from 'node:fs'; import yaml from 'yaml'; yaml.parse(fs.readFileSync('./src/openapi/openapi.yaml', 'utf8')); console.log('OpenAPI YAML is valid');\""
@@ -31,7 +30,6 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "light-my-request": "7.0.0",
-    "pg": "^8.16.3"
+    "light-my-request": "7.0.0"
   }
 }
