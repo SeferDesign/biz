@@ -223,7 +223,7 @@ private struct InvoiceDetailContent: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.description?.nilIfBlank ?? Format.emptyValue)
                             if let hours = line.hours, let rate = line.rate, rate > 0 {
-                                Text("\(hours.formatted()) h × \(Format.money(rate))").font(Theme.tiny).foregroundStyle(Theme.secondary)
+                                Text("\(hours.formatted()) h × \(Format.money(rate, currency: invoice.currency))").font(Theme.tiny).foregroundStyle(Theme.secondary)
                             }
                         }
                         Spacer(minLength: 8)

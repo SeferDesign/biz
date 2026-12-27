@@ -63,7 +63,7 @@ test('invoice, expense, vendor, and year changes appear in the history feed', as
     date: bulkExpense.date, cost: 15, account: bulkExpense.account
   }] });
   const invoice = await request(app).post('/v1/invoices').send({ client_id: 1, date: '2026-01-06', cost: 200 });
-  await request(app).post(`/v1/invoices/${invoice.body.id}/lines`).send({ description: 'First line', total: 100 });
+  await request(app).put(`/v1/invoices/${invoice.body.id}/lines`).send([{ description: 'First line', total: 100 }]);
   await request(app).put(`/v1/invoices/${invoice.body.id}/lines`).send([
     { description: 'Replacement line', total: 200 }
   ]);
@@ -78,7 +78,6 @@ test('invoice, expense, vendor, and year changes appear in the history feed', as
   assert.ok(types.includes('expense'));
   assert.ok(types.includes('invoice'));
   assert.ok(types.includes('year'));
-  assert.ok(history.body.items.some((item) => item.action === 'line_created'));
   assert.ok(history.body.items.some((item) => item.action === 'lines_replaced'));
   assert.ok(history.body.items.some((item) => item.entity_type === 'expense' && item.action === 'created'));
   const expenseEntry = history.body.items.find((item) => item.entity_type === 'expense' && item.entity_id === expense.body.id);

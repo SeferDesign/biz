@@ -11,6 +11,8 @@ is clicked.** Each alarm also emails when it returns to OK.
 | `HostStatusCheckAlarm` | The EC2 instance fails its status checks for 10 minutes (or reports nothing). |
 | `RootDiskAlarm` | The root volume is more than 80% full for 15 minutes. |
 | `BackupStaleAlarm` | The last successful database backup is older than 26 hours, **or** the host stopped reporting for 30 minutes. |
+| `AppErrorsAlarm` | The API logged an uncaught exception or unhandled rejection, a failed request, payment notification or password reset email, a failure of the recurring expense worker, or a shutdown that timed out. |
+| `UnitFailuresAlarm` | A weekly or monthly summary email, or the weekly OS patching, failed on the host (`journalctl -u <unit>`). |
 | `InvoiceProblemsAlarm` | The API logged a recurring invoice that could not be created or sent, a scheduled invoice that could not be sent, a failure of the invoice worker, or a Stripe payment whose amount no longer matches its invoice (the payment is recorded and flagged in the change history, and the invoice stays unpaid). A metric filter on the container log group counts these lines; look in **History** for the invoice and in the container logs for the reason. |
 
 Disk usage and backup age come from `cdk/host/report-metrics.sh`, which `biz-metrics.timer` runs every five minutes and
@@ -21,8 +23,9 @@ Rough cost: about $0.10 per alarm per month and $0.30 per custom metric. Nothing
 
 ## Backups and restore verification
 
-`biz-backup.timer` streams a gzipped `mysqldump` to the backup bucket nightly (08:00 UTC); objects expire after 30 days.
-`cdk/host/restore.sh [latest|<key>]` restores one onto the live host.
+`biz-backup.timer` streams a gzipped `mysqldump` to the backup bucket nightly (08:00 UTC); those objects (`mysql/`) expire after 30 days. Each one is also copied to `monthly/biz-YYYY-MM.sql.gz`, so the
+last dump of every month is kept indefinitely.
+`cdk/host/restore.sh [latest|<key>]` restores one onto the live host (`monthly/` keys work too).
 
 A backup nobody has restored is only a hope, so the **Verify backup** workflow (`.github/workflows/verify-backup.yml`)
 runs every Monday at 09:17 UTC. It assumes the read-only `biz-prod-github-backup-verify` role, downloads the newest
@@ -61,13 +64,22 @@ incidents, `cdk/host/restore.sh` with the latest S3 dump is simpler.
 ## Shutdown and timeouts
 
 The API handles `SIGTERM` and `SIGINT` (what `docker stop` sends): it stops the background workers, stops accepting
-connections, lets requests in flight finish, closes the database pool, and exits, forcing an exit after 8 seconds so it
-beats Docker's 10-second kill. An uncaught exception is logged and handled the same way (exit status 1, so the restart
+connections, lets requests and a scheduled send in flight finish, closes the database pool, and exits, forcing an exit after 60
+seconds. A deploy stops each container it retires with `docker stop --time 70`, so that happens before any kill. An uncaught exception is logged and handled the same way (exit status 1, so the restart
 policy starts a fresh process); an unhandled promise rejection is only logged.
 
 Every outbound call gives up rather than hanging: database connects after 10 seconds, SMTP connects and greetings after 10
 and a silent SMTP socket after 30 (`api/src/email/transport.js`, shared by every mailer), Stripe calls after 20 seconds
 (with two retries), and the MCP server's and the web app's calls to the API after 30 and 15 seconds.
+
+## OS patching
+
+`biz-patch.timer` runs `cdk/host/patch.sh` every Sunday at 10:00 UTC (at the next boot if the host was off):
+`dnf upgrade --releasever=latest`, then a reboot only if `needs-restarting -r` asks for one. It holds the deploy and backup
+locks, so it never overlaps either. After a reboot, Docker waits for the data volume's mount, the restart policy brings
+the containers back, and the timers are enabled units. An upgrade of Docker itself can restart the containers without a
+reboot. A failure raises `UnitFailuresAlarm`; a host that does not come back raises `HostStatusCheckAlarm` or
+`BackupStaleAlarm`. Run it by hand with `systemctl start biz-patch`.
 
 ## Releases and versions
 

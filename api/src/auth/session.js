@@ -121,12 +121,14 @@ export function validOtpTimestep(user, otpAttempt, encryptionKey, now = Date.now
   if (!secret) return null;
 
   const currentTimestep = Math.floor(now / 30_000);
-  if (Number(user.consumed_timestep) === currentTimestep) return null;
-  const valid = [-1, 0, 1].some((offset) => {
-    const expected = generateTotpCode(secret, (currentTimestep + offset) * 30_000);
+  const offset = [-1, 0, 1].find((step) => {
+    const expected = generateTotpCode(secret, (currentTimestep + step) * 30_000);
     return expected && safeStringMatch(expected, code);
   });
-  return valid ? currentTimestep : null;
+  if (offset === undefined) return null;
+  // The step the code belongs to, not the current one, so a used code (or an older one) never works again.
+  const timestep = currentTimestep + offset;
+  return timestep > Number(user.consumed_timestep ?? 0) ? timestep : null;
 }
 
 export async function verifyAndConsumeOtp(user, otpAttempt, store, encryptionKey, now = Date.now()) {

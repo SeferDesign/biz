@@ -152,7 +152,7 @@ export const usersMethods = {
 
   async consumeUserOtp(id, timestep) {
     const [result] = await this.database.execute(
-      'UPDATE users SET consumed_timestep = ? WHERE id = ? AND (consumed_timestep IS NULL OR consumed_timestep <> ?)',
+      'UPDATE users SET consumed_timestep = ? WHERE id = ? AND (consumed_timestep IS NULL OR consumed_timestep < ?)',
       [timestep, id, timestep]
     );
     return result.affectedRows > 0;

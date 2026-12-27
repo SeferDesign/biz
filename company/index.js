@@ -24,6 +24,13 @@ export const companyInfo = {
   }
 };
 
+// Stored values ("Transporation" included): the Schedule C lines depend on them.
+export const expenseCategories = [
+  'Software', 'Transporation', 'Web Service', 'Supplies', 'Business Service',
+  'Travel', 'Contractor', 'Meals and Entertainment', 'Education', 'Charity', 'Advertising', 'Insurance',
+  'Legal and Professional', 'Office', 'Utilities', 'Taxes and Licenses', 'Rent', 'Other'
+];
+
 export const companyEmailFrom = `${companyInfo.name} <${companyInfo.emailContact}>`;
 
 export function formatMailingAddress({ address1, address2, city, state, zipcode } = {}) {

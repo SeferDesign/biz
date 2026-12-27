@@ -64,6 +64,10 @@ function cookieOptions(req, maxAgeSeconds, sessionCookieDomain) {
   };
 }
 
+// The web app, biz CLI and Apple apps all generate longer keys. Keys saved before this rule keep working.
+const minApiKeyLength = 32;
+const shortApiKeyError = `API key must be at least ${minApiKeyLength} characters`;
+
 export function createAuthRouter(store, {
   otpSecretEncryptionKey,
   sessionCookieDomain,
@@ -471,6 +475,7 @@ export function createAuthRouter(store, {
     const key = normalizeApiKeyValue(req.body?.key);
     if (!hasText(label)) return res.status(400).json({ error: 'API key label is required' });
     if (!hasText(key)) return res.status(400).json({ error: 'API key value is required' });
+    if (key.length < minApiKeyLength) return res.status(400).json({ error: shortApiKeyError });
     // Without a scope a key gets full access, which is what the biz CLI and the Apple apps rely on.
     const scope = req.body?.scope === undefined ? 'read write' : normalizeScope(req.body.scope);
     if (!scope) return res.status(400).json({ error: 'API key scope must be "read" or "read write"' });
@@ -497,6 +502,7 @@ export function createAuthRouter(store, {
     if (Object.hasOwn(req.body || {}, 'key')) {
       updates.key = normalizeApiKeyValue(req.body.key);
       if (!hasText(updates.key)) return res.status(400).json({ error: 'API key value cannot be empty' });
+      if (updates.key.length < minApiKeyLength) return res.status(400).json({ error: shortApiKeyError });
     }
     if (Object.hasOwn(req.body || {}, 'scope')) {
       updates.scope = normalizeScope(req.body.scope);

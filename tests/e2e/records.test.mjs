@@ -189,6 +189,8 @@ describe('pages a client reaches without signing in', () => {
     let id;
     try {
       id = await createInvoice(page, description);
+      // A draft is not visible through its link.
+      await apiCall(page, 'PATCH', `/invoices/${id}`, { status: 'sent' });
       const token = (await apiCall(page, 'POST', `/invoices/${id}/access-token`)).body?.access_token;
       assert.ok(token, 'the API issued an access token');
 

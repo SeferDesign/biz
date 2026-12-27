@@ -1,15 +1,10 @@
 import { sendInvoiceEmail as deliverInvoiceEmail } from '../email/invoice-mailer.js';
-import { invoiceRecipients } from '../people.js';
+import { deliverInvoice, deliveryClientFields, deliveryInvoiceFields } from '../email/deliver-invoice.js';
 import { expandInvoiceTemplate } from '../recurring/invoice-template.js';
 import { historyFields, writeHistory } from '../routing/shared/history.js';
 import { roundMoney } from '../routing/shared/finance.js';
 
 const schedulerRequest = { authSource: 'scheduler' };
-const deliveryInvoiceFields = ['id', 'client_id', 'date', 'cost', 'paid', 'status', 'currency', 'description', 'access_token'];
-const deliveryClientFields = [
-  'id', 'name', 'email', 'people',
-  'address1', 'address2', 'city', 'state', 'zipcode', 'payment_terms', 'access_token'
-];
 const money = roundMoney;
 
 function buildLines(rule, client) {
@@ -30,19 +25,7 @@ async function emailInvoice(store, invoiceId, sendInvoiceEmail) {
     store.getClient(invoice.client_id, deliveryClientFields),
     store.getInvoiceLines(invoiceId)
   ]);
-  const [invoiceToken, clientToken] = await Promise.all([
-    invoice.access_token || store.ensureInvoiceAccessToken(invoiceId),
-    client.access_token || store.ensureClientAccessToken(client.id)
-  ]);
-  if (!invoice.access_token) invoice.access_token = invoiceToken;
-  if (!client.access_token) client.access_token = clientToken;
-  const result = await sendInvoiceEmail({ invoice, client, lines });
-  await store.recordInvoiceEmailSend(invoiceId, result?.recipient || invoiceRecipients(client).to);
-  const updated = await store.updateInvoice(invoiceId, { status: 'sent' }, ['status']);
-  await writeHistory(store, schedulerRequest, {
-    entityType: 'invoice', entityId: invoiceId, action: 'email_sent', changeMode: 'updated',
-    before: { status: 'draft' }, after: { status: updated.status }, fields: ['status']
-  });
+  await deliverInvoice(store, schedulerRequest, { invoice, client, lines }, sendInvoiceEmail);
 }
 
 async function createInvoiceForRun(store, { rule, run_date: runDate }, sendInvoiceEmail) {

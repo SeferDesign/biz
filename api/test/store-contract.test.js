@@ -153,6 +153,33 @@ for (const backend of backends) {
       assert.deepEqual((await store.getApiKeysByUser(user.id)).map((entry) => entry.scope), ['read write', 'read write']);
     });
 
+    test('a client counts as billed once it has an invoice, recurring rule or template; record links see draft status', async () => {
+      const [invoiced, recurring, templated, unused] = await Promise.all([newClient(), newClient(), newClient(), newClient()]);
+      const invoice = await store.createInvoice({ client_id: invoiced.id, date: '2026-03-31', cost: 1 });
+      await store.createRecurringInvoiceRule({
+        name: `Billing ${randomUUID().slice(0, 8)}`, client_id: recurring.id, day_of_month: 5, last_day: false, run_time: '09:00',
+        delivery: 'draft', archive_time: false, currency: 'USD', description: 'Work', line_items: [],
+        start_date: '2090-01-01', end_date: null, next_date: '2090-01-05', active: true
+      });
+      await store.createInvoiceTemplate({ client_id: templated.id, name: 'Retainer', description: 'Work' });
+      for (const client of [invoiced, recurring, templated]) assert.equal(await store.hasClientBilling(client.id), true);
+      assert.equal(await store.hasClientBilling(unused.id), false);
+      const access = await store.getInvoiceAccess(invoice.id);
+      assert.equal(access.status, 'draft');
+      assert.equal(Boolean(access.paid), false);
+    });
+
+    test('a two-factor step is consumed once, and nothing older after it', async () => {
+      const email = `otp-${randomUUID()}@example.test`;
+      if (store.users) store.users.push({ id: Math.max(0, ...store.users.map((item) => item.id)) + 1, email });
+      else await store.database.execute("INSERT INTO users (email, encrypted_password) VALUES (?, 'unused')", [email]);
+      const { id } = await store.getUserByEmail(email);
+      assert.equal(await store.consumeUserOtp(id, 100), true);
+      assert.equal(await store.consumeUserOtp(id, 100), false);
+      assert.equal(await store.consumeUserOtp(id, 99), false);
+      assert.equal(await store.consumeUserOtp(id, 101), true);
+    });
+
     test('clients can be created, updated, and deleted', async () => {
       const created = await newClient({ name: 'Acme', payment_terms: 'Net 30' });
       assert.equal(created.name, 'Acme');
@@ -419,7 +446,7 @@ for (const backend of backends) {
       assert.equal(invoice.currency, 'USD');
       assert.equal(Number(invoice.cost), 250);
 
-      const line = await store.createInvoiceLine(invoice.id, { description: 'Design', amount: 250 });
+      const [line] = await store.replaceInvoiceLines(invoice.id, [{ description: 'Design', amount: 250 }]);
       assert.equal(Number(line.amount), 250);
       assert.deepEqual((await store.getInvoiceLines(invoice.id)).map((item) => item.description), ['Design']);
 

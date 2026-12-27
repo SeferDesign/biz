@@ -162,6 +162,13 @@ fi
 
 docker network inspect biz >/dev/null 2>&1 || docker network create biz >/dev/null
 
+# Stops before removing, so the process can finish what it is doing (the API gives itself 60 seconds, MySQL flushes its
+# data); `docker rm -f` alone would kill it outright.
+remove_container() {
+	docker stop --time 70 "$1" >/dev/null 2>&1 || true
+	docker rm -f "$1" >/dev/null 2>&1 || true
+}
+
 # Recreates a container only when its image, arguments, or referenced files change.
 ensure_container() {
 	local name="$1" image="$2" fingerprint_file="$3"
@@ -172,7 +179,7 @@ ensure_container() {
 		docker start "$name" >/dev/null
 		return
 	fi
-	docker rm -f "$name" >/dev/null 2>&1 || true
+	remove_container "$name"
 	docker run -d --name "$name" --network biz --restart unless-stopped --label "biz.spec=$spec" \
 		--log-driver awslogs \
 		--log-opt awslogs-region="$region" \
@@ -199,8 +206,6 @@ if [[ -f "$deploy_state_file" ]]; then
 fi
 if [[ -n "$active_api" ]] && ! docker container inspect "$active_api" >/dev/null 2>&1; then active_api=""; fi
 if [[ -n "$active_web" ]] && ! docker container inspect "$active_web" >/dev/null 2>&1; then active_web=""; fi
-if [[ -z "$active_api" ]] && docker container inspect biz-api >/dev/null 2>&1; then active_api=biz-api; fi
-if [[ -z "$active_web" ]] && docker container inspect biz-web >/dev/null 2>&1; then active_web=biz-web; fi
 
 save_deploy_state() {
 	local temporary_file
@@ -311,13 +316,12 @@ rollout_service() {
 	local service="$1" image="$2" fingerprint_file="$3" health_path="$4" active="$5"
 	shift 5
 	local spec active_spec base candidate retired next_api next_web
-	spec="$(container_spec "$image" "$fingerprint_file" --memory=384m --memory-swap=512m "$@")"
+	spec="$(container_spec "$image" "$fingerprint_file" --memory=384m --memory-swap=512m --stop-timeout=70 "$@")"
 	active_spec="$(docker container inspect --format '{{index .Config.Labels "biz.spec"}}' "$active" 2>/dev/null || true)"
 	if [[ -n "$active" && "$active_spec" == "$spec" ]]; then
 		docker start "$active" >/dev/null
 		if wait_for_health "$active" "$health_path"; then
 			ROLLOUT_CONTAINER="$active"
-			ROLLOUT_RETIRED=""
 			return 0
 		fi
 	fi
@@ -328,14 +332,14 @@ rollout_service() {
 		*) candidate="${base}-blue" ;;
 	esac
 	retired="$active"
-	docker rm -f "$candidate" >/dev/null 2>&1 || true
+	remove_container "$candidate"
 	docker run -d --name "$candidate" --network biz --restart unless-stopped \
-		--label "biz.spec=$spec" --memory=384m --memory-swap=512m \
+		--label "biz.spec=$spec" --memory=384m --memory-swap=512m --stop-timeout=70 \
 		--log-driver awslogs --log-opt awslogs-region="$region" \
 		--log-opt awslogs-group="$log_group" --log-opt awslogs-stream="$candidate" \
 		"$@" >/dev/null
 	if ! wait_for_health "$candidate" "$health_path"; then
-		docker rm -f "$candidate" >/dev/null 2>&1 || true
+		remove_container "$candidate"
 		return 1
 	fi
 	if [[ "$service" == api ]]; then
@@ -347,32 +351,17 @@ rollout_service() {
 	fi
 	if [[ "$service" == api ]]; then proxy_port=8080; else proxy_port=8081; fi
 	if ! switch_upstreams "$next_api" "$next_web" "$candidate" "$proxy_port" "$health_path"; then
-		docker rm -f "$candidate" >/dev/null 2>&1 || true
+		remove_container "$candidate"
 		return 1
 	fi
 	if [[ -n "$retired" ]]; then
 		if caddy_running; then
-			docker rm -f "$retired" >/dev/null
+			remove_container "$retired"
 		else
 			retired_containers+=("$retired")
 		fi
 	fi
 	ROLLOUT_CONTAINER="$candidate"
-	ROLLOUT_RETIRED="$retired"
-}
-
-ensure_caddy() {
-	if docker container inspect biz-caddy >/dev/null 2>&1; then
-		docker start biz-caddy >/dev/null
-		return
-	fi
-	docker run -d --name biz-caddy --network biz --restart unless-stopped \
-		--log-driver awslogs --log-opt awslogs-region="$region" \
-		--log-opt awslogs-group="$log_group" --log-opt awslogs-stream=biz-caddy \
-		-p 80:80 -p 443:443 -p 443:443/udp \
-		-v /opt/biz/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy_data:/data -v caddy_config:/config \
-		caddy:2-alpine >/dev/null
-	echo "Started biz-caddy"
 }
 
 # The database lives on its own EBS volume (created by the stack, snapshotted daily by Data Lifecycle Manager),
@@ -452,6 +441,11 @@ if mount_data_volume; then
 	# --mount, unlike -v, refuses to start (instead of silently creating an empty directory) if the path is missing.
 	if [[ "$use_data_volume" == true ]]; then
 		mysql_storage_args=(--mount "type=bind,source=$mysql_data_dir,target=/var/lib/mysql")
+		# At boot, start Docker only after the data volume is mounted: fstab's nofail means nothing else waits for it, and
+		# a container whose bind source is missing is not retried.
+		mkdir -p /etc/systemd/system/docker.service.d
+		printf '[Unit]\nWants=opt-biz-data.mount\nAfter=opt-biz-data.mount\n' >/etc/systemd/system/docker.service.d/biz-data.conf
+		systemctl daemon-reload
 	fi
 elif [[ -f "$mysql_moved_marker" ]]; then
 	echo "MySQL lives on the data volume but it is not mounted; refusing to start it on stale data." >&2
@@ -474,36 +468,25 @@ api_args=(--env-file api.env \
 	-v /opt/biz/backup-status:/var/lib/biz-backup:ro \
 	-v /opt/biz/backup-trigger:/var/lib/biz-backup-trigger:rw "$api_image")
 web_args=(--env-file web.env --init "$web_image")
-legacy_web_api=false
-web_migrated_first=false
-if [[ -n "$active_web" ]] && ! docker container inspect \
-	--format '{{range .Config.Env}}{{println .}}{{end}}' "$active_web" \
-	| awk '$0 == "API_INTERNAL_URL=http://biz-caddy:8080" { found = 1 } END { exit !found }'; then
-	legacy_web_api=true
-fi
-
-# Migrate web first only when moving it from direct API access to Caddy's stable internal route.
-if [[ "$legacy_web_api" == true && -n "$active_api" ]]; then
-	rollout_service web "$web_image" /opt/biz/web.env /healthz "$active_web" "${web_args[@]}"
-	active_web="$ROLLOUT_CONTAINER"
-	web_migrated_first=true
-fi
 rollout_service api "$api_image" /opt/biz/api.env /v1/health "$active_api" "${api_args[@]}"
 active_api="$ROLLOUT_CONTAINER"
-if [[ "$web_migrated_first" != true ]]; then
-	rollout_service web "$web_image" /opt/biz/web.env /healthz "$active_web" "${web_args[@]}"
-	active_web="$ROLLOUT_CONTAINER"
-fi
+rollout_service web "$web_image" /opt/biz/web.env /healthz "$active_web" "${web_args[@]}"
+active_web="$ROLLOUT_CONTAINER"
 save_deploy_state
 
 if ! caddy_running; then
 	write_caddyfile "$active_api" "$active_web"
 fi
-ensure_caddy
+# Recreated (a few seconds of downtime) when the caddy image or these arguments change. The Caddyfile is left out of the
+# fingerprint: it changes on every deploy and is reloaded in place.
+ensure_container biz-caddy caddy:2-alpine /dev/null \
+	-p 80:80 -p 443:443 -p 443:443/udp \
+	-v /opt/biz/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy_data:/data -v caddy_config:/config \
+	caddy:2-alpine
 wait_for_proxy_health "$active_api" 8080 /v1/health
 wait_for_proxy_health "$active_web" 8081 /healthz
 for retired in "${retired_containers[@]}"; do
-	docker rm -f "$retired" >/dev/null 2>&1 || true
+	remove_container "$retired"
 done
 
 cat >/etc/systemd/system/biz-backup.service <<EOF
@@ -575,10 +558,21 @@ EOF
 systemctl daemon-reload
 systemctl enable --now biz-metrics.timer >/dev/null
 
+# These units' output stays in the host journal, so a failure is reported as a metric with an alarm (see biz-stack.ts).
+cat >/etc/systemd/system/biz-unit-failed.service <<EOF
+[Unit]
+Description=Report a failed biz unit to CloudWatch
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aws cloudwatch put-metric-data --region ${region} --namespace Biz/Host --metric-name UnitFailures --value 1
+EOF
+
 cat >/etc/systemd/system/biz-summary-weekly.service <<EOF
 [Unit]
 Description=Send the weekly biz activity summary
 After=docker.service
+OnFailure=biz-unit-failed.service
 
 [Service]
 Type=oneshot
@@ -601,6 +595,7 @@ cat >/etc/systemd/system/biz-summary-monthly.service <<EOF
 [Unit]
 Description=Send the monthly biz activity summary
 After=docker.service
+OnFailure=biz-unit-failed.service
 
 [Service]
 Type=oneshot
@@ -621,6 +616,32 @@ EOF
 
 systemctl daemon-reload
 systemctl enable --now biz-summary-weekly.timer biz-summary-monthly.timer >/dev/null
+
+command -v needs-restarting >/dev/null || dnf install -y -q dnf-utils
+cat >/etc/systemd/system/biz-patch.service <<EOF
+[Unit]
+Description=Patch the host OS, rebooting if needed
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=biz-unit-failed.service
+
+[Service]
+Type=oneshot
+ExecStart=${host_dir}/patch.sh
+EOF
+cat >/etc/systemd/system/biz-patch.timer <<'EOF'
+[Unit]
+Description=Weekly biz host patching
+
+[Timer]
+OnCalendar=Sun *-*-* 10:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now biz-patch.timer >/dev/null
 
 docker image prune -af >/dev/null
 echo "Deployed ${api_image##*/} and ${web_image##*/}"

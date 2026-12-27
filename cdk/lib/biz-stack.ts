@@ -380,6 +380,45 @@ export class BizStack extends Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
+    // Other failures the API only logs.
+    const appErrors = logGroup.addMetricFilter('AppErrors', {
+      metricNamespace: 'Biz/App',
+      metricName: 'AppErrors',
+      filterPattern: logs.FilterPattern.anyTerm(
+        'Uncaught exception',
+        'Unhandled promise rejection',
+        'API request failed',
+        'Payment notification failed',
+        'Password reset email delivery failed',
+        'Could not process recurring expenses',
+        'Shutdown timed out',
+      ),
+      metricValue: '1',
+      defaultValue: 0,
+    });
+    addAlarm('AppErrorsAlarm', {
+      alarmDescription: 'The API logged a crash or a failed request, email or background job. Check the container logs.',
+      metric: appErrors.metric({ statistic: 'Sum', period: fiveMinutes }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    addAlarm('UnitFailuresAlarm', {
+      alarmDescription: 'A summary email or the weekly OS patching failed on the host. Check `journalctl -u biz-summary-weekly -u biz-summary-monthly -u biz-patch`.',
+      metric: new cloudwatch.Metric({
+        namespace: hostMetricsNamespace,
+        metricName: 'UnitFailures',
+        statistic: 'Sum',
+        period: fiveMinutes,
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
     // The host reports the age of the last good backup every five minutes. A backup that stopped succeeding makes
     // the age grow past the threshold, and a host that stopped reporting at all leaves the data missing, which
     // counts as breaching, so one alarm covers both a failed backup and a silent host. The metric is only

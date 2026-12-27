@@ -1,6 +1,6 @@
 import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
-import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle, PageHeading, Hairline } from '@seferdesign/ui';
+import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle, PageHeading, Hairline } from '@seferdesign/ui';
 import { Paginator } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
@@ -34,7 +34,6 @@ export function ResourcePage({ title, description, data, error, columns, renderR
         <Empty>
           <EmptyHeader>
             <EmptyTitle>No records yet</EmptyTitle>
-            <EmptyDescription>This list will fill in as records are added to the ledger.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : renderRecords ? renderRecords(visibleRecords) : (

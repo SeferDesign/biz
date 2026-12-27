@@ -44,19 +44,24 @@ test('signed-in users can create, update, list, and delete API keys', async () =
   const login = await anonymous(app).post('/v1/auth/login').send({ email: user.email, password: 'example123' });
   const authorization = `Bearer ${login.body.access_token}`;
 
+  const firstKey = 'integration-key-000000000000000-0001';
+  const secondKey = 'integration-key-000000000000000-0002';
   assert.equal((await anonymous(app).get('/v1/auth/api-keys')).status, 401);
+  const short = await anonymous(app).post('/v1/auth/api-keys').set('Authorization', authorization).send({ label: 'Short', key: 'test' });
+  assert.equal(short.status, 400);
+  assert.match(short.body.error, /at least 32/);
   const created = await anonymous(app).post('/v1/auth/api-keys').set('Authorization', authorization).send({
     label: 'Integration Key',
-    key: 'integration-key-1'
+    key: firstKey
   });
   assert.equal(created.status, 201);
   assert.equal(created.body.label, 'Integration Key');
-  assert.equal(created.body.key, 'integration-key-1');
+  assert.equal(created.body.key, firstKey);
   assert.equal(created.body.last_used_at, null);
 
   const duplicate = await anonymous(app).post('/v1/auth/api-keys').set('Authorization', authorization).send({
     label: 'Duplicate',
-    key: 'integration-key-1'
+    key: firstKey
   });
   assert.equal(duplicate.status, 409);
 
@@ -65,19 +70,19 @@ test('signed-in users can create, update, list, and delete API keys', async () =
   assert.equal(listed.body.length, 1);
   // The value is shown once, when the key is created: the list carries a preview, and the store keeps only a digest.
   assert.equal(listed.body[0].key, undefined);
-  assert.equal(listed.body[0].key_preview, 'inte...ey-1');
-  assert.ok(!JSON.stringify(await store.getApiKeysByUser(user.id)).includes('integration-key-1'));
+  assert.equal(listed.body[0].key_preview, 'inte...0001');
+  assert.ok(!JSON.stringify(await store.getApiKeysByUser(user.id)).includes(firstKey));
 
   const updated = await anonymous(app)
     .patch(`/v1/auth/api-keys/${created.body.id}`)
     .set('Authorization', authorization)
-    .send({ label: 'Production Key', key: 'integration-key-2' });
+    .send({ label: 'Production Key', key: secondKey });
   assert.equal(updated.status, 200);
   assert.equal(updated.body.label, 'Production Key');
-  assert.equal(updated.body.key, 'integration-key-2');
+  assert.equal(updated.body.key, secondKey);
 
-  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', 'Bearer integration-key-1')).status, 401);
-  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', 'Bearer integration-key-2')).status, 200);
+  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', `Bearer ${firstKey}`)).status, 401);
+  assert.equal((await anonymous(app).get('/v1/invoices').set('Authorization', `Bearer ${secondKey}`)).status, 200);
 
   const removed = await anonymous(app)
     .delete(`/v1/auth/api-keys/${created.body.id}`)
@@ -172,6 +177,13 @@ test('legacy user credentials establish expiring API sessions and enforce OTP re
   assert.equal((await anonymous(restartedApp).get('/v1/auth/session').set('Cookie', sessionCookie.split(';')[0])).status, 200);
   assert.equal((await anonymous(app).get('/v1/auth/session').set('Authorization', `Bearer ${login.body.access_token}`)).status, 200);
   assert.equal((await anonymous(app).post('/v1/auth/login').send({ email: user.email, password: 'correct horse', otp_attempt: otp })).status, 401);
+  const step = Math.floor(Date.now() / 30_000);
+  const secret = 'JBSWY3DPEHPK3PXP';
+  const stored = { ...user, consumed_timestep: step };
+  // The consumed code and the one before it are refused; the next one is not, and is recorded as its own step.
+  assert.equal(validOtpTimestep(stored, generateTotpCode(secret, step * 30_000), otpKey, step * 30_000), null);
+  assert.equal(validOtpTimestep(stored, generateTotpCode(secret, (step - 1) * 30_000), otpKey, step * 30_000), null);
+  assert.equal(validOtpTimestep(stored, generateTotpCode(secret, (step + 1) * 30_000), otpKey, step * 30_000), step + 1);
 });
 
 test('seedUser creates the requested bcrypt account without replacing an existing account', async () => {
@@ -432,8 +444,9 @@ test('API keys carry a scope: read-only keys can read but not change anything, a
   const app = createApp({ store, apiAccessToken: TEST_API_ACCESS_TOKEN });
   const login = await anonymous(app).post('/v1/auth/login').send({ email: user.email, password: 'example123' });
   const session = { Authorization: `Bearer ${login.body.access_token}` };
-  const createKey = (body) => anonymous(app).post('/v1/auth/api-keys').set(session).send({ label: 'Key', ...body });
-  const withKey = (key) => ({ Authorization: `Bearer ${key}` });
+  const long = (key) => key.padEnd(32, '0');
+  const createKey = (body) => anonymous(app).post('/v1/auth/api-keys').set(session).send({ label: 'Key', ...body, key: long(body.key) });
+  const withKey = (key) => ({ Authorization: `Bearer ${long(key)}` });
 
   assert.equal((await createKey({ key: 'default-key' })).body.scope, 'read write');
   assert.equal((await createKey({ key: 'read-key', scope: 'read' })).body.scope, 'read');

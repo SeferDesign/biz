@@ -118,7 +118,7 @@ test('API authentication protects resources while preserving public and access-t
   const client = await store.getClient(1);
   const invoice = await store.getInvoice(1);
   client.access_token = 'client-link-token';
-  invoice.access_token = 'invoice-link-token';
+  Object.assign(invoice, { access_token: 'invoice-link-token', status: 'sent' });
 
   assert.equal((await anonymous(app).get('/v1/health')).status, 200);
   assert.equal((await anonymous(app).get('/v1/invoices')).status, 401);
@@ -159,6 +159,7 @@ test('API authentication protects resources while preserving public and access-t
   const clientLink = await anonymous(app).post('/v1/clients/1/access-token').set('Authorization', `Bearer ${TEST_API_ACCESS_TOKEN}`);
   assert.equal(clientLink.body.access_token, 'client-link-token');
   assert.equal((await anonymous(app).post('/v1/clients/999/access-token').set('Authorization', `Bearer ${TEST_API_ACCESS_TOKEN}`)).status, 404);
+  invoice.status = 'draft';
   const publicInvoices = await anonymous(app).get('/v1/clients/1/invoices?access_token=client-link-token');
   assert.deepEqual(publicInvoices.body.map((invoice) => invoice.id), [3]);
   assert.equal(publicInvoices.body[0].access_token, undefined);
@@ -197,4 +198,22 @@ test('the remote MCP endpoint only lists the read tools for a read-only API key 
   for (const name of ['log_time', 'update_client', 'update_invoice', 'email_invoice', 'create_expense']) assert.ok(!readOnly.includes(name), name);
   const full = await list('full-key');
   for (const name of ['log_time', 'update_client', 'update_invoice', 'mark_invoice_paid']) assert.ok(full.includes(name), name);
+});
+
+test('record links do not open, or take payment for, a draft invoice', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  const invoice = await store.getInvoice(1);
+  Object.assign(invoice, { access_token: 'invoice-link-token', status: 'draft', paid: false });
+  Object.assign(await store.getClient(invoice.client_id), { access_token: 'client-link-token' });
+
+  for (const token of ['invoice-link-token', 'client-link-token']) {
+    for (const path of ['', '/lines', '/pdf', '/payment-options']) {
+      assert.equal((await anonymous(app).get(`/v1/invoices/1${path}?access_token=${token}`)).status, 401, `${token} ${path}`);
+    }
+    assert.equal((await anonymous(app).post(`/v1/invoices/1/checkout?access_token=${token}`).send({})).status, 401);
+  }
+  assert.equal((await request(app).get('/v1/invoices/1')).status, 200);
+  invoice.status = 'sent';
+  assert.equal((await anonymous(app).get('/v1/invoices/1?access_token=client-link-token')).status, 200);
 });

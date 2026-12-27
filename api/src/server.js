@@ -5,8 +5,9 @@ import { MySqlStore } from './db/store.js';
 import { startRecurringExpenseWorker } from './jobs/recurring-expense-worker.js';
 import { startRecurringInvoiceWorker } from './jobs/recurring-invoice-worker.js';
 
-// Long enough for a request in flight to finish, shorter than the 10 seconds `docker stop` allows before it kills the process.
-const shutdownGraceMs = 8_000;
+// Long enough for a request or a scheduled send in flight to finish (a stalled mail server can hold one for about 50
+// seconds, see email/transport.js), shorter than the time a deploy allows before it kills the process (cdk/host/deploy.sh).
+const shutdownGraceMs = 60_000;
 
 // Applies any pending numbered schema migrations (see api/src/db/schema.js) before serving requests.
 await initializeSchema();

@@ -77,7 +77,7 @@ export function createMemoryStore() {
     },
     async getInvoiceAccess(id) {
       const invoice = snapshot.invoices.find((item) => item.id === Number(id));
-      return invoice ? { id: invoice.id, client_id: invoice.client_id, access_token: invoice.access_token } : undefined;
+      return invoice ? { id: invoice.id, client_id: invoice.client_id, access_token: invoice.access_token, status: invoice.status, paid: invoice.paid } : undefined;
     },
     async hasClient(id) {
       return snapshot.clients.some((item) => item.id === Number(id));
@@ -202,7 +202,7 @@ export function createMemoryStore() {
     async recordUserSignIn() {},
     async consumeUserOtp(id, timestep) {
       const user = users.find((item) => item.id === Number(id));
-      if (!user || Number(user.consumed_timestep) === timestep) return false;
+      if (!user || Number(user.consumed_timestep ?? 0) >= timestep) return false;
       user.consumed_timestep = timestep;
       return true;
     },
@@ -844,6 +844,10 @@ export function createMemoryStore() {
       Object.assign(entry, { deleted_at: new Date().toISOString(), updated_at: new Date().toISOString(), changed_at: new Date().toISOString() });
       return true;
     },
+    async hasClientBilling(clientId) {
+      return [snapshot.invoices, recurringInvoiceRules, invoiceTemplates]
+        .some((records) => records.some((record) => Number(record.client_id) === Number(clientId)));
+    },
     async hasClientTimeEntries(clientId) {
       return timeEntries.some((entry) => entry.client_id === Number(clientId) && !entry.deleted_at);
     },
@@ -1170,22 +1174,15 @@ export function createMemoryStore() {
       invoiceEmailSends.push(send);
       return send;
     },
-    async createInvoiceLine(invoiceId, input) {
-      const total = input.total ?? input.amount ?? null;
-      const line = {
-        id: Math.max(0, ...snapshot.lines.map((item) => item.id)) + 1,
-        invoice_id: invoiceId,
-        ...input,
-        total,
-        amount: total
-      };
-      snapshot.lines.push(line);
-      return line;
-    },
     async replaceInvoiceLines(invoiceId, inputs) {
       if (!snapshot.invoices.some((item) => item.id === Number(invoiceId))) return null;
       snapshot.lines = snapshot.lines.filter((line) => line.invoice_id !== Number(invoiceId));
-      return Promise.all(inputs.map((input) => this.createInvoiceLine(invoiceId, input)));
+      return inputs.map((input) => {
+        const total = input.total ?? input.amount ?? null;
+        const line = { id: Math.max(0, ...snapshot.lines.map((item) => item.id)) + 1, invoice_id: Number(invoiceId), ...input, total, amount: total };
+        snapshot.lines.push(line);
+        return line;
+      });
     },
     async updateInvoice(id, updates, fields = true) {
       const invoice = snapshot.invoices.find((item) => item.id === Number(id));

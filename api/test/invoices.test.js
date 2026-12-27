@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { companyInfo } from '@seferbiz/company';
 import { createApp } from '../src/routing/app.js';
 import { sendInvoiceEmail } from '../src/email/invoice-mailer.js';
+import { createInvoicePdf } from '../src/pdf/invoice-pdf.js';
+import { inflateSync } from 'node:zlib';
 import { businessDate } from '../src/date.js';
 import { createMemoryStore } from '../test-support/memory-store.js';
 import { TEST_API_ACCESS_TOKEN, request, createTestApp } from '../test-support/helpers.js';
@@ -313,8 +315,8 @@ test('invoices support validated CRUD and cascade line removal', async () => {
   });
   assert.equal(created.status, 201);
   assert.equal(created.body.status, 'sent');
-  const line = await request(app).post(`/v1/invoices/${created.body.id}/lines`).send({ description: 'Design', total: 750 });
-  assert.equal(line.status, 201);
+  const line = await request(app).put(`/v1/invoices/${created.body.id}/lines`).send([{ description: 'Design', total: 750 }]);
+  assert.equal(line.status, 200);
   assert.equal((await request(app).get(`/v1/invoices/${created.body.id}`)).body.description, 'Brand identity work');
   const updated = await request(app).patch(`/v1/invoices/${created.body.id}`).send({ status: 'paid', paiddate: '2025-04-12' });
   assert.equal(updated.body.status, 'paid');
@@ -414,4 +416,44 @@ test('invoice line totals are stored in whole cents', async () => {
   assert.equal(response.status, 201);
   const lines = (await request(app).get(`/v1/invoices/${response.body.id}/lines`)).body;
   assert.deepEqual(lines.map((line) => Number(line.total)), [16.67, 33.34]);
+});
+
+test('a draft being sent goes out as an unpaid invoice, through the one delivery path', async () => {
+  const store = createMemoryStore();
+  await store.updateInvoice(1, { status: 'draft', paid: false });
+  let pdf;
+  const app = createTestApp({ store, sendInvoiceEmail: async ({ invoice, client, lines }) => {
+    pdf = await createInvoicePdf({ invoice, client, lines });
+    return { recipient: 'billing@acme.com' };
+  } });
+
+  assert.equal((await request(app).post('/v1/invoices/1/email')).status, 200);
+  assert.equal((await request(app).get('/v1/invoices/1')).body.status, 'sent');
+  const text = pdfText(pdf);
+  assert.match(text, /Status: Unpaid/);
+  assert.doesNotMatch(text, /draft/i);
+});
+
+// The text of a pdfkit document: its page streams are deflated, with the text as hex strings.
+function pdfText(pdf) {
+  const streams = [...pdf.toString('latin1').matchAll(/stream\n([\s\S]*?)\nendstream/g)];
+  return streams.map(([, data]) => {
+    try {
+      return inflateSync(Buffer.from(data, 'latin1')).toString('latin1');
+    } catch {
+      return '';
+    }
+  }).join('').replace(/\[([^\]]*)\] TJ/g, (match, parts) => (
+    [...parts.matchAll(/<([0-9a-f]*)>/g)].map(([, hex]) => Buffer.from(hex, 'hex').toString('latin1')).join('')
+  ));
+}
+
+test('invoice emails show the amount in the invoice currency', async () => {
+  let message;
+  await sendInvoiceEmail({
+    invoice: { id: 10, client_id: 1, date: '2026-04-10', cost: 1250, currency: 'EUR' },
+    client: { name: 'Bright Studio', people: [{ name: 'A', email: 'a@bright.example', include_on_invoices: true }] },
+    lines: []
+  }, { async sendMail(value) { message = value; } });
+  assert.match(message.text, /Amount: €1,250\.00/);
 });

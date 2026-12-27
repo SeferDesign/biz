@@ -1,3 +1,4 @@
+import { expenseCategories } from '@seferbiz/company';
 import { settingOn } from './time-settings.js';
 
 export function clientFields(clients = [], currentClientId = null) {
@@ -32,11 +33,7 @@ export function clientFields(clients = [], currentClientId = null) {
 
 export const vendorFields = [
   { name: 'name', label: 'Vendor name', required: true },
-  { name: 'category', label: 'Category', type: 'select', options: [
-    'Software', 'Transporation', 'Web Service', 'Supplies', 'Business Service',
-    'Travel', 'Contractor', 'Meals and Entertainment', 'Education', 'Charity', 'Advertising', 'Insurance',
-    'Legal and Professional', 'Office', 'Utilities', 'Taxes and Licenses', 'Rent', 'Other'
-  ].map((category) => ({ value: category, label: category })) },
+  { name: 'category', label: 'Category', type: 'select', options: expenseCategories.map((category) => ({ value: category, label: category })) },
   { name: 'notes', label: 'Notes', type: 'textarea', wide: true }
 ];
 

@@ -216,3 +216,22 @@ test('a client groups its parent, children and their invoices for staff only', a
   assert.equal(withDrafts.body.length, 2);
   assert.equal((await request(app).get('/v1/clients/9999/family')).status, 404);
 });
+
+test('a client with invoices, recurring invoices or templates cannot be deleted', async () => {
+  const store = createMemoryStore();
+  const app = createTestApp({ store });
+  const create = async () => (await request(app).post('/v1/clients').send({ name: 'Billed Co' })).body.id;
+  const uses = [
+    (id) => store.createInvoice({ client_id: id, date: '2026-01-01', cost: 1 }),
+    (id) => store.createRecurringInvoiceRule({ client_id: id, name: 'Monthly' }),
+    (id) => store.createInvoiceTemplate({ client_id: id, name: 'Retainer', description: 'Work' })
+  ];
+  for (const use of uses) {
+    const id = await create();
+    await use(id);
+    const blocked = await request(app).delete(`/v1/clients/${id}`);
+    assert.equal(blocked.status, 409);
+    assert.match(blocked.body.error, /invoices/);
+    assert.equal((await request(app).get(`/v1/clients/${id}`)).status, 200);
+  }
+});

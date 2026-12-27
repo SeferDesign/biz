@@ -56,7 +56,7 @@ test('Stripe embedded checkout charges card fees, confirms payment, and accepts 
     publicAppUrl: 'https://biz.example.test',
     sendPaymentNotification: async () => {}
   });
-  (await store.getInvoice(1)).access_token = 'invoice-link-token';
+  Object.assign(await store.getInvoice(1), { access_token: 'invoice-link-token', status: 'sent' });
 
   const options = await anonymous(app).get('/v1/invoices/1/payment-options?access_token=invoice-link-token');
   assert.equal(options.status, 200);

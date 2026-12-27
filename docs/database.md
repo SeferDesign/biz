@@ -63,22 +63,6 @@ seeding requires both `ALLOW_PRODUCTION_SEED=true` and `SEED_USER_PASSWORD`.
 On an existing database, legacy user rows must be migrated before anyone can
 sign in; preserve the Devise `encrypted_password` and encrypted OTP fields.
 
-## Importing a legacy dump
-
-To import a legacy live Rails/PostgreSQL dump into local MySQL, run:
-
-```bash
-npm run local -- import-live /absolute/path/to/dump.sql.gz
-```
-
-This loads the dump into a temporary PostgreSQL container and then runs the
-reconciliation importer that maps data into the current MySQL schema.
-
-By default, imported users have OTP disabled and legacy OTP secrets cleared so
-you can sign in locally and re-enroll two-factor authentication with your local
-`OTP_SECRET_ENCRYPTION_KEY`. To keep imported OTP data, set
-`PRESERVE_IMPORTED_OTP=true` for that import run.
-
 ## Refreshing the screenshots
 
 The screenshots in `docs/screenshots/` come from the demo seed data. To regenerate them:

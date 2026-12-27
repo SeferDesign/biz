@@ -28,7 +28,8 @@ test('activity summary email includes paid, sent, and expense totals for the per
       invoices: [
         { date: '2025-04-01', paid: true, paiddate: '2025-04-05', cost: 125.5 },
         { date: '2025-03-29', paid: true, paiddate: '2025-04-02', cost: 50 },
-        { date: '2025-04-02', paid: false, cost: 75 }
+        { date: '2025-04-02', paid: false, cost: 75 },
+        { date: '2025-04-03', paid: false, status: 'draft', cost: 999 }
       ],
       expenses: [
         { date: '2025-04-03', cost: 20 },

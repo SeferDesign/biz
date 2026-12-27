@@ -1,5 +1,4 @@
-# Shared build definitions. Local and cloud compose files extend these so both
-# environments are produced from the same Dockerfile and build arguments.
+# Shared build definitions, extended by the local compose file, so it uses the same Dockerfile and build arguments as production.
 services:
   api-build-base:
     build:

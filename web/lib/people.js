@@ -46,3 +46,14 @@ export function peoplePayload(rows) {
     include_on_invoices: Boolean(person.include_on_invoices)
   }));
 }
+
+// Who an invoice email goes to, in order and without repeats (the same rule as api/src/people.js).
+export function invoiceRecipients(people) {
+  const emails = new Map();
+  for (const person of Array.isArray(people) ? people : []) {
+    if (!person?.include_on_invoices || !person.email) continue;
+    const key = person.email.toLowerCase();
+    if (!emails.has(key)) emails.set(key, person.email);
+  }
+  return [...emails.values()];
+}

@@ -31,6 +31,16 @@ export const clientsMethods = {
     return this.getClient(id);
   },
 
+  // Invoices, recurring invoices or templates that deleting the client would orphan or delete with it.
+  async hasClientBilling(id) {
+    const [rows] = await this.database.execute(
+      `SELECT EXISTS(SELECT 1 FROM invoices WHERE client_id = ?)
+         OR EXISTS(SELECT 1 FROM recurring_invoice_rules WHERE client_id = ?)
+         OR EXISTS(SELECT 1 FROM invoice_templates WHERE client_id = ?) AS used`, [id, id, id]
+    );
+    return Boolean(Number(rows[0].used));
+  },
+
   async deleteClient(id) {
     const [result] = await this.database.execute('DELETE FROM clients WHERE id = ?', [id]);
     return result.affectedRows > 0;

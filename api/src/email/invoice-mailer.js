@@ -1,5 +1,5 @@
 import { getSmtpTransporter } from './transport.js';
-import { createInvoicePdf } from '../pdf/invoice-pdf.js';
+import { createInvoicePdf, formatMoney } from '../pdf/invoice-pdf.js';
 import { invoiceRecipients } from '../people.js';
 import { companyEmailFrom, companyInfo, displayId, displayIdNumber, formatMailingAddress } from '@seferbiz/company';
 
@@ -15,7 +15,7 @@ export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
   if (!recipient) throw new Error('The client does not have a billing email address');
   const ownerContact = `${companyInfo.personMain.first_name} ${companyInfo.personMain.last_name} <${companyInfo.personMain.email}>`;
 
-  const total = Number(invoice.cost ?? invoice.total ?? 0).toFixed(2);
+  const total = formatMoney(invoice.cost ?? invoice.total, invoice.currency);
   const appUrl = process.env.PUBLIC_APP_URL?.replace(trailingSlashPattern, '');
   const invoiceDisplayId = displayId(client?.name, invoice.id);
   const invoiceDisplayNumber = displayIdNumber(invoice.id);
@@ -32,7 +32,7 @@ export async function sendInvoiceEmail({ invoice, client, lines }, transport) {
 		``,
 		`Invoice for ${client.name || 'Client'}`,
 		`ID: ${invoiceDisplayId}`,
-		`Amount: $${total}`,
+		`Amount: ${total}`,
 		`Status: ${invoice.paid ? 'PAID' : 'NOT PAID'}`,
     '',
 		`${companyInfo.legalEntity || 'N/A'}`,

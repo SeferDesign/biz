@@ -5,7 +5,7 @@ function invoiceNumber(id, clientName) {
   return displayId(clientName, id);
 }
 
-function formatMoney(value, currency) {
+export function formatMoney(value, currency) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).format(Number(value || 0));
 }
 
@@ -28,7 +28,7 @@ export function createInvoicePdf({ invoice, client, lines }) {
         .text(invoiceNumber(invoice.id, client?.name), margin, 96);
       document.font('Helvetica').fontSize(10).fillColor('#65736d')
         .text(`Issue date: ${invoice.date || '-'}`, margin, 112)
-        .text(`Status: ${invoice.status || (invoice.paid ? 'paid' : 'draft')}`, margin, 128)
+        .text(`Status: ${invoice.paid || invoice.status === 'paid' ? 'Paid' : 'Unpaid'}`, margin, 128)
         .text(`Payment terms: ${client.payment_terms || 'Net 15'}`, margin, 144);
 
       const billingDetails = [

@@ -26,7 +26,8 @@ function initialValue(field, initialValues) {
 }
 
 function lineRow(line) {
-  return { description: line.description || '', hours: line.hours ?? '', rate: line.rate ?? '', total: line.total ?? line.amount ?? '' };
+  // hourly and discount have no inputs; they are carried through so saving an edit keeps them.
+  return { description: line.description || '', hours: line.hours ?? '', rate: line.rate ?? '', total: line.total ?? line.amount ?? '', hourly: line.hourly, discount: line.discount };
 }
 
 export default function RecordForm({ title, description, fields, initialValues = {}, endpoint, method = 'POST', returnTo, createdRecordHref, submitLabel, submitOptions = [], scheduling = false, lineItemsEnabled = false, ruleLines = false, expandTemplates = true, initialLines = [], linesByClient, invoiceTemplates = [], emailEndpoint }) {
@@ -108,6 +109,8 @@ export default function RecordForm({ title, description, fields, initialValues =
           description: line.description.trim() || null,
           hours,
           rate,
+          hourly: line.hourly,
+          discount: line.discount,
           total: line.total !== '' ? roundMoney(Number(line.total)) : hours !== null && rate !== null ? roundMoney(hours * rate) : ruleLines ? null : 0
         };
       });
