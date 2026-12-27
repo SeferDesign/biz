@@ -434,7 +434,6 @@ nonisolated struct Triage: Decodable, Sendable {
         let dismissKey: String?
     }
 
-    let overdueAfterDays: Int
     let drafts: Group
     let overdue: Group
     let scheduled: [Scheduled]

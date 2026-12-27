@@ -542,7 +542,14 @@ export function createMemoryStore() {
           client_name: snapshot.clients.find((client) => Number(client.id) === Number(invoice.client_id))?.name
         }));
     },
-    async getInvoiceTriage({ overdueBefore, limit = 5, dismissed = {} }) {
+    async getInvoiceTriage({ today, limit = 5, dismissed = {} }) {
+      const isPastDue = (invoice) => {
+        if (!invoice.date) return false;
+        const terms = snapshot.clients.find((client) => Number(client.id) === Number(invoice.client_id))?.payment_terms;
+        const days = { 'Net 30': 30, 'Net 60': 60, 'Net 90': 90 }[terms] ?? 15;
+        const due = Date.parse(`${String(invoice.date).slice(0, 10)}T00:00:00Z`) + days * 86_400_000;
+        return due < Date.parse(`${today}T00:00:00Z`);
+      };
       const section = (predicate, hiddenIds = []) => {
         const open = snapshot.invoices.filter((invoice) => invoice.paid !== true && predicate(invoice));
         const matches = open.filter((invoice) => !hiddenIds.includes(invoice.id))
@@ -559,7 +566,7 @@ export function createMemoryStore() {
       };
       return {
         drafts: section((invoice) => invoice.status === 'draft' && !invoice.scheduled_date, dismissed.drafts),
-        overdue: section((invoice) => invoice.status === 'sent' && String(invoice.date || '9999') <= overdueBefore, dismissed.overdue)
+        overdue: section((invoice) => invoice.status === 'sent' && isPastDue(invoice), dismissed.overdue)
       };
     },
     async getDashboardSummary() {
