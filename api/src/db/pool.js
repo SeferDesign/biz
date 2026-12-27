@@ -21,6 +21,10 @@ export function createPool(connectionUrl) {
     connectTimeout: 10_000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10_000,
+    // MySQL forgets cached passwords when it restarts, and the first login after that has to send it again, encrypted with
+    // the server's key. mysql2 will not fetch that key over a plain connection unless told to; without this the API cannot
+    // start after a reboot. The database is reachable only on the host's private Docker network.
+    allowPublicKeyRetrieval: true,
     dateStrings: true,
     decimalNumbers: true
   });
