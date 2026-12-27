@@ -4,7 +4,21 @@ import SeferBrand
 import SDCUpdate
 #endif
 
+/// Starts Biz, or on the Mac only an empty application when it is there to host unit tests: no window and nothing that takes the keyboard.
 @main
+enum BizMain {
+    static func main() {
+        #if os(macOS)
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            NSApplication.shared.setActivationPolicy(.accessory)
+            NSApplication.shared.run()
+            return
+        }
+        #endif
+        SeferBizApp.main()
+    }
+}
+
 struct SeferBizApp: App {
     @State private var session = AppSession()
     @State private var router = AppRouter()
@@ -23,6 +37,7 @@ struct SeferBizApp: App {
         }
         .defaultSize(width: 1180, height: 780)
         .commands {
+            CommandGroup(replacing: .sidebar) { SidebarCommand().menuIcons() }
             // Biz > Check for Updates…, where sdc-update can be asked (see AppUpdater.biz).
             if AppUpdater.biz.canCheck {
                 CommandGroup(after: .appInfo) {

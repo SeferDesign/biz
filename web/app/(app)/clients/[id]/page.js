@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatMailingAddress } from '@seferbiz/company';
-import { DetailGrid, ResourcePage, StatusBadge } from '../../../../components/ResourcePage.js';
+import { DetailColumns, DetailGrid, ResourcePage, StatusBadge } from '../../../../components/ResourcePage.js';
 import NewButton from '../../../../components/NewButton.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
 import LinkPanel from '../../../../components/LinkPanel.js';
@@ -44,9 +44,9 @@ export default async function ClientDetailPage({ params, searchParams }) {
   }
   const outstandingBalance = [...outstandingByCurrency]
     .map(([currency, amount]) => formatMoney(amount, currency))
-    .join(' · ') || formatMoney(0);
+    .join(', ') || formatMoney(0);
   const paidByYear = paidInvoicesByYear(invoices);
-  const formatAmounts = (amounts) => amounts.map(([currency, amount]) => formatMoney(amount, currency)).join(' · ');
+  const formatAmounts = (amounts) => amounts.map(([currency, amount]) => formatMoney(amount, currency)).join(', ');
   const time = Array.isArray(timeResult.data) ? timeResult.data[0] : null;
   const openBillable = time?.open_billable_minutes ?? 0;
   const openUnbillable = time?.open_unbillable_minutes ?? 0;
@@ -61,7 +61,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
     </div>],
     ['Open unbillable time', <Link className="table-link" href={timeLink('status=open&billing=unbillable')} key="open-unbillable">{formatHours(openUnbillable)} h</Link>],
     ['Archived time', <Link className="table-link" href={timeLink('status=archived')} key="archived">
-      {formatHours(time?.archived_billable_minutes ?? 0)} h billable · {formatHours(time?.archived_unbillable_minutes ?? 0)} h unbillable
+      {formatHours(time?.archived_billable_minutes ?? 0)} h billable, {formatHours(time?.archived_unbillable_minutes ?? 0)} h unbillable
     </Link>],
     ['Time is billable', settingOn(client.time_billable) ? 'Yes' : 'No'],
     ['Archive time on invoices', settingOn(client.archive_time_on_invoice) ? 'Yes' : 'No']
@@ -76,7 +76,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
     person.name,
     <div key={index}>
       {person.email ? <a href={`mailto:${person.email}`}>{person.email}</a> : <span className="text-muted-foreground">No email</span>}
-      {person.include_on_invoices && person.email && <span className="font-normal text-muted-foreground"> · {index === firstIncluded ? 'invoice recipient' : 'copied on invoices'}</span>}
+      {person.include_on_invoices && person.email && <span className="block text-xs text-muted-foreground">{index === firstIncluded ? 'Invoice recipient' : 'Copied on invoices'}</span>}
     </div>
   ]);
   // The same groups as the edit form.
@@ -117,15 +117,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
           </>
         )}
       </PageHeading>
-      <DetailGrid hideHeading={Boolean(accessToken)} sections={sections} />
-      {!accessToken && <LinkPanel
-        title="Client portal link"
-        note="Anyone with this link can view this client’s invoices and balances"
-        noun="client portal link"
-        createPath={`/clients/${client.id}/access-token`}
-        linkPath={`/clients/${client.id}`}
-        initialAccessToken={client.access_token}
-      />}
+      <DetailColumns side={<DetailGrid aside sections={sections} />}>
       {!accessToken && !invoiceResult.error && paidByYear.rows.length > 0 && (
         <section className="detail-section">
           <div className="section-heading"><h2>By year</h2></div>
@@ -177,6 +169,15 @@ export default async function ClientDetailPage({ params, searchParams }) {
           />
         )}
       </section>
+      {!accessToken && <LinkPanel
+        title="Client portal link"
+        note="Anyone with this link can view this client’s invoices and balances"
+        noun="client portal link"
+        createPath={`/clients/${client.id}/access-token`}
+        linkPath={`/clients/${client.id}`}
+        initialAccessToken={client.access_token}
+      />}
+      </DetailColumns>
     </>
   );
 }

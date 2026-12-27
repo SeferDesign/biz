@@ -28,11 +28,13 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
   - Models and the API client are `nonisolated`; UI is main-actor by default.
 
 **Look (the brand package's, see [docs/apple.md](../docs/apple.md#look))**
-  - Set in SF Pro: calm and roomy, 14 pt text, 28 pt page titles, hairline dividers, capsule chips, one blue accent. It is `SeferBrand`
+  - Set in SF Pro, in the brand's calm style (its `guidelines/calm.md`): an inset sheet in the window's chrome, one quiet line per
+    record, no cards or chips, one blue accent. A page's title and buttons go through `.page(title) { PageAction… }`
+    (`UI/Page.swift`); the Mac has no system toolbar, so add no `.toolbar` items there (sheets' own are fine). It is `SeferBrand`
     (github.com/SeferDesign/brand), applied once with `.brandTheme(.biz)`: `Theme` only names its colors, fonts and sizes, so change a
     value in the brand's tokens, never in `Theme`. Use `Theme`, `Components` and `SeferUI` rather than new styling.
     A line between two parts of a page is `Hairline()` (SeferUI), never `Divider()` (which paints the system's separator as well and
-    comes out about twice as dark as the card borders). `brand accent biz --out SeferBiz/Assets.xcassets` writes `AccentColor`.
+    comes out about twice as dark as the brand's lines). `brand accent biz --out SeferBiz/Assets.xcassets` writes `AccentColor`.
   - Icons are Lucide's, as on the web: `Lucide("name")`, `Label("Title", icon: "name")`, `Button("Title", icon: "name")`
     (`SeferBrand`'s; `UI/Icon.swift` adds what it lacks), never an SF Symbol. A new icon goes in the list in `scripts/lucide.py`; run `make icons`.
   - Keep AppKit in `SeferBiz/Mac/` (or behind `#if os(macOS)`) and UIKit behind `#if !os(macOS)`; differences go in
@@ -44,7 +46,7 @@ Guide for working on the Apple app in this folder. See [docs/apple.md](../docs/a
     capture the window (`Mac/DebugSnapshots.swift`).
 
 **Accessibility:** aim for WCAG 2.1 AA: labels on charts (`accessibilityLabel`/`accessibilityChartDescriptor`), combined
-elements for rows, no colour-only status (statuses are text badges).
+elements for rows, no colour-only status (statuses are words).
 
 ## Development loop
 - Use the simulator as the default destination, not the real iPhone or `/Applications`. `apple/.env` selects it through

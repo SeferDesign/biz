@@ -163,7 +163,7 @@ export default async function YearDetailPage({ params, searchParams }) {
             <h2>Paid invoices</h2>
             <span className="section-note">
               {incomeResult.data?.total != null ? formatMoney(incomeResult.data.total) : emptyValue}
-              {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${year.id}/income/csv`} download>Download CSV</a>
+              <a className="inline-link ml-3" href={`${browserApiBaseUrl}/years/${year.id}/income/csv`} download>Download CSV</a>
             </span>
           </div>
           {incomeResult.error ? <Notice>{incomeResult.error}</Notice> : (
@@ -187,7 +187,7 @@ export default async function YearDetailPage({ params, searchParams }) {
             <h2>Expenses</h2>
             <span className="section-note">
               {expenseResult.data?.total != null ? formatMoney(expenseResult.data.total) : emptyValue}
-              {' · '}<a className="inline-link" href={`${browserApiBaseUrl}/years/${year.id}/expenses/csv`} download>Download CSV</a>
+              <a className="inline-link ml-3" href={`${browserApiBaseUrl}/years/${year.id}/expenses/csv`} download>Download CSV</a>
             </span>
           </div>
           {expenseResult.error ? <Notice>{expenseResult.error}</Notice> : (

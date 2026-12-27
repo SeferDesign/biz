@@ -9,38 +9,49 @@ struct YearsView: View {
     var body: some View {
         MasterDetail(emptyTitle: "Select a year", emptyImage: "calendar") { selection in
             Loaded(load: { api in try await api.get("/years") as [YearRecord] }) { years in
-                List(years.sorted { $0.year > $1.year }, selection: selection) { year in
-                    NavigationLink(value: Route.year(year.year)) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(String(year.year)).font(BrandFont.sized(16, .title3, weight: .semibold))
-                                Spacer()
-                                Text(Format.money(year.incomeTotal)).monospacedDigit().font(Theme.rowTitle)
-                            }
-                            HStack {
-                                Text("Goal \(Format.money(year.goalYear)) · \(Format.percent(year.taxrate)) tax")
-                                Spacer()
-                                Text("\(Format.money(year.expensesTotal)) expenses").monospacedDigit()
-                            }
-                            .font(Theme.tiny)
-                            .foregroundStyle(Theme.secondary)
-                        }
-                        .padding(.vertical, 2)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("New Year", icon: "plus") {
+                YearList(years: years.sorted { $0.year > $1.year }, selection: selection)
+                    .page("Years") {
+                        PageAction("New Year", icon: "plus") {
                             let latest = years.map(\.year).max() ?? (Calendar.current.component(.year, from: Date()) - 1)
                             creating = FormTarget(presetId: latest + 1)
                         }
                     }
-                }
             }
-            .navigationTitle("Years")
         }
         .sheet(item: $creating) { YearFormView(target: $0) }
+    }
+}
+
+private struct YearList: View {
+    @Environment(\.wideLayout) private var wide
+    let years: [YearRecord]
+    @Binding var selection: Route?
+
+    var body: some View {
+        if wide {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(years) { year in
+                        Button { selection = .year(year.year) } label: {
+                            row(year).lineRow(isSelected: selection == .year(year.year))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .listKeys(years.map { Route.year($0.year) }, selection: $selection) { selection = $0 }
+        } else {
+            List(years, selection: $selection) { year in
+                NavigationLink(value: Route.year(year.year)) { row(year) }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.canvas)
+            }
+            .quietList()
+        }
+    }
+
+    private func row(_ year: YearRecord) -> some View {
+        MoneyRow(primary: String(year.year), tertiary: "\(Format.money(year.expensesTotal)) expenses", amount: Format.money(year.incomeTotal))
     }
 }
 
@@ -64,14 +75,11 @@ struct YearDetailView: View {
             return try await YearBundle(year: record, income: income, expenses: expenses, vendors: vendors)
         }) { bundle in
             YearDetailContent(bundle: bundle)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.year) }
-                    }
+                .page(String(year)) {
+                    PageAction("Edit", icon: "pencil") { editing = FormTarget(record: bundle.year) }
                 }
         }
         .sheet(item: $editing) { YearFormView(target: $0) }
-        .navigationTitle(String(year))
         .inlineTitle()
     }
 }
@@ -96,13 +104,13 @@ private struct YearDetailContent: View {
 
         PageScroll {
             AdaptiveGrid(minimum: 150) {
-                StatCard(title: "Paid income", value: Format.money(record.incomeTotal), icon: "circle-arrow-down", tint: Theme.revenue)
-                StatCard(title: "Expenses", value: Format.money(record.expensesTotal), icon: "circle-arrow-up", tint: Theme.expenses)
-                StatCard(title: "Net income", value: Format.money(record.netIncome), icon: "equal", tint: Theme.info)
-                if let projected { StatCard(title: "Projected run rate", value: Format.money(projected), icon: "chart-line", tint: Theme.info) }
-                StatCard(title: "Tax rate", value: Format.percent(record.taxrate), icon: "percent", tint: Theme.warning)
-                StatCard(title: "Estimated tax", value: Format.money(record.taxOwed), icon: "landmark", tint: Theme.warning)
-                StatCard(title: "Annual goal", value: Format.money(record.goalYear), icon: "target", tint: Theme.goal)
+                StatCard(title: "Paid income", value: Format.money(record.incomeTotal), icon: "circle-arrow-down")
+                StatCard(title: "Expenses", value: Format.money(record.expensesTotal), icon: "circle-arrow-up")
+                StatCard(title: "Net income", value: Format.money(record.netIncome), icon: "equal")
+                if let projected { StatCard(title: "Projected run rate", value: Format.money(projected), icon: "chart-line") }
+                StatCard(title: "Tax rate", value: Format.percent(record.taxrate), icon: "percent")
+                StatCard(title: "Estimated tax", value: Format.money(record.taxOwed), icon: "landmark")
+                StatCard(title: "Annual goal", value: Format.money(record.goalYear), icon: "target")
             }
 
             SectionCard(title: "Taxes") {
@@ -118,7 +126,6 @@ private struct YearDetailContent: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        Hairline()
                     }
                 }
             }
@@ -165,25 +172,25 @@ private struct YearDetailContent: View {
                         ForEach(bundle.income.clients) { client in
                             NavigationLink(value: Route.client(client.id)) {
                                 MoneyRow(primary: client.name, secondary: "\(client.invoiceCount) invoices paid", amount: Format.money(client.total))
+                                    .frame(minHeight: BrandLayout.compactRowHeight)
                             }
                             .buttonStyle(.plain)
-                            Hairline()
                         }
                     }
                 }
             }
 
-            SectionCard(title: "Paid invoices", note: bundle.income.total.map { "\(Format.money($0)) · \(bundle.income.invoices.count) invoices" }) {
+            SectionCard(title: "Paid invoices", note: bundle.income.total.map { "\(Format.money($0)), \(bundle.income.invoices.count) invoices" }) {
                 let shown = showAllIncome ? bundle.income.invoices : Array(bundle.income.invoices.prefix(15))
                 rows {
                     ForEach(shown) { invoice in
                         NavigationLink(value: Route.invoice(invoice.id)) {
                             MoneyRow(primary: invoice.clientLabel, secondary: invoice.description?.nilIfBlank,
-                                     tertiary: "\(invoice.label) · paid \(Format.day(invoice.paiddate ?? invoice.date))",
+                                     tertiary: "paid \(Format.shortDay(invoice.paiddate ?? invoice.date))",
                                      amount: Format.money(invoice.amount, currency: invoice.currency))
+                                .frame(minHeight: BrandLayout.compactRowHeight)
                         }
                         .buttonStyle(.plain)
-                        Hairline()
                     }
                 }
                 if bundle.income.invoices.count > 15 {
@@ -191,17 +198,17 @@ private struct YearDetailContent: View {
                 }
             }
 
-            SectionCard(title: "Expenses", note: bundle.expenses.total.map { "\(Format.money($0)) · \(bundle.expenses.expenses.count) expenses" }) {
+            SectionCard(title: "Expenses", note: bundle.expenses.total.map { "\(Format.money($0)), \(bundle.expenses.expenses.count) expenses" }) {
                 let shown = showAllExpenses ? bundle.expenses.expenses : Array(bundle.expenses.expenses.prefix(15))
                 rows {
                     ForEach(shown) { expense in
                         NavigationLink(value: Route.expense(expense.id)) {
                             MoneyRow(primary: expense.name ?? Format.emptyValue, secondary: expense.account?.nilIfBlank,
-                                     tertiary: Format.day(expense.date), amount: Format.money(expense.cost),
+                                     tertiary: Format.shortDay(expense.date), amount: Format.money(expense.cost),
                                      badge: expense.planned ? "planned" : nil)
+                                .frame(minHeight: BrandLayout.compactRowHeight)
                         }
                         .buttonStyle(.plain)
-                        Hairline()
                     }
                 }
                 if bundle.expenses.expenses.count > 15 {
@@ -212,10 +219,7 @@ private struct YearDetailContent: View {
     }
 
     private func rows<Rows: View>(@ViewBuilder _ content: () -> Rows) -> some View {
-        LazyVStack(spacing: 0) { content() }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .cardSurface()
+        LazyVStack(alignment: .leading, spacing: 0) { content() }
     }
 }
 

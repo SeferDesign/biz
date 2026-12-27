@@ -4,7 +4,7 @@ import { Button } from '@seferdesign/ui';
 
 export default function NewButton({ href, label = 'New record', className = '' }) {
   return (
-    <Button asChild className={`new-button ${className}`}>
+    <Button asChild variant="ghost" className={`new-button ${className}`}>
       <Link href={href}>
         <Plus size={14} aria-hidden="true" />
         <span>{label}</span>

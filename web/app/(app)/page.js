@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Wallet, CalendarDays, CalendarFold } from 'lucide-react';
 import { ResourcePage, StatusBadge } from '../../components/ResourcePage.js';
 import InvoiceActions from '../../components/InvoiceActions.js';
 import Notice from '../../components/Notice.js';
@@ -9,8 +8,7 @@ import { financeBars, goalOutlines } from '../../components/charts/theme.js';
 import { emptyValue, formatMoney, formatTableDate, invoiceDisplayStatus } from '../../lib/api.js';
 import { getApiData } from '../../lib/api-server.js';
 import { annualRunRate, monthlyGoal, trailingMonths } from '../../lib/chart-data.js';
-import { iconColors } from '../../lib/icon-colors.js';
-import { Badge, Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@seferdesign/ui';
+import { Card, MetaText, Properties, Property } from '@seferdesign/ui';
 
 export default async function Home() {
   const summaryResult = await getApiData('/dashboard');
@@ -49,7 +47,6 @@ export default async function Home() {
 			goal: monthGoal > 0 ? monthGoal : Number(yearRecord?.goal_year || 0) / 12,
 			revenue: Number(monthlyRevenue[monthKey] || 0),
 			expenses: Number(monthlyExpenses[monthKey] || 0),
-			icon: CalendarFold
 		},
     {
       label: String(currentYear),
@@ -58,7 +55,6 @@ export default async function Home() {
       revenue: yearRevenue,
       expenses: Number(summary.yearExpenses || 0),
       runRate: summaryResult.error ? null : annualRunRate(summary.yearRevenueToDate, currentYear, new Date(summary.asOf)),
-			icon: CalendarDays
     }
   ].map((row) => ({
     ...row,
@@ -74,51 +70,24 @@ export default async function Home() {
       <TriageCard triage={summary.triage} />
 
       <section className="overview-finance" aria-label="Receivables and current period finances">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Card className="min-w-0 md:col-span-2 xl:col-span-1">
-            <CardHeader className="relative p-4 pb-3">
-              <CardDescription className="flex items-center gap-2"><Wallet className="size-4 text-warning" aria-hidden="true" />Receivable</CardDescription>
-              <CardTitle className="w-full text-end text-2xl font-semibold tabular-nums">{formatMoney(summary.openInvoices?.total)}</CardTitle>
-              <Badge variant={Number(summary.openInvoices?.count) > 0 ? 'warning' : 'secondary'} className="absolute right-4 top-4">
-                {summary.openInvoices?.count || 0} {Number(summary.openInvoices?.count) === 1 ? 'invoice' : 'invoices'}
-              </Badge>
-            </CardHeader>
-            <CardFooter className="flex-col items-start gap-1 px-4 pb-4 pt-0 text-sm md:flex-row md:items-center md:justify-between">
-              <p className="font-medium">Outstanding balance</p>
-              <p className="text-muted-foreground">Across all open invoices</p>
-            </CardFooter>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Card data-panel className="min-w-0 p-4">
+            <p className="text-[13px] font-semibold">Receivable</p>
+            <p className="text-2xl font-semibold tabular-nums">{formatMoney(summary.openInvoices?.total)}</p>
+            <MetaText>{summary.openInvoices?.count || 0} open {Number(summary.openInvoices?.count) === 1 ? 'invoice' : 'invoices'}</MetaText>
           </Card>
           {financialRows.map((row) => (
-            <Card key={row.label} className="min-w-0">
-              <CardHeader className="relative p-4 pb-3">
-                <CardDescription className="flex items-center gap-2">
-                  <row.icon className={`size-4 ${iconColors.years}`} aria-hidden="true" />
-                  {row.href ? <Link className="inline-link" href={row.href}>{row.label}</Link> : row.label}
-                </CardDescription>
-                <div className="space-y-1 text-end">
-                  <CardTitle className="text-2xl font-semibold tabular-nums">{formatMoney(row.revenue)}</CardTitle>
-                  {row.runRate != null && (
-                    <p className="text-xs text-muted-foreground">
-                      Projected: <span className="tabular-nums">{formatMoney(row.runRate)}</span>
-                    </p>
-                  )}
-                </div>
-                <Badge variant={row.goalProgress === null ? 'secondary' : row.goalProgress >= 100 ? 'success' : 'info'} className="absolute right-4 top-4">
-                  {row.goalProgress === null ? 'No goal' : `${row.goalProgress}% of goal`}
-                </Badge>
-              </CardHeader>
-              <CardFooter className="flex-col items-start gap-1 px-4 pb-4 pt-0 text-sm">
-                <p className="flex w-full items-center justify-between gap-2 text-muted-foreground">
-                  <span>Expenses</span>
-                  <span className="font-mono tabular-nums text-end">{formatMoney(row.expenses)}</span>
-                </p>
-                <p className="flex w-full items-center justify-between gap-2 font-medium">
-                  <span>Net</span>
-                  <span className={`font-mono tabular-nums text-end ${row.net < 0 ? 'amount-negative' : 'amount-positive'}`}>
-                    {formatMoney(row.net)}
-                  </span>
-                </p>
-              </CardFooter>
+            <Card data-panel key={row.label} className="min-w-0 p-4">
+              <p className="flex items-baseline gap-2 text-[13px] font-semibold">
+                {row.href ? <Link className="inline-link" href={row.href}>{row.label}</Link> : row.label}
+                <MetaText>{row.goalProgress === null ? 'No goal' : `${row.goalProgress}% of goal`}</MetaText>
+              </p>
+              <p className="text-2xl font-semibold tabular-nums">{formatMoney(row.revenue)}</p>
+              <Properties className="max-w-56">
+                {row.runRate != null && <Property label="Projected"><span className="block text-end tabular-nums">{formatMoney(row.runRate)}</span></Property>}
+                <Property label="Expenses"><span className="block text-end tabular-nums">{formatMoney(row.expenses)}</span></Property>
+                <Property label="Net"><span className={`block text-end tabular-nums ${row.net < 0 ? 'amount-negative' : 'amount-positive'}`}>{formatMoney(row.net)}</span></Property>
+              </Properties>
             </Card>
           ))}
         </div>

@@ -95,7 +95,7 @@ private struct SectionScreen: View {
         case .overview:
             NavigationStack {
                 OverviewView()
-                    .navigationDestination(for: Route.self) { RouteScreen(route: $0) }
+                    .pageDestinations()
             }
         case .clients: ClientsView().environment(\.appSection, .clients)
         case .invoices: InvoicesView().environment(\.appSection, .invoices)
@@ -103,7 +103,7 @@ private struct SectionScreen: View {
         case .vendors: VendorsView().environment(\.appSection, .vendors)
         case .expenses: ExpensesView().environment(\.appSection, .expenses)
         case .years: YearsView().environment(\.appSection, .years)
-        case .settings: NavigationStack { SettingsView() }
+        case .settings: NavigationStack { SettingsView().page("Settings") }
         }
     }
 }
@@ -143,20 +143,65 @@ struct MainTabs: View {
 /// The wide layout: the sidebar of sections and the open section beside it.
 private struct SidebarWindow: View {
     @Environment(AppRouter.self) private var router
+    #if os(macOS)
+    @AppStorage(MacSidebar.hiddenKey) private var sidebarHidden = false
+    #endif
 
     var body: some View {
-        NavigationSplitView {
-            Sidebar()
-                .navigationSplitViewColumnWidth(min: 190, ideal: 224, max: 280)
-        } detail: {
-            SectionScreen(section: router.section)
-                .background(Theme.canvas)
+        Group {
+            #if os(macOS)
+            // No line between the two: the sidebar lies on the window's chrome and the page is the sheet inset in it. There is no
+            // system toolbar (see `WindowButtons`).
+            HStack(spacing: 0) {
+                if !sidebarHidden {
+                    // Under the window's buttons.
+                    Sidebar().padding(.top, 49).background(Theme.chrome).frame(width: BrandLayout.navWidth)
+                }
+                page
+                    .environment(\.brandSheetLeading, sidebarHidden ? BrandLayout.sheetInset : 0)
+                    .environment(\.showSidebarButton, sidebarHidden ? { sidebarHidden = false } : nil)
+            }
+            .ignoresSafeArea(edges: .top)
+            .background(WindowButtons(drop: sidebarHidden ? BrandLayout.sheetInset : 0))
+            .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .frame(minWidth: 960, minHeight: 560)
+            #else
+            NavigationSplitView {
+                Sidebar()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: BrandLayout.navWidth, max: 300)
+            } detail: {
+                page
+            }
+            #endif
         }
-        #if os(macOS)
-        .frame(minWidth: 960, minHeight: 560)
-        #endif
+        .background(Theme.chrome.ignoresSafeArea())
+        .environment(\.wideLayout, true)
+        .calmLook()
+    }
+
+    private var page: some View {
+        ContentSheet {
+            SectionScreen(section: router.section)
+                .id(router.section)
+        }
     }
 }
+
+#if os(macOS)
+enum MacSidebar {
+    static let hiddenKey = "sidebarHidden"
+}
+
+/// View > Hide Sidebar (⌘B).
+struct SidebarCommand: View {
+    @AppStorage(MacSidebar.hiddenKey) private var hidden = false
+
+    var body: some View {
+        Button(hidden ? "Show Sidebar" : "Hide Sidebar", icon: "panel-left") { hidden.toggle() }.keyboardShortcut("b")
+    }
+}
+#endif
 
 private struct Sidebar: View {
     @Environment(AppSession.self) private var session
@@ -172,8 +217,7 @@ private struct Sidebar: View {
                     ForEach(records, id: \.self) { item($0) }
                 }
             }
-            Hairline()
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 item(.settings)
                 if let email = session.email {
                     Text(email).font(Theme.tiny).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
@@ -183,9 +227,9 @@ private struct Sidebar: View {
                 UpdateStatusLine(.biz)
                 #endif
             }
-            .padding(8)
+            .padding(SidebarMetrics.calmPadding)
         }
-        .background(Theme.sidebar)
+        .background(Theme.chrome.ignoresSafeArea())
         #if os(macOS)
         .focusable(false)
         .focusEffectDisabled()

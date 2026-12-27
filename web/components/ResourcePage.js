@@ -1,10 +1,10 @@
 import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
-import { Badge, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyHeader, EmptyTitle, Card, CardContent, CardHeader, CardTitle, PageHeading, Hairline } from '@seferdesign/ui';
+import { MetaText, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyHeader, EmptyTitle, PageHeading, ListSection, Properties, Property } from '@seferdesign/ui';
 import { Paginator } from './ui/pagination.js';
 const whitespacePattern = /\s+/;
 
-export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page', scrollToTop = true }) {
+export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, filters, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page', scrollToTop = true }) {
   const records = Array.isArray(data) ? data : [];
   const pageCount = Math.max(1, Math.ceil((total ?? records.length) / recordsPerPage));
   const currentPage = Math.min(page, pageCount);
@@ -25,6 +25,7 @@ export function ResourcePage({ title, description, data, error, columns, renderR
           {actionHref && <NewButton href={actionHref} label={actionLabel || 'New record'} />}
         </PageHeading>
       )}
+      {filters}
       {error ? (
         <Alert variant="destructive">
           <AlertTitle>Data unavailable</AlertTitle>
@@ -68,60 +69,36 @@ export function ResourcePage({ title, description, data, error, columns, renderR
   );
 }
 
+// A status is quiet text; red is for what is late or failed.
 export function StatusBadge({ status }) {
   const value = String(status || 'draft').toLowerCase();
-  const variant = {
-    paid: 'success',
-    actual: 'secondary',
-    planned: 'warning',
-    succeeded: 'success',
-    sent: 'info',
-    scheduled: 'info',
-    due: 'warning',
-    processing: 'info',
-    submitted: 'info',
-    overdue: 'danger',
-    failed: 'danger'
-  }[value] || 'secondary';
-  return <Badge variant={variant}>{value}</Badge>;
+  return <MetaText danger={value === 'overdue' || value === 'failed'}>{value}</MetaText>;
 }
 
-// items is one flat grid. sections ({ title, items }) groups it under headings, like the sections of the edit form;
-// a section with no items is left out.
-export function DetailGrid({ items, sections, children, hideHeading = false }) {
-  const grid = (list) => (
-    <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-      {list.map(([label, value]) => (
-        <div className="min-w-0 space-y-1" key={label}>
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="break-words text-sm font-medium">{value == null || value === '' ? emptyValue : value}</dd>
-        </div>
-      ))}
-    </dl>
+// A record's facts as label and value pairs, no card. sections ({ title, items }) groups them under headings, like the sections of the
+// edit form; a section with no items is left out. `aside` stacks them one to a line, for a side column.
+export function DetailGrid({ items, sections, children, aside = false }) {
+  const list = (entries) => (
+    <Properties className={aside ? undefined : 'sm:grid-cols-[repeat(2,auto_minmax(0,1fr))] xl:grid-cols-[repeat(3,auto_minmax(0,1fr))]'}>
+      {entries.map(([label, value]) => <Property key={label} label={label}>{value == null || value === '' ? emptyValue : value}</Property>)}
+    </Properties>
   );
   return (
-    <Card>
-      {!hideHeading && (
-        <>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-          </CardHeader>
-          <Hairline />
-        </>
-      )}
-      <CardContent className="pt-6">
-        {sections ? (
-          <div className="grid gap-8">
-            {sections.filter((section) => section.items.length > 0).map((section) => (
-              <section aria-label={section.title} key={section.title}>
-                <h3 className="mb-4 border-b border-border pb-2 text-base font-semibold leading-none">{section.title}</h3>
-                {grid(section.items)}
-              </section>
-            ))}
-          </div>
-        ) : grid(items)}
-      </CardContent>
+    <div className="grid min-w-0 content-start gap-6">
+      {sections ? sections.filter((section) => section.items.length > 0).map((section) => (
+        <ListSection title={section.title} aria-label={section.title} key={section.title} className="[&>div]:px-0 [&>div]:pb-2">{list(section.items)}</ListSection>
+      )) : list(items)}
       {children}
-    </Card>
+    </div>
+  );
+}
+
+// A page about one record: the work at the left, what the record is at the right (above the work where there is no room beside it).
+export function DetailColumns({ side, children }) {
+  return (
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="order-first min-w-0 lg:order-last">{side}</div>
+      <div className="min-w-0 [&>:first-child]:mt-0">{children}</div>
+    </div>
   );
 }

@@ -6,27 +6,15 @@ struct ClientsView: View {
 
     var body: some View {
         MasterDetail(emptyTitle: "Select a client", emptyImage: "users") { selection in
-            PagedList<Client, EmptyView, _>(path: "/clients", emptyTitle: "No clients yet", selection: selection, header: { _ in EmptyView() }) { client in
-                NavigationLink(value: Route.client(client.id)) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(client.displayName).font(Theme.rowTitle)
-                        if let contact = client.contactName { Text(contact).font(Theme.small).foregroundStyle(Theme.secondary) }
-                        HStack {
-                            Text(client.billingEmail ?? Format.emptyValue)
-                            Spacer()
-                            if let rate = client.currentrate, rate > 0 { Text("\(Format.money(rate))/h").monospacedDigit() }
-                        }
-                        .font(Theme.tiny)
-                        .foregroundStyle(Theme.secondary)
-                    }
-                    .padding(.vertical, 2)
-                }
+            PagedList<Client, EmptyView, _>(path: "/clients", emptyTitle: "No clients yet", selection: selection, header: { _ in EmptyView() }, route: { .client($0.id) }) { client in
+                MoneyRow(
+                    primary: client.displayName,
+                    secondary: client.contactName,
+                    amount: (client.currentrate ?? 0) > 0 ? "\(Format.money(client.currentrate))/h" : ""
+                )
             }
-            .navigationTitle("Clients")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New Client", icon: "plus") { creating = FormTarget() }
-                }
+            .page("Clients") {
+                PageAction("New Client", icon: "plus") { creating = FormTarget() }
             }
         }
         .sheet(item: $creating) { ClientFormView(target: $0) }
@@ -55,16 +43,10 @@ struct ClientDetailView: View {
             return try await ClientBundle(client: client, allClients: clients, invoices: invoices, time: time.first)
         }) { bundle in
             ClientDetailContent(bundle: bundle)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.client) }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("New Invoice", icon: "file-plus") { invoicing = FormTarget(presetId: id) }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Log Time", icon: "clock-plus") { logging = TimeEntryFormTarget(clientId: id) }
-                    }
+                .page(bundle.client.displayName) {
+                    PageAction("Edit", icon: "pencil") { editing = FormTarget(record: bundle.client) }
+                    PageAction("New Invoice", icon: "file-plus") { invoicing = FormTarget(presetId: id) }
+                    PageAction("Log Time", icon: "clock-plus") { logging = TimeEntryFormTarget(clientId: id) }
                 }
         }
         .sheet(item: $logging) { TimeEntryFormView(target: $0) }
@@ -91,24 +73,24 @@ private struct ClientDetailContent: View {
         for invoice in invoices where invoice.status != "draft" && !invoice.isPaid {
             totals[invoice.currency ?? "USD", default: 0] += invoice.amount
         }
-        return totals.isEmpty ? Format.money(0) : totals.sorted { $0.key < $1.key }.map { Format.money($0.value, currency: $0.key) }.joined(separator: " · ")
+        return totals.isEmpty ? Format.money(0) : totals.sorted { $0.key < $1.key }.map { Format.money($0.value, currency: $0.key) }.joined(separator: ", ")
     }
 
     var body: some View {
         DetailForm {
             Section("Main info") {
                 if let parent {
-                    LabeledContent("Parent") { NavigationLink(parent.displayName, value: Route.client(parent.id)) }
+                    LabeledContent("Parent") { NavigationLink(parent.displayName, value: Route.client(parent.id)).foregroundStyle(Theme.accent) }
                 }
                 if !children.isEmpty {
                     ForEach(children) { child in
-                        LabeledContent("Child organization") { NavigationLink(child.displayName, value: Route.client(child.id)) }
+                        LabeledContent("Child organization") { NavigationLink(child.displayName, value: Route.client(child.id)).foregroundStyle(Theme.accent) }
                     }
                 }
                 let recipient = (client.people ?? []).firstIndex { $0.includeOnInvoices && $0.email?.nilIfBlank != nil }
                 ForEach(Array((client.people ?? []).enumerated()), id: \.offset) { index, person in
                     LabeledContent(person.name) {
-                        VStack(alignment: .trailing) {
+                        VStack(alignment: .leading) {
                             if let email = person.email?.nilIfBlank { Text(email).textSelection(.enabled) }
                             if person.includeOnInvoices && person.email?.nilIfBlank != nil {
                                 Text(index == recipient ? "Invoice recipient" : "Copied on invoices").font(Theme.tiny).foregroundStyle(Theme.secondary)
@@ -135,9 +117,9 @@ private struct ClientDetailContent: View {
                     let rate = client.currentrate ?? 0
                     let openHours = Double(Format.hours(time.openBillableMinutes)) ?? 0
                     DetailLine(label: "Open billable time", value: "\(Format.hours(time.openBillableMinutes)) h"
-                               + (rate > 0 && time.openBillableMinutes > 0 ? " · \(Format.money(openHours * rate)) at \(Format.money(rate))/h" : ""))
+                               + (rate > 0 && time.openBillableMinutes > 0 ? ", \(Format.money(openHours * rate)) at \(Format.money(rate))/h" : ""))
                     DetailLine(label: "Open unbillable time", value: "\(Format.hours(time.openUnbillableMinutes)) h")
-                    DetailLine(label: "Archived time", value: "\(Format.hours(time.archivedBillableMinutes)) h billable · \(Format.hours(time.archivedUnbillableMinutes)) h unbillable")
+                    DetailLine(label: "Archived time", value: "\(Format.hours(time.archivedBillableMinutes)) h billable, \(Format.hours(time.archivedUnbillableMinutes)) h unbillable")
                     DetailLine(label: "Time is billable", value: client.timeBillable?.isOn == true ? "Yes" : "No")
                     DetailLine(label: "Archive time on invoices", value: client.archiveTimeOnInvoice?.isOn == true ? "Yes" : "No")
                 }
@@ -158,7 +140,6 @@ private struct ClientDetailContent: View {
                 }
             }
         }
-        .navigationTitle(client.displayName)
     }
 }
 
@@ -168,7 +149,7 @@ private struct PaidYearRow: View {
 
     var body: some View {
         LabeledContent {
-            Text(row.amounts.sorted { $0.key < $1.key }.map { Format.money($0.value, currency: $0.key) }.joined(separator: " · ")).monospacedDigit()
+            Text(row.amounts.sorted { $0.key < $1.key }.map { Format.money($0.value, currency: $0.key) }.joined(separator: ", ")).monospacedDigit()
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.year)

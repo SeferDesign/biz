@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import { emptyValue, formatMoney, formatTableDate, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
-import { Button } from '@seferdesign/ui';
-import { ButtonGroup } from '../../../components/ui/button-group.js';
+import Segments from '../../../components/Segments.js';
 
 export const metadata = { title: 'Expenses' };
 
@@ -15,19 +14,23 @@ export default async function ExpensesPage({ searchParams }) {
   if (filter) query.set(filter, 'true');
   const expenseResult = await getApiData(`/expenses?${query}`);
 
+  const filterBar = (
+    <nav className="filter-row" aria-label="Expense date filter">
+      <Segments label="Expense filters" options={[
+        { label: 'Recent', href: '/expenses', current: !filter },
+        { label: 'Past', href: '/expenses?inactive=true', current: filter === 'inactive' },
+        { label: 'Upcoming', href: '/expenses?future=true', current: filter === 'future' },
+        { label: 'Recurring', href: '/expenses/recurring' },
+        { label: 'Spreadsheet', href: '/expenses/bulk' }
+      ]} />
+    </nav>
+  );
+
   return (
     <>
-      <nav className="filter-row" aria-label="Expense date filter">
-        <ButtonGroup aria-label="Expense filters">
-          <Button asChild size="sm" variant={!filter ? 'default' : 'outline'}><Link href="/expenses" aria-current={!filter ? 'page' : undefined}>Recent</Link></Button>
-          <Button asChild size="sm" variant={filter === 'inactive' ? 'default' : 'outline'}><Link href="/expenses?inactive=true" aria-current={filter === 'inactive' ? 'page' : undefined}>Past</Link></Button>
-          <Button asChild size="sm" variant={filter === 'future' ? 'default' : 'outline'}><Link href="/expenses?future=true" aria-current={filter === 'future' ? 'page' : undefined}>Upcoming</Link></Button>
-          <Button asChild size="sm" variant="outline"><Link href="/expenses/recurring">Recurring</Link></Button>
-          <Button asChild size="sm" variant="outline"><Link href="/expenses/bulk">Spreadsheet</Link></Button>
-        </ButtonGroup>
-      </nav>
       <ResourcePage
         title="Expenses"
+        filters={filterBar}
         data={expenseResult.data?.items}
         total={expenseResult.data?.total}
         error={expenseResult.error}

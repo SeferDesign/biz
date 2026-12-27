@@ -222,7 +222,7 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
             <h2>Existing expenses</h2>
             <p className="section-note">Edit rows, then save your changes together.</p>
           </div>
-          <span className="section-note">{visibleExpenses.length} shown · {expenses.length} total</span>
+          <span className="section-note">{visibleExpenses.length} shown of {expenses.length}</span>
         </div>
         {expenses.length ? (
           <SpreadsheetTable includeId variant="existing">

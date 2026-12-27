@@ -39,7 +39,6 @@ struct SettingsView: View {
             .listRowBackground(Theme.raised)
         }
         .pageForm()
-        .navigationTitle("Settings")
         .confirmationDialog("Sign out of Biz?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { session.signOut() }
         }

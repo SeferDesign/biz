@@ -6,21 +6,16 @@ struct VendorsView: View {
 
     var body: some View {
         MasterDetail(emptyTitle: "Select a vendor", emptyImage: "building-2") { selection in
-            PagedList<Vendor, EmptyView, _>(path: "/vendors", emptyTitle: "No vendors yet", selection: selection, header: { _ in EmptyView() }) { vendor in
-                NavigationLink(value: Route.vendor(vendor.id)) {
-                    MoneyRow(
-                        primary: vendor.name,
-                        secondary: vendor.category?.nilIfBlank,
-                        tertiary: "\(vendor.expenseCount ?? 0) expense records",
-                        amount: Format.money(vendor.expenseTotal)
-                    )
-                }
+            PagedList<Vendor, EmptyView, _>(path: "/vendors", emptyTitle: "No vendors yet", selection: selection, header: { _ in EmptyView() }, route: { .vendor($0.id) }) { vendor in
+                MoneyRow(
+                    primary: vendor.name,
+                    secondary: vendor.category?.nilIfBlank,
+                    tertiary: "\(vendor.expenseCount ?? 0) records",
+                    amount: Format.money(vendor.expenseTotal)
+                )
             }
-            .navigationTitle("Vendors")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New Vendor", icon: "plus") { creating = FormTarget() }
-                }
+            .page("Vendors") {
+                PageAction("New Vendor", icon: "plus") { creating = FormTarget() }
             }
         }
         .sheet(item: $creating) { VendorFormView(target: $0) }
@@ -61,14 +56,9 @@ struct VendorDetailView: View {
                     }
                 }
             }
-            .navigationTitle(bundle.vendor.name)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Edit", icon: "pencil") { editing = FormTarget(record: bundle.vendor) }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New Expense", icon: "plus") { addingExpense = FormTarget(presetId: bundle.vendor.id) }
-                }
+            .page(bundle.vendor.name) {
+                PageAction("Edit", icon: "pencil") { editing = FormTarget(record: bundle.vendor) }
+                PageAction("New Expense", icon: "plus") { addingExpense = FormTarget(presetId: bundle.vendor.id) }
             }
         }
         .sheet(item: $editing) { VendorFormView(target: $0) }

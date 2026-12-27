@@ -1,5 +1,6 @@
 import SwiftUI
 import SeferBrand
+import SeferUI
 
 enum ExpenseFilter: String, CaseIterable, Identifiable {
     case recent = "Recent", past = "Past", upcoming = "Upcoming"
@@ -21,31 +22,21 @@ struct ExpensesView: View {
     var body: some View {
         MasterDetail(emptyTitle: "Select an expense", emptyImage: "receipt-text") { selection in
             PagedList<Expense, _, _>(path: "/expenses", query: filter.query, emptyTitle: "No \(filter.rawValue.lowercased()) expenses", selection: selection, header: { _ in
-                Section {
-                    Button { creating = FormTarget() } label: { Label("New Expense", menuIcon: "circle-plus") }
-                    Picker("Show", selection: $filter) {
-                        ForEach(ExpenseFilter.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-            }) { expense in
-                NavigationLink(value: Route.expense(expense.id)) {
-                    MoneyRow(
-                        primary: expense.name ?? Format.emptyValue,
-                        secondary: [expense.vendorName?.nilIfBlank, expense.account?.nilIfBlank].compactMap { $0 }.joined(separator: " · ").nilIfBlank,
-                        tertiary: Format.day(expense.date),
-                        amount: Format.money(expense.cost),
-                        badge: filter == .upcoming && expense.planned ? "planned" : nil
-                    )
-                }
+                CalmSegments(selection: $filter, options: ExpenseFilter.allCases.map { (value: $0, title: $0.rawValue) })
+                    .filterRow()
+            }, route: { .expense($0.id) }) { expense in
+                MoneyRow(
+                    primary: expense.name ?? Format.emptyValue,
+                    secondary: expense.vendorName?.nilIfBlank,
+                    tertiary: Format.shortDay(expense.date),
+                    amount: Format.money(expense.cost),
+                    badge: filter == .upcoming && expense.planned ? "planned" : nil
+                )
             }
-            .navigationTitle("Expenses")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("More", icon: "ellipsis") {
-                        Button("Recurring expenses", icon: "repeat") { selection.wrappedValue = .recurringExpenses }
-                    }
+            .page("Expenses") {
+                PageAction("New Expense", icon: "plus") { creating = FormTarget() }
+                PageMenu {
+                    Button("Recurring expenses", icon: "repeat") { selection.wrappedValue = .recurringExpenses }
                 }
             }
         }
@@ -84,18 +75,15 @@ struct ExpenseDetailView: View {
                     LabeledContent("Cost") { Text(Format.money(expense.cost)).monospacedDigit().fontWeight(.semibold) }
                     LabeledContent("Status") { if expense.planned { StatusBadge(status: "planned") } else { Text("Actual") } }
                     LabeledContent("Vendor") {
-                        if let vendor = bundle.vendor { NavigationLink(vendor.name, value: Route.vendor(vendor.id)) } else { Text(Format.emptyValue) }
+                        if let vendor = bundle.vendor { NavigationLink(vendor.name, value: Route.vendor(vendor.id)).foregroundStyle(Theme.accent) } else { Text(Format.emptyValue) }
                     }
                     DetailLine(label: "Account", value: expense.account)
                     DetailLine(label: "Date", value: Format.day(expense.date))
                     DetailLine(label: "Notes", value: expense.notes)
                 }
             }
-            .navigationTitle(expense.name ?? "Expense")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Edit", icon: "pencil") { editing = FormTarget(record: expense) }
-                }
+            .page(expense.name ?? "Expense") {
+                PageAction("Edit", icon: "pencil") { editing = FormTarget(record: expense) }
             }
         }
         .sheet(item: $editing) { ExpenseFormView(target: $0) }
@@ -119,7 +107,7 @@ struct RecurringExpensesView: View {
                         Button { editing = FormTarget(record: rule) } label: {
                             MoneyRow(
                                 primary: rule.name,
-                                secondary: [rule.vendorId.flatMap { vendors[$0] }, rule.frequency].compactMap { $0 }.joined(separator: " · "),
+                                secondary: [rule.vendorId.flatMap { vendors[$0] }, rule.frequency].compactMap { $0 }.joined(separator: ", "),
                                 tertiary: rule.nextDate == nil ? "Ended" : "Next \(Format.day(rule.nextDate))",
                                 amount: Format.money(rule.cost),
                                 badge: rule.isActive ? "active" : "paused"
@@ -136,14 +124,12 @@ struct RecurringExpensesView: View {
                     .padding(.vertical, 2)
                 }
             }
+            .quietList()
         }
-        .navigationTitle("Recurring expenses")
+        .page("Recurring expenses") {
+            PageAction("New Recurring Expense", icon: "plus") { editing = FormTarget() }
+        }
         .inlineTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("New Recurring Expense", icon: "plus") { editing = FormTarget() }
-            }
-        }
         .sheet(item: $editing) { RecurringExpenseFormView(target: $0) }
     }
 }

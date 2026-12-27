@@ -17,7 +17,8 @@ enum Theme {
     static let onAccent = biz.primaryForeground
 
     static let canvas = biz.background
-    static let sidebar = biz.sidebar
+    /// What the page's sheet and the sidebar lie on.
+    static let chrome = biz.chrome
     static let raised = biz.raised
     static let hover = biz.hover
     static let selected = biz.selected

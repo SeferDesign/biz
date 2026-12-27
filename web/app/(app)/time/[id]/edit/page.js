@@ -17,6 +17,6 @@ export default async function EditTimeEntryPage({ params }) {
   if (entryResult.status === 404) notFound();
   if (entryResult.error) return <Notice title="Time entry unavailable">{entryResult.error}</Notice>;
   const entry = entryResult.data;
-  const label = entry.client_name ? `${entry.client_name} · ${entry.date}` : `Time entry #${entry.id}`;
+  const label = entry.client_name ? `${entry.client_name}, ${entry.date}` : `Time entry #${entry.id}`;
   return <><BreadcrumbLabel label={label} /><RecordForm title="Edit time entry" description="Update the client, date, time spent, or description." fields={timeEntryFields(clientResult.data || [])} initialValues={entry} endpoint={`${browserApiBaseUrl}/time-entries/${entry.id}`} method="PATCH" returnTo={`/time/${entry.id}`} submitLabel="Save Changes" /></>;
 }

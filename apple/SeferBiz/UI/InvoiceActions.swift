@@ -1,5 +1,6 @@
 import SwiftUI
 import SeferBrand
+import SeferUI
 
 /// Send a draft by email, or mark an invoice paid, as the web app's invoice buttons do.
 struct InvoiceActionsSection: View {
@@ -23,21 +24,22 @@ struct InvoiceActionsSection: View {
 
     var body: some View {
         if canSend || canMarkPaid {
-            Section("Actions") {
-                if canSend {
-                    Button {
-                        confirmSend = true
-                    } label: {
-                        HStack {
-                            Label("Send Invoice", menuIcon: "send")
-                            if isSending { Spacer(); ProgressView() }
+            Section {
+                HStack(spacing: 8) {
+                    if canSend {
+                        Button {
+                            confirmSend = true
+                        } label: {
+                            if isSending { ProgressView().controlSize(.small) } else { Label("Send Invoice", menuIcon: "send") }
                         }
-                    }
-                    .disabled(isSending)
-                }
-                if canMarkPaid {
-                    Button { showPaid = true } label: { Label("Mark as Paid", menuIcon: "circle-check") }
+                        .buttonStyle(.borderedProminent)
                         .disabled(isSending)
+                    }
+                    if canMarkPaid {
+                        Button { showPaid = true } label: { Label("Mark as Paid", menuIcon: "circle-check") }
+                            .buttonStyle(.quiet)
+                            .disabled(isSending)
+                    }
                 }
             }
             .confirmationDialog("Email invoice \(invoice.label)?", isPresented: $confirmSend, titleVisibility: .visible) {
@@ -97,7 +99,7 @@ private struct MarkPaidSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Invoice") { Text("\(invoice.label) · \(Format.money(invoice.amount, currency: invoice.currency))") }
+                    LabeledContent("Invoice") { Text("\(invoice.label), \(Format.money(invoice.amount, currency: invoice.currency))") }
                     DatePicker("Paid on", selection: $paidDate, displayedComponents: .date)
                     Picker("Payment method", selection: $method) {
                         Text("Not set").tag("")

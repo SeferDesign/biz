@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FileDown } from 'lucide-react';
 import { displayId, formatMailingAddress } from '@seferbiz/company';
-import { DetailGrid, ResourcePage, StatusBadge } from '../../../../components/ResourcePage.js';
+import { DetailColumns, DetailGrid, ResourcePage, StatusBadge } from '../../../../components/ResourcePage.js';
 import ResourceActions from '../../../../components/ResourceActions.js';
 import InvoiceActions from '../../../../components/InvoiceActions.js';
 import InvoiceEmailPanel from '../../../../components/InvoiceEmailPanel.js';
@@ -12,7 +12,6 @@ import Notice from '../../../../components/Notice.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, PageHeading, Hairline } from '@seferdesign/ui';
 import { emptyValue, browserApiBaseUrl, formatDate, formatDateTime, formatMoney, invoiceStatus, parsePage, invoiceDisplayStatus } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
-import { iconColors } from '../../../../lib/icon-colors.js';
 import BreadcrumbLabel from '../../../../components/BreadcrumbLabel.js';
 
 export const metadata = { title: 'Invoice Details' };
@@ -115,17 +114,18 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={invoiceDisplayStatus(invoice)} />
-            <Button asChild variant="outline"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className={`size-4 ${iconColors.invoices}`} aria-hidden="true" />Download PDF</a></Button>
+            <Button asChild variant="outline"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className="size-4" aria-hidden="true" />Download PDF</a></Button>
           </div>
         </header>
       ) : (
         <PageHeading title={`Invoice #${invoice.id}`}>
             <InvoiceActions key={`${invoice.id}-${invoiceStatus(invoice)}`} invoice={invoice} lines={lines} linesAvailable={!lineResult.error} />
-            <Button asChild variant="outline"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className={`size-4 ${iconColors.invoices}`} aria-hidden="true" />Download PDF</a></Button>
+            <Button asChild variant="ghost"><a href={`${browserApiBaseUrl}/invoices/${invoice.id}/pdf${accessTokenQuery}`}><FileDown className="size-4" aria-hidden="true" />Download PDF</a></Button>
             <ResourceActions editHref={`/invoices/${invoice.id}/edit`} deleteEndpoint={`${browserApiBaseUrl}/invoices/${invoice.id}`} returnTo="/invoices" label="invoice" />
         </PageHeading>
       )}
       {accessToken ? (
+        <>
         <Card>
           <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
             <CardDescription>{isPaid ? 'Amount paid' : 'Amount due'}</CardDescription>
@@ -152,14 +152,6 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           </CardContent>
           {itemizedServicesContent}
         </Card>
-      ) : (
-        <DetailGrid items={detailItems}>
-          {invoice.description && (
-            <CardContent><p className="invoice-description">{invoice.description}</p></CardContent>
-          )}
-          {itemizedServicesContent}
-        </DetailGrid>
-      )}
       {!accessToken && payments.length > 0 && (
         <section className="detail-section">
           <div className="section-heading"><h2>Online payments</h2><span className="section-note">{payments.length} via Stripe</span></div>
@@ -196,7 +188,50 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           <Button asChild variant="link" size="sm"><Link href="/payments">View all payment options</Link></Button>
         </div>
       )}
-      {!accessToken && <LinkPanel
+        </>
+      ) : (
+        <DetailColumns side={<DetailGrid aside items={detailItems} />}>
+          <section>
+            {invoice.description && <p className="invoice-description mb-4 text-sm">{invoice.description}</p>}
+            <div className="min-w-0 overflow-x-auto">{lineItemsContent}</div>
+          </section>
+      {payments.length > 0 && (
+        <section className="detail-section">
+          <div className="section-heading"><h2>Online payments</h2><span className="section-note">{payments.length} via Stripe</span></div>
+          <div className="table-wrap">
+            <Table className="data-table">
+              <TableHeader><TableRow><TableHead className="date-cell">Submitted</TableHead><TableHead>Method</TableHead><TableHead>Status</TableHead><TableHead className="date-cell">Completed</TableHead><TableHead className="numeric-cell">Amount</TableHead></TableRow></TableHeader>
+              <TableBody>
+                {payments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell className="primary-cell date-cell">{formatDateTime(payment.submitted_at)}</TableCell>
+                    <TableCell>{payment.method === 'us_bank_account' ? 'ACH' : payment.method === 'card' ? 'Card' : payment.method || emptyValue}</TableCell>
+                    <TableCell><StatusBadge status={payment.status} />{payment.failure_message && <span className="section-note"> {payment.failure_message}</span>}</TableCell>
+                    <TableCell className="date-cell">{formatDateTime(payment.completed_at)}</TableCell>
+                    <TableCell className="numeric-cell">{formatMoney(payment.amount, payment.currency)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      )}
+      {paymentOptions?.enabled && paymentStatus !== 'processing' && (
+        <InvoicePayment
+          invoiceId={invoice.id}
+          accessToken={accessToken}
+          methods={paymentOptions.methods}
+          amount={Number(invoice.cost ?? invoice.total ?? 0)}
+          currency={paymentOptions.currency}
+        />
+      )}
+      {accessToken && !isPaid && (
+        <div className="flex flex-col gap-2 rounded-md bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">Prefer a different payment method?</p>
+          <Button asChild variant="link" size="sm"><Link href="/payments">View all payment options</Link></Button>
+        </div>
+      )}
+      {<LinkPanel
         title="Client link"
         note="Anyone with this link can view and pay this invoice"
         noun="client invoice link"
@@ -204,7 +239,9 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
         linkPath={`/invoices/${invoice.id}`}
         initialAccessToken={invoice.access_token}
       />}
-      {!accessToken && <InvoiceEmailPanel invoice={invoice} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />}
+      {<InvoiceEmailPanel invoice={invoice} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />}
+        </DetailColumns>
+      )}
     </>
   );
 }

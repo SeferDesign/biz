@@ -1,6 +1,7 @@
 import QuickLook
 import SwiftUI
 import SeferBrand
+import SeferUI
 
 enum InvoiceFilter: String, CaseIterable, Identifiable {
     case recent = "Recent", past = "Past", upcoming = "Upcoming"
@@ -31,7 +32,7 @@ struct InvoiceRow: View {
         MoneyRow(
             primary: showClient ? invoice.clientLabel : invoice.label,
             secondary: invoice.description?.nilIfBlank,
-            tertiary: (showClient ? "\(invoice.label) · " : "") + Format.day(invoice.date),
+            tertiary: Format.shortDay(invoice.date),
             amount: Format.money(invoice.amount, currency: invoice.currency),
             badge: invoice.displayStatus
         )
@@ -46,30 +47,21 @@ struct InvoicesView: View {
     var body: some View {
         MasterDetail(emptyTitle: "Select an invoice", emptyImage: "file-text") { selection in
             PagedList<Invoice, _, _>(path: "/invoices", query: filter.query.merging(statusFilter.query) { $1 }, emptyTitle: "No \(statusFilter == .all ? "" : statusFilter.rawValue.lowercased() + " ")\(filter.rawValue.lowercased()) invoices", selection: selection, header: { _ in
-                Section {
-                    Button { creating = FormTarget() } label: { Label("New Invoice", menuIcon: "circle-plus") }
-                    Picker("Show", selection: $filter) {
-                        ForEach(InvoiceFilter.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    Picker("Status", selection: $statusFilter) {
-                        ForEach(InvoiceStatusFilter.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    if filter == .upcoming && statusFilter == .all { ScheduledRulesSection() }
+                HStack {
+                    CalmSegments(selection: $filter, options: InvoiceFilter.allCases.map { (value: $0, title: $0.rawValue) })
+                    Spacer(minLength: 8)
+                    FilterChoice(label: "Status", anyTitle: "Any status", selection: $statusFilter)
                 }
-            }) { invoice in
-                NavigationLink(value: Route.invoice(invoice.id)) { InvoiceRow(invoice: invoice) }
+                .filterRow()
+                if filter == .upcoming && statusFilter == .all { ScheduledRulesSection() }
+            }, route: { .invoice($0.id) }) { invoice in
+                InvoiceRow(invoice: invoice)
             }
-            .navigationTitle("Invoices")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("More", icon: "ellipsis") {
-                        Button("Recurring invoices", icon: "repeat") { selection.wrappedValue = .recurringInvoices }
-                        Button("Templates", icon: "list-plus") { selection.wrappedValue = .templates }
-                    }
+            .page("Invoices") {
+                PageAction("New Invoice", icon: "plus") { creating = FormTarget() }
+                PageMenu {
+                    Button("Recurring invoices", icon: "repeat") { selection.wrappedValue = .recurringInvoices }
+                    Button("Templates", icon: "list-plus") { selection.wrappedValue = .templates }
                 }
             }
         }
@@ -86,7 +78,7 @@ private struct ScheduledRulesSection: View {
     var body: some View {
         Group {
             if !rules.isEmpty {
-                Text("Scheduled by recurring rules").font(Theme.tiny.weight(.semibold)).foregroundStyle(Theme.secondary)
+                Text("Scheduled by recurring rules").font(Theme.tiny.weight(.medium)).foregroundStyle(Theme.tertiary).filterRow()
                 ForEach(rules) { rule in
                     let client = rule.clientId.flatMap { clients[$0] }
                     MoneyRow(
@@ -96,6 +88,7 @@ private struct ScheduledRulesSection: View {
                         amount: Format.money(estimate(rule, client: client), currency: rule.currency),
                         badge: rule.delivery == "send" ? "scheduled to send" : "scheduled draft"
                     )
+                    .filterRow()
                 }
             }
         }
@@ -147,25 +140,13 @@ struct InvoiceDetailView: View {
             return try await InvoiceBundle(invoice: invoice, lines: lines, client: client, payments: payments, emails: emails)
         }) { bundle in
             InvoiceDetailContent(bundle: bundle)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Edit", icon: "pencil") { editing = FormTarget(record: InvoiceEditing(invoice: bundle.invoice, lines: bundle.lines)) }
-                    }
+                .page("Invoice #\(id)") {
+                    PageAction("PDF", icon: "file-down", isBusy: isLoadingPDF) { Task { await loadPDF() } }
+                    PageAction("Edit", icon: "pencil") { editing = FormTarget(record: InvoiceEditing(invoice: bundle.invoice, lines: bundle.lines)) }
                 }
         }
         .sheet(item: $editing) { InvoiceFormView(target: $0) }
-        .navigationTitle("Invoice #\(id)")
         .inlineTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await loadPDF() }
-                } label: {
-                    if isLoadingPDF { ProgressView() } else { Label("PDF", menuIcon: "file-down") }
-                }
-                .disabled(isLoadingPDF)
-            }
-        }
         .quickLookPreview($pdfURL)
         .alert("Couldn’t open the PDF", isPresented: Binding(get: { pdfError != nil }, set: { if !$0 { pdfError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -201,7 +182,7 @@ private struct InvoiceDetailContent: View {
                 LabeledContent("Status") { StatusBadge(status: invoice.displayStatus) }
                 LabeledContent("Client") {
                     if let clientId = invoice.clientId {
-                        NavigationLink(bundle.client?.displayName ?? invoice.clientLabel, value: Route.client(clientId))
+                        NavigationLink(bundle.client?.displayName ?? invoice.clientLabel, value: Route.client(clientId)).foregroundStyle(Theme.accent)
                     } else {
                         Text(Format.emptyValue)
                     }
@@ -233,7 +214,7 @@ private struct InvoiceDetailContent: View {
                 }
             }
             if !bundle.payments.isEmpty {
-                Section("Online payments · \(bundle.payments.count) via Stripe") {
+                Section("Online payments (\(bundle.payments.count) via Stripe)") {
                     ForEach(bundle.payments) { payment in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -242,7 +223,7 @@ private struct InvoiceDetailContent: View {
                                 Spacer()
                                 Text(Format.money(payment.amount, currency: payment.currency)).monospacedDigit()
                             }
-                            Text("Submitted \(Format.dateTime(payment.submittedAt))" + (payment.completedAt == nil ? "" : " · completed \(Format.dateTime(payment.completedAt))"))
+                            Text("Submitted \(Format.dateTime(payment.submittedAt))" + (payment.completedAt == nil ? "" : ", completed \(Format.dateTime(payment.completedAt))"))
                                 .font(Theme.tiny).foregroundStyle(Theme.secondary)
                             if let failure = payment.failureMessage?.nilIfBlank { Text(failure).font(Theme.tiny).foregroundStyle(Theme.danger) }
                         }
@@ -285,7 +266,7 @@ struct RecurringInvoicesView: View {
                                 }
                                 Text(rule.clientId.flatMap { clients[$0]?.displayName } ?? Format.emptyValue).font(Theme.small)
                                 Text(rule.schedule).font(Theme.tiny).foregroundStyle(Theme.secondary)
-                                Text("\(rule.delivery == "send" ? "Create and send" : "Draft") · \(rule.archiveTime?.isOn == true ? "archives logged time" : "leaves time open") · next run \(Format.day(rule.nextDate))")
+                                Text("\(rule.delivery == "send" ? "Create and send" : "Draft"), \(rule.archiveTime?.isOn == true ? "archives logged time" : "leaves time open"), next run \(Format.day(rule.nextDate))")
                                     .font(Theme.tiny).foregroundStyle(Theme.secondary)
                                 if let error = rule.lastError?.nilIfBlank { Text(error).font(Theme.tiny).foregroundStyle(Theme.danger) }
                             }
@@ -303,14 +284,12 @@ struct RecurringInvoicesView: View {
                     .padding(.vertical, 2)
                 }
             }
+            .quietList()
         }
-        .navigationTitle("Recurring invoices")
+        .page("Recurring invoices") {
+            PageAction("New Recurring Invoice", icon: "plus") { editing = FormTarget() }
+        }
         .inlineTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("New Recurring Invoice", icon: "plus") { editing = FormTarget() }
-            }
-        }
         .sheet(item: $editing) { RecurringInvoiceFormView(target: $0) }
     }
 }
@@ -337,14 +316,12 @@ struct TemplatesView: View {
                     }
                 }
             }
+            .quietList()
         }
-        .navigationTitle("Invoice templates")
+        .page("Invoice templates") {
+            PageAction("New Template", icon: "plus") { editing = FormTarget() }
+        }
         .inlineTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("New Template", icon: "plus") { editing = FormTarget() }
-            }
-        }
         .sheet(item: $editing) { TemplateFormView(target: $0) }
     }
 

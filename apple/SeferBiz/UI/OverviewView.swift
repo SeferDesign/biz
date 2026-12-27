@@ -12,7 +12,7 @@ struct OverviewView: View {
                 RecentInvoices(invoices: summary.recentInvoices)
             }
         }
-        .navigationTitle("Overview")
+        .page("Overview")
     }
 }
 
@@ -40,21 +40,21 @@ private struct TriageCard: View {
                     .padding(10)
                     .background(Theme.dangerSoft, in: .rect(cornerRadius: BrandLayout.radius))
                 }
-                AdaptiveGrid(minimum: 300) {
-                    group("Drafts to send", icon: "file-pen", tint: Theme.warning, count: triage.drafts.count, total: triage.drafts.total) {
+                AdaptiveGrid(minimum: 360) {
+                    group("Drafts to send", icon: "file-pen", count: triage.drafts.count, total: triage.drafts.total) {
                         ForEach(triage.drafts.items.prefix(maxRows)) { item in
-                            invoiceRow(item, secondary: "\(item.label) · \(Format.day(item.date))")
+                            invoiceRow(item, secondary: "\(item.label), \(Format.shortDay(item.date))")
                         }
                         more(triage.drafts.count)
                     }
                     group("Overdue", icon: "triangle-alert", tint: Theme.danger,
                           count: triage.overdue.count, total: triage.overdue.total) {
                         ForEach(triage.overdue.items.prefix(maxRows)) { item in
-                            invoiceRow(item, secondary: "\(item.label) · \(item.daysOld ?? 0) days old")
+                            invoiceRow(item, secondary: "\(item.daysOld ?? 0) days old")
                         }
                         more(triage.overdue.count)
                     }
-                    group("Upcoming", icon: "calendar-clock", tint: Theme.info, count: triage.scheduledCount, total: nil) {
+                    group("Upcoming", icon: "calendar-clock", count: triage.scheduledCount, total: nil) {
                         ForEach(triage.scheduled.prefix(maxRows)) { item in scheduledRow(item) }
                         more(triage.scheduledCount)
                     }
@@ -106,14 +106,14 @@ private struct TriageCard: View {
     }
 
     @ViewBuilder
-    private func group<Rows: View>(_ title: String, icon: String, tint: Color, count: Int, total: Double?, @ViewBuilder rows: () -> Rows) -> some View {
+    private func group<Rows: View>(_ title: String, icon: String, tint: Color = Theme.secondary, count: Int, total: Double?, @ViewBuilder rows: () -> Rows) -> some View {
         if count > 0 {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label(title, icon: icon).font(Theme.small.weight(.semibold)).foregroundStyle(tint)
+                    Label { Text(title) } icon: { Lucide(icon, size: 14).foregroundStyle(tint) }
+                        .font(Theme.small.weight(.medium)).foregroundStyle(Theme.secondary)
                     Spacer()
-                    Text("\(count)").font(Theme.tiny.weight(.medium)).padding(.horizontal, 8).padding(.vertical, 2)
-                        .overlay(Capsule().strokeBorder(Theme.divider, lineWidth: 1))
+                    Text("\(count)").font(Theme.tiny).foregroundStyle(Theme.tertiary)
                 }
                 if let total { Text("\(Format.money(total)) total").font(Theme.tiny).foregroundStyle(Theme.secondary) }
                 rows()
@@ -138,7 +138,7 @@ private struct TriageCard: View {
     private func scheduledRow(_ item: Triage.Scheduled) -> some View {
         let content = MoneyRow(
             primary: item.clientName ?? item.name ?? "Scheduled",
-            secondary: "\(Format.day(item.date))\(item.time.map { " \(Format.clock($0))" } ?? "") · \(item.delivery == "send" ? "sends automatically" : "draft")",
+            secondary: "\(Format.shortDay(item.date))\(item.time.map { " \(Format.clock($0))" } ?? ""), \(item.delivery == "send" ? "sends automatically" : "draft")",
             amount: Format.money(item.amount, currency: item.currency)
         )
         return HStack(alignment: .top) {
@@ -169,10 +169,11 @@ private struct FinanceCards: View {
 
     var body: some View {
         AdaptiveGrid(minimum: 300) {
-            StatCard(title: "Receivable", value: Format.money(summary.openInvoices?.total), icon: "wallet", tint: Theme.warning,
+            StatCard(title: "Receivable", value: Format.money(summary.openInvoices?.total), icon: "wallet",
                      badge: nil) {
                 CardLine(label: "Outstanding balance", value: "\(summary.openInvoices?.count ?? 0) \(summary.openInvoices?.count == 1 ? "invoice" : "invoices")")
             }
+            .padding(.horizontal, 14).padding(.vertical, 8).cardSurface()
             periodCard(
                 title: Format.monthName(month),
                 icon: "calendar",
@@ -197,7 +198,7 @@ private struct FinanceCards: View {
     @ViewBuilder
     private func periodCard(title: String, icon: String, revenue: Double, expenses: Double, goal: Double?, projected: Double?, route: Route?) -> some View {
         let progress = (goal ?? 0) > 0 ? Int((revenue / goal! * 100).rounded()) : nil
-        let card = StatCard(title: title, value: Format.money(revenue), icon: icon, tint: Theme.info,
+        let card = StatCard(title: title, value: Format.money(revenue), icon: icon,
                             badge: progress.map { "\($0)% of goal" } ?? "no goal") {
             VStack(spacing: 6) {
                 if let projected { CardLine(label: "Projected", value: Format.money(projected)) }
@@ -205,6 +206,7 @@ private struct FinanceCards: View {
                 CardLine(label: "Net", value: Format.money(revenue - expenses), valueColor: revenue - expenses < 0 ? Theme.danger : Theme.success, bold: true)
             }
         }
+        .padding(.horizontal, 14).padding(.vertical, 8).cardSurface()
         if let route {
             NavigationLink(value: route) { card }.buttonStyle(.plain)
         } else {
@@ -242,14 +244,10 @@ private struct RecentInvoices: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(invoices) { invoice in
-                        RouteLink(route: .invoice(invoice.id)) { InvoiceRow(invoice: invoice) }
+                        RouteLink(route: .invoice(invoice.id)) { InvoiceRow(invoice: invoice).frame(minHeight: BrandLayout.compactRowHeight) }
                             .buttonStyle(.plain)
-                        if invoice.id != invoices.last?.id { Hairline() }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .cardSurface()
             }
         }
     }
