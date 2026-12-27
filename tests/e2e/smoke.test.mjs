@@ -298,7 +298,7 @@ describe('API key scopes', () => {
   test('a read-only key can be created, can read, cannot write, and can be deleted', async () => {
     const { context, page } = await openSignedIn('/settings/account/api-keys');
     try {
-      const key = `e2e_${randomBytes(12).toString('hex')}`;
+      const key = `e2e_${randomBytes(16).toString('hex')}`;
       await page.getByLabel('Label', { exact: true }).fill('E2E read-only key');
       await page.getByLabel('Key', { exact: true }).fill(key);
       await page.locator('select[name="scope"]').selectOption('read');
