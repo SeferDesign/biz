@@ -231,7 +231,7 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           <Button asChild variant="link" size="sm"><Link href="/payments">View all payment options</Link></Button>
         </div>
       )}
-      {<LinkPanel
+      {invoiceStatus(invoice) !== 'draft' && <LinkPanel
         title="Client link"
         note="Anyone with this link can view and pay this invoice"
         noun="client invoice link"
