@@ -195,14 +195,14 @@ export default async function InvoiceDetailPage({ params, searchParams }) {
           </div>
         </section>
       )}
-      <LinkPanel
+      {invoiceStatus(invoice) !== 'draft' && <LinkPanel
         title="Client link"
         note="Anyone with this link can view and pay this invoice"
         noun="client invoice link"
         createPath={`/invoices/${invoice.id}/access-token`}
         linkPath={`/invoices/${invoice.id}`}
         initialAccessToken={invoice.access_token}
-      />
+      />}
       <InvoiceEmailPanel invoice={invoice} initialSends={emailSendsResult.data || []} historyError={emailSendsResult.error} />
         </DetailColumns>
       )}
