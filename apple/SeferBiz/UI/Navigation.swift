@@ -100,7 +100,6 @@ struct MasterDetail<Master: View>: View {
                 .frame(minWidth: 300, idealWidth: 380, maxWidth: 440)
             detail(selection)
                 .frame(minWidth: 400, maxWidth: .infinity)
-                .environment(\.showSidebarButton, nil)
         }
         #else
         if !wide {
@@ -172,7 +171,7 @@ private struct PushedPage<Content: View>: View {
             .environment(\.pagePushed, true)
             .navigationBarBackButtonHidden()
             .overlayPreferenceValue(HasPageHeader.self, alignment: .topLeading) { drawn in
-                if !drawn { HeaderBackButton { dismiss() }.padding(.horizontal, 24).frame(height: PageHeaderMetrics.height) }
+                if !drawn { HeaderBackButton { dismiss() }.padding(.horizontal, 24).headerRow() }
             }
         #else
         // Beside the sidebar an iPad pushes over the whole detail column, sheet and all, so a pushed page draws its own.
