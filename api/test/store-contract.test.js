@@ -148,6 +148,19 @@ for (const backend of backends) {
       assert.equal(limited.scope, 'read');
       assert.deepEqual(await store.touchApiKeyLastUsed(limited.key), { scope: 'read' });
       assert.equal(await store.touchApiKeyLastUsed('missing-key'), undefined);
+      // A second use within 5 minutes does not write again.
+      const lastUsed = async () => (await store.getApiKeysByUser(user.id)).find((entry) => entry.id === limited.id).last_used_at;
+      const first = await lastUsed();
+      assert.ok(first);
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      await store.touchApiKeyLastUsed(limited.key);
+      assert.deepEqual(await lastUsed(), first);
+      const vendor = await store.createVendor({ name: `Vendor ${randomUUID()}` });
+      await store.createExpense({ name: 'Filtered', vendor_id: vendor.id, date: '2026-01-02', cost: 3 });
+      for (const filter of ['all', 'recent', 'inactive']) {
+        const { items } = await store.listExpenses({ pageSize: 10, offset: 0, filter, vendorId: Number(vendor.id) });
+        assert.ok(items.every((expense) => Number(expense.vendor_id) === Number(vendor.id)), filter);
+      }
       assert.equal((await store.updateApiKey(user.id, limited.id, { scope: 'read write' })).scope, 'read write');
       assert.deepEqual(await store.touchApiKeyLastUsed(limited.key), { scope: 'read write' });
       assert.deepEqual((await store.getApiKeysByUser(user.id)).map((entry) => entry.scope), ['read write', 'read write']);

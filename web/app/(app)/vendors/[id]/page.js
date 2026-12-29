@@ -16,7 +16,7 @@ export default async function VendorDetailPage({ params, searchParams }) {
   const query = await searchParams;
   const [vendorResult, expenseResult] = await Promise.all([
     getApiData(`/vendors/${encodeURIComponent(id)}`),
-    getApiData('/expenses?inactive=true')
+    getApiData(`/expenses?inactive=true&vendor_id=${encodeURIComponent(id)}`)
   ]);
   if (vendorResult.status === 404) notFound();
   if (vendorResult.error) return <Notice title="Vendor unavailable">{vendorResult.error}</Notice>;

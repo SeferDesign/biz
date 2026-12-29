@@ -88,7 +88,7 @@ export const listingsMethods = {
     return { items: rows.map(normalizeClient), total: Number(countRows[0].total) };
   },
 
-  async listExpenses({ pageSize, offset, filter }) {
+  async listExpenses({ pageSize, offset, filter, vendorId }) {
     const today = businessDate();
     let where = '';
     let values = [];
@@ -103,6 +103,10 @@ export const listingsMethods = {
       cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
       where = 'WHERE expenses.date >= ? AND expenses.date <= ? AND expenses.is_planned = FALSE';
       values = [cutoff.toISOString().slice(0, 10), today];
+    }
+    if (vendorId) {
+      where = where ? `${where} AND expenses.vendor_id = ?` : 'WHERE expenses.vendor_id = ?';
+      values = [...values, vendorId];
     }
     const order = filter === 'future' ? 'ASC' : 'DESC';
     const [[countRows], [rows]] = await Promise.all([

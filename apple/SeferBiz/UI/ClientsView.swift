@@ -38,7 +38,7 @@ struct ClientDetailView: View {
         Loaded(reloadID: id, load: { api in
             async let client: Client = api.get("/clients/\(id)")
             async let clients: [Client] = api.get("/clients")
-            async let invoices: [Invoice] = api.get("/invoices")
+            async let invoices: [Invoice] = api.get("/clients/\(id)/invoices", query: ["include_children": "true", "include_drafts": "true"])
             async let time: [TimeSummary] = api.get("/time-entries/summary", query: ["client_id": String(id)])
             return try await ClientBundle(client: client, allClients: clients, invoices: invoices, time: time.first)
         }) { bundle in
@@ -64,9 +64,7 @@ private struct ClientDetailContent: View {
     private var children: [Client] { bundle.allClients.filter { $0.parentId == client.id } }
     /// Invoices for this client and its child organizations, newest first.
     private var invoices: [Invoice] {
-        let ids = Set([client.id] + children.map(\.id))
-        return bundle.invoices.filter { ids.contains($0.clientId ?? -1) }
-            .sorted { ($0.date ?? "", $0.id) > ($1.date ?? "", $1.id) }
+        bundle.invoices.sorted { ($0.date ?? "", $0.id) > ($1.date ?? "", $1.id) }
     }
     private var outstanding: String {
         var totals: [String: Double] = [:]

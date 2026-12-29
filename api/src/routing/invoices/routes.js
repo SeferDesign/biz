@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { isDate, isFiniteNumber, parseId, parsePagination } from '../shared/validation.js';
-import { invoiceClientFields, publicInvoice, publicLine } from '../shared/public-views.js';
+import { invoiceClientFields, publicInvoice, publicLine, withoutLinkToken } from '../shared/public-views.js';
 import { sendInvoiceEmail as deliverInvoiceEmail } from '../../email/invoice-mailer.js';
 import { createInvoicePdf } from '../../pdf/invoice-pdf.js';
 import { displayIdNumber, withInvoiceDisplayIds } from '@seferbiz/company';
@@ -105,12 +105,13 @@ export default function invoicesRouter(store, { sendInvoiceEmail = deliverInvoic
       const status = req.query.status;
       if (status !== undefined && !invoiceStatuses.has(status)) return res.status(400).json({ error: 'Status filter must be draft, sent, or paid' });
       const result = await store.listInvoices({ ...pagination, filter, status });
-      const items = result.items.map((invoice) => withInvoiceDisplayIds(invoice, invoice.client_name));
+      const items = result.items.map((invoice) => withoutLinkToken(withInvoiceDisplayIds(invoice, invoice.client_name)));
       return res.json({ items, total: result.total, page: pagination.page, pageSize: pagination.pageSize });
     }
     const snapshot = await store.getSnapshot({ clients: ['id', 'name'], invoices: true });
     const clientsById = new Map(snapshot.clients.map((client) => [Number(client.id), client]));
-    return res.json(snapshot.invoices.map((invoice) => withInvoiceDisplayIds(invoice, clientsById.get(Number(invoice.client_id))?.name)));
+    return res.json(snapshot.invoices.map((invoice) =>
+      withoutLinkToken(withInvoiceDisplayIds(invoice, clientsById.get(Number(invoice.client_id))?.name))));
   });
 
   router.post('/invoices', async (req, res) => {

@@ -5,7 +5,7 @@
 const unstoredPaths = /^\/v1\/(?:auth|oauth|mcp)(?:\/|$)|\/(?:stripe|payment-options|checkout|access-token)(?:\/|$)/i;
 const secretKeys = /token|secret|password/i;
 
-// Clients and invoices carry the token of their public link; so does any URL built from it.
+// A single client or invoice carries the token of its public link, as does any URL built from it. Lists leave it out.
 function holdsSecret(value) {
   if (typeof value === 'string') return value.includes('access_token=');
   if (!value || typeof value !== 'object') return false;
