@@ -10,8 +10,6 @@ extension EnvironmentValues {
     @Entry var wideLayout = false
     /// A page pushed onto a stack: the Mac's header draws the way back.
     @Entry var pagePushed = false
-    /// Set where the header is the first from the window's edge while the Mac's sidebar is away.
-    @Entry var showSidebarButton: (() -> Void)?
     /// The second of an iPad's two panes: the navigation bar has no room for its title.
     @Entry var titleInPage = false
 }
@@ -31,7 +29,6 @@ private struct PageChrome<Actions: View>: ViewModifier {
     let actions: Actions
     #if os(macOS)
     @Environment(\.pagePushed) private var pushed
-    @Environment(\.showSidebarButton) private var showSidebar
     @Environment(\.dismiss) private var dismiss
     #else
     @Environment(\.wideLayout) private var wide
@@ -41,7 +38,7 @@ private struct PageChrome<Actions: View>: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         VStack(spacing: 0) {
-            PageHeader(showSidebar: showSidebar) {
+            PageHeader {
                 if pushed { HeaderBackButton { dismiss() } }
                 Text(title).font(BrandFont.sized(14, weight: .semibold)).foregroundStyle(Theme.primary).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)

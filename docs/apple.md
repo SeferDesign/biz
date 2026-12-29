@@ -91,8 +91,9 @@ with a rounded fill when selected, no cards or chips, plain grey words for a sta
 - **Unfolded iPhone Duo, iPad, Mac:** a sidebar for the sections, and inside Clients, Invoices, Time, Vendors,
   Expenses and Years a list with the selected record beside it. Figures (Overview, Years) flow into as many columns as fit.
 - The Mac has no system toolbar: each page draws its own header at the top of its sheet (never add `.toolbar` or
-  `navigationTitle` alone; use `.page(title) { PageAction… }`, which is the navigation bar on iPhone and iPad). ⌘B hides
-  and shows the sidebar.
+  `navigationTitle` alone; use `.page(title) { PageAction… }`, which is the navigation bar on iPhone and iPad; a header
+  row drawn outside it takes `headerRow()`). ⌘B hides and shows the sidebar. Hidden, it leaves a narrow strip that keeps the
+  window's buttons off the page and holds the sections as icons (the brand's `SidebarRail`).
 - An iPad shows the list and record side by side only when the space beside the sidebar is 700 pt or more; narrower (held
   upright), the record opens over the list.
 - On the Mac, Biz › Settings… and Command-comma open the standard Settings window (the same account, sign out and

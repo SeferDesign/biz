@@ -58,6 +58,9 @@ struct RootView: View {
 }
 
 extension AppSection {
+    /// The sidebar's Records group.
+    static let records: [AppSection] = [.clients, .invoices, .time, .vendors, .expenses, .years]
+
     var title: String {
         switch self {
         case .overview: "Overview"
@@ -155,7 +158,9 @@ private struct SidebarWindow: View {
             SidebarSplit(isSidebarHidden: sidebarHidden) {
                 Sidebar()
             } page: {
-                page.environment(\.showSidebarButton, sidebarHidden ? { sidebarHidden = false } : nil)
+                page
+            } rail: {
+                MacSidebarRail(showSidebar: { sidebarHidden = false })
             }
             .frame(minWidth: 960, minHeight: 560)
             #else
@@ -193,20 +198,40 @@ struct SidebarCommand: View {
         Button(hidden ? "Show Sidebar" : "Hide Sidebar", icon: "panel-left") { hidden.toggle() }.keyboardShortcut("b")
     }
 }
+
+/// The sidebar while it is hidden (the brand's `SidebarRail`): its sections as icons.
+private struct MacSidebarRail: View {
+    @Environment(AppRouter.self) private var router
+    let showSidebar: () -> Void
+
+    var body: some View {
+        SidebarRail(showSidebar: showSidebar) {
+            item(.overview)
+            SidebarRailGap()
+            ForEach(AppSection.records, id: \.self) { item($0) }
+            SidebarRailGap()
+            item(.settings)
+        } footer: {
+            EmptyView()
+        }
+    }
+
+    private func item(_ section: AppSection) -> some View {
+        SidebarRailButton(section.title, icon: section.icon, isSelected: router.section == section) { router.section = section }
+    }
+}
 #endif
 
 private struct Sidebar: View {
     @Environment(AppSession.self) private var session
     @Environment(AppRouter.self) private var router
 
-    private let records: [AppSection] = [.clients, .invoices, .time, .vendors, .expenses, .years]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SidebarList {
                 item(.overview)
                 SidebarSection("Records") {
-                    ForEach(records, id: \.self) { item($0) }
+                    ForEach(AppSection.records, id: \.self) { item($0) }
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
