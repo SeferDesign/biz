@@ -160,12 +160,17 @@ export const credentialsMethods = {
     await this.database.execute('UPDATE oauth_grants SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
   },
 
-  // Records the use of a key and returns { scope }, or undefined when there is no such key.
+  // Records the use of a key (at most every 5 minutes, as for sessions) and returns { scope }, or undefined when there is no
+  // such key.
   async touchApiKeyLastUsed(key) {
     const digest = hashApiKey(key);
     const [rows] = await this.database.execute('SELECT scope FROM api_keys WHERE key_value = ? LIMIT 1', [digest]);
     if (!rows[0]) return undefined;
-    await this.database.execute('UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE key_value = ?', [digest]);
+    await this.database.execute(
+      `UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP
+       WHERE key_value = ? AND (last_used_at IS NULL OR last_used_at < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE))`,
+      [digest]
+    );
     return { scope: rows[0].scope };
   },
 };

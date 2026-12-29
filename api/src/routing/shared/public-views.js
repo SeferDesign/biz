@@ -9,6 +9,9 @@ export const invoiceClientFields = ['name', 'address1', 'address2', 'city', 'sta
 
 const pick = (record, fields) => Object.fromEntries(fields.filter((field) => record[field] !== undefined).map((field) => [field, record[field]]));
 
+// Lists leave the public-link token out, so they can be cached (see caching.js). Single records keep it.
+export const withoutLinkToken = ({ access_token: _token, ...record }) => record;
+
 export function publicClient(client) {
   return { ...pick(client, clientFields), email: client.email || null };
 }

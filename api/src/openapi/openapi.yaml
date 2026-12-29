@@ -1464,6 +1464,11 @@ paths:
           schema:
             type: boolean
           description: Return past actual expenses; planned occurrences are excluded.
+        - name: vendor_id
+          in: query
+          schema:
+            type: integer
+          description: Only this vendor's expenses.
       responses:
         '200':
           description: Expense list

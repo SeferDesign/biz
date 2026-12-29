@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { hasText, parseId, parsePagination } from '../shared/validation.js';
-import { publicClient } from '../shared/public-views.js';
+import { publicClient, withoutLinkToken } from '../shared/public-views.js';
 import { withInvoiceDisplayIds } from '@seferbiz/company';
 import { invoiceClientFields, publicInvoice } from '../shared/public-views.js';
 import { historyFields, writeHistory } from '../shared/history.js';
@@ -69,9 +69,9 @@ export default function clientsRouter(store) {
   router.get('/clients', async (req, res) => {
     const pagination = parsePagination(req.query);
     if (pagination === false) return res.status(400).json({ error: 'Invalid pagination parameters' });
-    if (!pagination) return res.json((await store.getSnapshot({ clients: true })).clients);
+    if (!pagination) return res.json((await store.getSnapshot({ clients: true })).clients.map(withoutLinkToken));
     const result = await store.listClients(pagination);
-    return res.json({ ...result, page: pagination.page, pageSize: pagination.pageSize });
+    return res.json({ ...result, items: result.items.map(withoutLinkToken), page: pagination.page, pageSize: pagination.pageSize });
   });
 
   router.get('/clients/:id', async (req, res) => {
@@ -120,7 +120,7 @@ export default function clientsRouter(store) {
     const groups = await Promise.all(members.map(async (member) => (
       (await store.getClientInvoices(member.id, { includeDrafts: req.query.include_drafts === 'true' && !req.recordAccess })).map((invoice) => {
         const invoiceWithDisplayIds = withInvoiceDisplayIds(invoice, member.name);
-        return req.recordAccess ? publicInvoice(invoiceWithDisplayIds, client) : invoiceWithDisplayIds;
+        return req.recordAccess ? publicInvoice(invoiceWithDisplayIds, client) : withoutLinkToken(invoiceWithDisplayIds);
       })
     )));
     return res.json(groups.flat());

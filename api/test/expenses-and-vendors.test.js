@@ -139,6 +139,31 @@ test('deleting a recurring rule removes planned expenses but preserves past actu
   assert.equal(store.history.some((entry) => entry.entity_type === 'recurring_expense' && entry.action === 'deleted'), true);
 });
 
+test('a recurring rule that is already due activates when it is saved', async () => {
+  const app = createTestApp();
+  const today = businessDate();
+  const created = await request(app).post('/v1/recurring-expenses').send({
+    name: 'Hosting', vendor_id: 1, start_date: today, cost: 10, account: 'Business', interval_unit: 'month', interval_count: 1
+  });
+
+  assert.equal(created.status, 201);
+  assert.equal(created.body.expense.is_planned, false);
+  assert.ok(created.body.rule.next_date > today);
+});
+
+test('expenses can be narrowed to one vendor', async () => {
+  const app = createTestApp();
+  const vendor = (await request(app).post('/v1/vendors').send({ name: 'Only mine' })).body;
+  await request(app).post('/v1/expenses').send({ name: 'Mine', vendor_id: vendor.id, date: businessDate(), cost: 1 });
+  await request(app).post('/v1/expenses').send({ name: 'Theirs', vendor_id: 1, date: businessDate(), cost: 2 });
+
+  for (const query of ['inactive=true', 'all=true', 'page=1']) {
+    const { body } = await request(app).get(`/v1/expenses?${query}&vendor_id=${vendor.id}`);
+    assert.deepEqual((body.items ?? body).map((expense) => expense.name), ['Mine'], query);
+  }
+  assert.equal((await request(app).get('/v1/expenses?vendor_id=x')).status, 400);
+});
+
 test('clients, vendors, years, and expenses support validated CRUD', async () => {
   const app = createTestApp();
 

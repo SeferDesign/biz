@@ -29,13 +29,16 @@ export default function expensesRouter(store) {
   router.get('/expenses', async (req, res) => {
     const pagination = parsePagination(req.query);
     if (pagination === false) return res.status(400).json({ error: 'Invalid pagination parameters' });
+    const vendorId = req.query.vendor_id === undefined ? null : parseId(req.query.vendor_id);
+    if (req.query.vendor_id !== undefined && !vendorId) return res.status(400).json({ error: 'Vendor id must be a positive integer' });
     if (pagination) {
       const filter = req.query.all === 'true' ? 'all' :
         req.query.future === 'true' ? 'future' : req.query.inactive === 'true' ? 'inactive' : 'recent';
-      const result = await store.listExpenses({ ...pagination, filter });
+      const result = await store.listExpenses({ ...pagination, filter, vendorId });
       return res.json({ ...result, page: pagination.page, pageSize: pagination.pageSize });
     }
-    const expenses = (await store.getSnapshot({ expenses: true })).expenses;
+    const expenses = (await store.getSnapshot({ expenses: true })).expenses
+      .filter((expense) => !vendorId || Number(expense.vendor_id) === vendorId);
     if (req.query.all === 'true') {
       return res.json(expenses.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name)));
     }

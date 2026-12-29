@@ -37,6 +37,11 @@ function normalizeRule(input) {
 export default function recurringExpensesRouter(store) {
   const router = Router();
 
+  // A rule saved with a date of today or earlier is due now. The change is already saved, so a failure here only leaves
+  // it to the worker.
+  const processDue = () => store.processDueRecurringExpenses()
+    .catch((error) => console.error(`Could not process recurring expenses: ${error.message}`));
+
   router.get('/recurring-expenses', async (req, res) => {
     return res.json(await store.listRecurringExpenseRules());
   });
@@ -60,7 +65,11 @@ export default function recurringExpensesRouter(store) {
       entityType: 'expense', entityId: result.expense.id, action: 'created',
       after: result.expense, fields: historyFields.expense
     });
-    return res.status(201).json(result);
+    await processDue();
+    return res.status(201).json({
+      rule: await store.getRecurringExpenseRule(result.rule.id),
+      expense: await store.getExpense(result.expense.id)
+    });
   });
 
   router.patch('/recurring-expenses/:id', async (req, res) => {
@@ -81,7 +90,9 @@ export default function recurringExpensesRouter(store) {
     if (input.vendor_id && !await store.hasVendor(Number(input.vendor_id))) {
       return res.status(400).json({ error: 'Vendor not found' });
     }
-    return res.json(await store.updateRecurringExpenseRule(id, normalizeRule(input)));
+    await store.updateRecurringExpenseRule(id, normalizeRule(input));
+    await processDue();
+    return res.json(await store.getRecurringExpenseRule(id));
   });
 
   router.delete('/recurring-expenses/:id', async (req, res) => {

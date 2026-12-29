@@ -349,8 +349,10 @@ export function createMemoryStore() {
       const digest = hashApiKey(key);
       const apiKey = apiKeys.find((item) => item.key === digest);
       if (!apiKey) return undefined;
-      apiKey.last_used_at = new Date().toISOString();
-      apiKey.updated_at = new Date().toISOString();
+      if (!apiKey.last_used_at || Date.now() - Date.parse(apiKey.last_used_at) > 5 * 60_000) {
+        apiKey.last_used_at = new Date().toISOString();
+        apiKey.updated_at = new Date().toISOString();
+      }
       return { scope: apiKey.scope };
     },
     async createOAuthClient(input) {
@@ -681,9 +683,10 @@ export function createMemoryStore() {
         : Number(isPaid(left)) - Number(isPaid(right)) || sortDate(right).localeCompare(sortDate(left)) || Number(right.id) - Number(left.id));
       return { items: invoices.slice(offset, offset + pageSize), total: invoices.length };
     },
-    async listExpenses({ pageSize, offset, filter }) {
+    async listExpenses({ pageSize, offset, filter, vendorId }) {
       const today = businessDate();
       const filtered = snapshot.expenses.filter((expense) => {
+        if (vendorId && Number(expense.vendor_id) !== vendorId) return false;
         if (filter === 'all') return true;
         if (filter === 'future') return expense.date > today;
         if (filter === 'inactive') return expense.date <= today && !expense.is_planned;

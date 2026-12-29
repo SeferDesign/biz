@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { sendCsv } from '../shared/csv.js';
+import { withoutLinkToken } from '../shared/public-views.js';
 import { findYear, invoiceAmount, invoiceDate, sum, yearExpenses, yearIncome } from '../shared/finance.js';
 import { scheduleC, scheduleCRows } from '../shared/schedule-c.js';
 import { matchStripePayments, taxChecklist } from '../shared/tax-checklist.js';
@@ -102,7 +103,7 @@ export default function yearsRouter(store, { stripe = null } = {}) {
     if (!year) return res.status(404).json({ error: 'Year not found' });
     const clientsById = new Map(snapshot.clients.map((client) => [Number(client.id), client]));
     const records = yearIncome(year.year, snapshot.invoices)
-      .map((invoice) => withInvoiceDisplayIds(invoice, clientsById.get(Number(invoice.client_id))?.name));
+      .map((invoice) => withoutLinkToken(withInvoiceDisplayIds(invoice, clientsById.get(Number(invoice.client_id))?.name)));
     const amountsByClient = new Map();
     for (const invoice of records) {
       const client = clientsById.get(Number(invoice.client_id));

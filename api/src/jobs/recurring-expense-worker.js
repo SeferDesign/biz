@@ -1,4 +1,6 @@
-export function startRecurringExpenseWorker(store, intervalMs = 60_000) {
+// Expenses only have dates, so a new day's are picked up within 15 minutes of midnight. The recurring expense routes
+// process what a change makes due straight away.
+export function startRecurringExpenseWorker(store, intervalMs = 15 * 60_000) {
   let running = null;
   const run = async () => {
     try {

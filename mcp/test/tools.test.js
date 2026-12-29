@@ -78,6 +78,7 @@ const calls = [
   ['get_time_summary', { client_id: 4 }, 'GET', '/v1/time-entries/summary?client_id=4'],
   ['list_expenses', {}, 'GET', '/v1/expenses?page=1&page_size=25'],
   ['list_expenses', { filter: 'future' }, 'GET', '/v1/expenses?page=1&page_size=25&future=true'],
+  ['list_expenses', { vendor_id: 3 }, 'GET', '/v1/expenses?page=1&page_size=25&vendor_id=3'],
   ['get_expense', { id: 5 }, 'GET', '/v1/expenses/5'],
   ['list_vendors', { page_size: 100 }, 'GET', '/v1/vendors?page=1&page_size=100'],
   ['get_vendor', { id: 6 }, 'GET', '/v1/vendors/6'],

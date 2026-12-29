@@ -141,8 +141,8 @@ export const tools = [
   },
   {
     name: 'list_expenses', access: 'read', annotations: read, title: 'List expenses',
-    description: 'List expenses, 25 per page by default, each with its vendor, date, cost and account. Filter: "recent" (the default, the last year), "future" (planned), "inactive" (older) or "all".',
-    input: { ...page, filter: z.enum(['recent', 'future', 'inactive', 'all']).default('recent') },
+    description: 'List expenses, 25 per page by default, each with its vendor, date, cost and account. Filter: "recent" (the default, the last year), "future" (planned), "inactive" (older) or "all". Optionally only one vendor\'s.',
+    input: { ...page, filter: z.enum(['recent', 'future', 'inactive', 'all']).default('recent'), vendor_id: id('vendor').optional() },
     request: ({ filter, ...rest }) => ({ path: '/expenses', query: { ...rest, ...(filter === 'recent' ? {} : { [filter]: true }) } })
   },
   {

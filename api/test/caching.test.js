@@ -65,7 +65,17 @@ test('sign-in, token and secret-bearing responses are never stored', async () =>
   const client = (await request(app).post('/v1/clients').send({ name: 'Linked' })).body;
   const { access_token: link } = (await request(app).post(`/v1/clients/${client.id}/access-token`)).body;
   await unstored(signedIn(`/v1/clients/${client.id}`));
-  await unstored(signedIn('/v1/clients'));
+  // Lists leave the link's token out, so they may be kept.
+  const created = (await request(app).post('/v1/invoices').send({ client_id: client.id, date: '2026-01-02', cost: 5 })).body;
+  await request(app).post(`/v1/invoices/${created.id}/access-token`);
+  await unstored(signedIn(`/v1/invoices/${created.id}`));
+  for (const path of ['/v1/clients', '/v1/clients?page=1', '/v1/invoices', '/v1/invoices?page=1',
+    `/v1/clients/${client.id}/invoices?include_drafts=true`]) {
+    const answer = await signedIn(path);
+    assert.equal(answer.headers['cache-control'], stored, path);
+    assert.ok((answer.body.items ?? answer.body).length, path);
+    assert.doesNotMatch(answer.text, /access_token/, path);
+  }
   // A record's public link.
   await unstored(anonymous(app).get(`/v1/clients/${client.id}`).query({ access_token: link }));
 });

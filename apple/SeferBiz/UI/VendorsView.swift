@@ -35,7 +35,7 @@ struct VendorDetailView: View {
     var body: some View {
         Loaded(reloadID: id, load: { api in
             async let vendor: Vendor = api.get("/vendors/\(id)")
-            async let expenses: [Expense] = api.get("/expenses", query: ["inactive": "true"])
+            async let expenses: [Expense] = api.get("/expenses", query: ["inactive": "true", "vendor_id": String(id)])
             return try await VendorBundle(vendor: vendor, expenses: expenses.filter { $0.vendorId == id }
                 .sorted { ($0.date ?? "", $0.id) > ($1.date ?? "", $1.id) })
         }) { bundle in
