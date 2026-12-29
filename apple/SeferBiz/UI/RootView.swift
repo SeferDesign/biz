@@ -151,20 +151,12 @@ private struct SidebarWindow: View {
         Group {
             #if os(macOS)
             // No line between the two: the sidebar lies on the window's chrome and the page is the sheet inset in it. There is no
-            // system toolbar (see `WindowButtons`).
-            HStack(spacing: 0) {
-                if !sidebarHidden {
-                    // Under the window's buttons.
-                    Sidebar().padding(.top, 49).background(Theme.chrome).frame(width: BrandLayout.navWidth)
-                }
-                page
-                    .environment(\.brandSheetLeading, sidebarHidden ? BrandLayout.sheetInset : 0)
-                    .environment(\.showSidebarButton, sidebarHidden ? { sidebarHidden = false } : nil)
+            // system toolbar (see `SidebarSplit`).
+            SidebarSplit(isSidebarHidden: sidebarHidden) {
+                Sidebar()
+            } page: {
+                page.environment(\.showSidebarButton, sidebarHidden ? { sidebarHidden = false } : nil)
             }
-            .ignoresSafeArea(edges: .top)
-            .background(WindowButtons(drop: sidebarHidden ? BrandLayout.sheetInset : 0))
-            .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .frame(minWidth: 960, minHeight: 560)
             #else
             NavigationSplitView {

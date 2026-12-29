@@ -172,7 +172,7 @@ private struct PushedPage<Content: View>: View {
             .environment(\.pagePushed, true)
             .navigationBarBackButtonHidden()
             .overlayPreferenceValue(HasPageHeader.self, alignment: .topLeading) { drawn in
-                if !drawn { HeaderBackButton { dismiss() }.padding(24) }
+                if !drawn { HeaderBackButton { dismiss() }.padding(.horizontal, 24).frame(height: PageHeaderMetrics.height) }
             }
         #else
         // Beside the sidebar an iPad pushes over the whole detail column, sheet and all, so a pushed page draws its own.
