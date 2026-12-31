@@ -216,7 +216,7 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
       </div>
       {error && <Notice className="sheet-notice" title="Could not save batch">{error}</Notice>}
 
-      <section className="sheet-section">
+      <section className="sheet-section" data-wide>
         <div className="section-heading sheet-section-heading">
           <div>
             <h2>Existing expenses</h2>
@@ -256,7 +256,7 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
         )}
       </section>
 
-      <section className="sheet-section">
+      <section className="sheet-section" data-wide>
         <div className="section-heading sheet-section-heading">
           <div>
             <h2>Add expenses</h2>

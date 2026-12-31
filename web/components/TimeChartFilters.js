@@ -75,11 +75,11 @@ export default function TimeChartFilters({ clients, range, from, to, selectedCli
         </div>
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">From</span>
-          <DatePicker label="From date" value={from || ''} max={to || undefined} onChange={(value) => value !== (from || '') && go({ from: value, to: to || '' })} className="w-52" inputClassName="h-9 text-sm" />
+          <DatePicker label="From date" value={from || ''} max={to || undefined} onChange={(value) => value !== (from || '') && go({ from: value, to: to || '' })} className="w-52" />
         </div>
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">To</span>
-          <DatePicker label="To date" value={to || ''} min={from || undefined} onChange={(value) => value !== (to || '') && go({ from: from || '', to: value })} className="w-52" inputClassName="h-9 text-sm" />
+          <DatePicker label="To date" value={to || ''} min={from || undefined} onChange={(value) => value !== (to || '') && go({ from: from || '', to: value })} className="w-52" />
         </div>
       </div>
     </div>

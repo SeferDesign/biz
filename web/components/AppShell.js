@@ -289,7 +289,7 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
         <header className="flex h-12 shrink-0 items-center gap-2 bg-background px-4 md:hidden md:bg-chrome md:px-2 md:group-has-data-[collapsible=icon]/sidebar-wrapper:flex md:group-has-data-[collapsible=icon]/sidebar-wrapper:h-10">
           <SidebarTrigger />
         </header>
-        <ContentSheet data-calm className="min-w-0 gap-6 p-4 md:p-6">
+        <ContentSheet className="min-w-0 gap-6 p-4 md:p-6">
           <Breadcrumbs pathname={pathname} />
           {children}
         </ContentSheet>

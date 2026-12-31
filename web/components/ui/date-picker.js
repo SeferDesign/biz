@@ -89,7 +89,7 @@ function DatePicker({ value = '', onChange, label, name, required = false, min, 
       />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button className={cn('absolute right-0 top-0 text-muted-foreground', compact ? 'size-[35px]' : 'size-10')} type="button" variant="ghost" size="icon" aria-label={`Choose ${label || 'date'}`}>
+          <Button className={cn('absolute right-0 top-0 text-muted-foreground', compact && 'size-[35px]')} type="button" variant="ghost" size="icon" aria-label={`Choose ${label || 'date'}`}>
             <CalendarDays aria-hidden="true" />
           </Button>
         </PopoverTrigger>
