@@ -261,7 +261,7 @@ export default function RecordForm({ title, description, fields, initialValues =
             <label><span>Hours</span><Input type="number" min="0" step="0.01" value={line.hours} onChange={(event) => updateLineItem(index, 'hours', event.target.value)} /></label>
             <label><span>Rate</span><Input type="number" min="0" step="0.01" placeholder={selectedClientRate == null ? '' : String(selectedClientRate)} value={line.rate} onChange={(event) => updateLineItem(index, 'rate', event.target.value)} /></label>
             <label><span>Amount</span><Input type="number" min="0" step="0.01" value={line.total === '' && line.hours !== '' && line.rate !== '' ? Number(line.hours) * Number(line.rate) : line.total} readOnly={line.hours !== '' && line.rate !== ''} onChange={(event) => updateLineItem(index, 'total', event.target.value)} /></label>
-            <Button className="invoice-line-remove md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove line item ${index + 1}`} title="Remove line item" onClick={() => editLines((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
+            <Button className="invoice-line-remove md:w-9 md:px-0" variant="outline" type="button" aria-label={`Remove line item ${index + 1}`} title="Remove line item" onClick={() => editLines((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
           </div>
         ))}
         <Button className="invoice-line-add md:justify-self-end" variant="secondary" type="button" onClick={() => editLines((current) => [...current, { description: '', hours: '', rate: '', total: '' }])}><Plus className="size-4" aria-hidden="true" />Add line item</Button>
@@ -273,7 +273,7 @@ export default function RecordForm({ title, description, fields, initialValues =
   ) : null;
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-6">
+    <section className="w-full max-w-4xl space-y-6">
       <header className="space-y-2 border-b border-border pb-5">
         <h1 className="text-2xl font-semibold leading-none">{title}</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>

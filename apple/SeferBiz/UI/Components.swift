@@ -367,7 +367,8 @@ struct PageScroll<Content: View>: View {
                 content
             }
             .padding(Platform.isPhone ? 16 : 24)
-            .frame(maxWidth: 1100, alignment: .leading)
+            // The page's column, so the header's title and the blocks under it start together.
+            .frame(maxWidth: BrandLayout.pageWidth + 48, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .canvasBackground()
@@ -527,7 +528,9 @@ struct DetailForm<Content: View>: View {
             .padding(.horizontal, Platform.isPhone ? 16 : 24)
             .padding(.vertical, 12)
             .frame(maxWidth: 720, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // At the column's start, under the header's title.
+            .frame(maxWidth: BrandLayout.pageWidth + 48, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .font(Theme.body)
         .labeledContentStyle(PropertyLine())

@@ -174,7 +174,6 @@ private struct SidebarWindow: View {
         }
         .background(Theme.chrome.ignoresSafeArea())
         .environment(\.wideLayout, true)
-        .calmLook()
     }
 
     private var page: some View {
@@ -244,7 +243,7 @@ private struct Sidebar: View {
                 UpdateStatusLine(.biz)
                 #endif
             }
-            .padding(SidebarMetrics.calmPadding)
+            .padding(SidebarMetrics.listPadding)
         }
         .background(Theme.chrome.ignoresSafeArea())
         #if os(macOS)

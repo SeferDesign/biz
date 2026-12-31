@@ -11,9 +11,9 @@
 @source not "../.next";
 
 @layer components {
-  /* biz's forms are wider than the shell's default and centred on the page. */
+  /* biz's forms are wider than the shell's default. */
   .record-form {
-    @apply mx-auto max-w-4xl;
+    @apply max-w-4xl;
   }
 
   .amount-positive {
@@ -75,7 +75,7 @@
   }
 
   .checkbox-control {
-    @apply flex min-h-10 items-center gap-2;
+    @apply flex min-h-9 items-center gap-2;
   }
 
   .checkbox-control input {
@@ -127,7 +127,7 @@
   }
 
   .invoice-line-total {
-    @apply grid grid-cols-[1fr_auto] items-baseline gap-3 border-t border-border pt-3 text-sm md:grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_8rem_2.5rem];
+    @apply grid grid-cols-[1fr_auto] items-baseline gap-3 border-t border-border pt-3 text-sm md:grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_8rem_2.25rem];
   }
 
   .invoice-line-total-label {
@@ -164,10 +164,17 @@
     @apply underline underline-offset-4;
   }
 
-  /* In the calm layout a table has no rules, so its rows' fill runs into the margin and its words stay in line with the headings. */
-  [data-calm] .table-wrap {
+  /* A table on the page has no rules, so its rows' fill runs into the margin and its words stay in line with the headings. */
+  [data-slot='page'] .table-wrap {
     @apply -mx-2;
     max-width: calc(100% + var(--spacing) * 4);
+  }
+
+  /* One that is a child of the page stays in the page's column, that much wider. */
+  [data-slot='page'] > .table-wrap {
+    width: calc(100% + var(--spacing) * 4);
+    max-width: calc(var(--page-width) + var(--spacing) * 4);
+    margin-inline: calc(max(0px, (100% - var(--page-width)) / 2) - var(--spacing) * 2) auto;
   }
 
   .date-cell,
