@@ -185,7 +185,7 @@ private struct CalendarHeatmap: View {
                         HStack(alignment: .top, spacing: gap) {
                             ForEach(weeks(year: year, totals: totals)) { week in
                                 VStack(spacing: gap) {
-                                    Text(week.monthLabel ?? " ").font(.system(size: 9)).foregroundStyle(Theme.secondary).frame(height: 12).fixedSize()
+                                    Text(week.monthLabel ?? " ").font(BrandFont.sized(9)).foregroundStyle(Theme.secondary).frame(height: 12).fixedSize()
                                     ForEach(0..<7, id: \.self) { row in
                                         block(week.days[row], thresholds: thresholds)
                                     }
