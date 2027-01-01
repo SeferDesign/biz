@@ -60,7 +60,7 @@ struct TimeChartsView: View {
         let summary = TimeStats.summarize(entries)
         let from = range.start(today: today) ?? entries.map(\.date).min() ?? today
         if entries.isEmpty {
-            EmptyState("No time logged", icon: "clock", detail: "Nothing was logged in this range.")
+            Empty("No time logged", icon: "clock", description: "Nothing was logged in this range.")
         } else {
             AdaptiveGrid(minimum: 150) {
                 StatCard(title: "Total", value: "\(Format.hours(summary.totalMinutes)) h") {

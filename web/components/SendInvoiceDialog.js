@@ -5,8 +5,11 @@ import { Mail } from 'lucide-react';
 import { formatMoney } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
 import { invoiceRecipients } from '../lib/people.js';
-import { Alert, AlertDescription, Button, Spinner } from '@seferdesign/ui';
 import {
+  Alert,
+  AlertDescription,
+  Button,
+  Spinner,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -14,7 +17,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle
-} from './ui/alert-dialog.js';
+} from '@seferdesign/ui';
 
 // Asks before emailing a client, naming who gets the invoice and for how much.
 export default function SendInvoiceDialog({ invoice, resend = false, open, onOpenChange, onConfirm }) {

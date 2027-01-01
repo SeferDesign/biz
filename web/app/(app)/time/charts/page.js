@@ -6,8 +6,21 @@ import { chartColors, chartPalette } from '../../../../components/charts/theme.j
 import Notice from '../../../../components/Notice.js';
 import TimeCalendar from '../../../../components/TimeCalendar.js';
 import TimeChartFilters from '../../../../components/TimeChartFilters.js';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, ProgressBar } from '@seferdesign/ui';
-import Segments from '../../../../components/Segments.js';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  PageHeading,
+  ProgressBar,
+  SegmentedControl
+} from '@seferdesign/ui';
 import { businessTimeZone, formatHours } from '../../../../lib/api.js';
 import { getApiData } from '../../../../lib/api-server.js';
 import {
@@ -132,11 +145,11 @@ export default async function TimeChartsPage({ searchParams }) {
       </section>
 
       <nav className="filter-row" aria-label="Chart type">
-        <Segments label="Chart type" options={choices('view', view, views)} scroll={false} />
+        <SegmentedControl Link={Link} label="Chart type" options={choices('view', view, views)} linkProps={{ scroll: false }} />
         {view === 'timeline' && (
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="text-sm text-muted-foreground">Group by</span>
-            <Segments label="Group by" options={choices('group', grouping, groupings)} scroll={false} />
+            <SegmentedControl Link={Link} label="Group by" options={choices('group', grouping, groupings)} linkProps={{ scroll: false }} />
           </div>
         )}
       </nav>

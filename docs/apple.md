@@ -71,9 +71,9 @@ with a rounded fill when selected, no cards or chips, plain grey words for a sta
 `chart-1` to `chart-5`.
 
 - **Tokens and parts:** `UI/Theme.swift` (names the brand's colors, type and row heights; change a value in the brand's tokens,
-  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `EmptyState`, `MoneyRow`, `DetailForm`, `PageScroll`),
+  never there), `UI/Components.swift` (`StatusBadge`, `StatCard`, `MoneyRow`, `DetailForm`, `PageScroll`),
   `UI/Page.swift` (`.page`, `PageAction`, `FilterChoice`)
-  and `SeferUI` (`ContentSheet`, `PageHeader`, `lineRow`, `CalmSegments`, the sidebar). A line between two parts of a page
+  and `SeferUI` (`ContentSheet`, `PageHeader`, `lineRow`, `CalmSegments`, `Empty`, the sidebar). A line between two parts of a page
   is `Hairline()`, never `Divider()`. `npm run lint` runs `brand literals apple` too: no color value or SF Symbol in the app.
 - **Icons** are [Lucide](https://lucide.dev)'s, as on the web, never an SF Symbol: `Lucide("name")`, `Label("Title", icon: "name")`,
   `Button("Title", icon: "name")`, from `SeferBrand` (`UI/Icon.swift` adds what it lacks). A new icon goes in the list in `scripts/lucide.py`; `make icons` rebuilds

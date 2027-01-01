@@ -3,7 +3,19 @@
 import { useState } from 'react';
 import { Eye, Pencil } from 'lucide-react';
 import { apiRequest } from '../lib/api-client.js';
-import { Alert, AlertDescription, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Spinner } from '@seferdesign/ui';
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Spinner,
+  Checkbox
+} from '@seferdesign/ui';
 
 export const scopeDetails = {
   read: { label: 'Read', icon: Eye, description: 'View clients, invoices, expenses, time and reports.' },
@@ -52,9 +64,8 @@ export default function OAuthConsent({ request, client, destination, availableSc
           const required = scope === 'read';
           return (
             <label className="flex items-start gap-3 rounded-md border border-border p-3" key={scope}>
-              <input
+              <Checkbox
                 className="mt-1 size-4"
-                type="checkbox"
                 name={scope}
                 checked={granted.includes(scope)}
                 disabled={required || Boolean(busy)}

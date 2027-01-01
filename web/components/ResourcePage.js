@@ -1,7 +1,26 @@
+import Link from 'next/link';
 import { emptyValue, recordsPerPage } from '../lib/api.js';
 import NewButton from './NewButton.js';
-import { MetaText, Alert, AlertDescription, AlertTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Empty, EmptyHeader, EmptyTitle, PageHeading, ListSection, Properties, Property } from '@seferdesign/ui';
-import { Paginator } from './ui/pagination.js';
+import {
+  MetaText,
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  PageHeading,
+  ListSection,
+  Properties,
+  Property,
+  Pagination
+} from '@seferdesign/ui';
 const whitespacePattern = /\s+/;
 
 export function ResourcePage({ title, description, data, error, columns, renderRecords, total, hideHeading = false, filters, actionHref, actionLabel, pageHref, page = 1, pageParam = 'page', scrollToTop = true }) {
@@ -58,7 +77,8 @@ export function ResourcePage({ title, description, data, error, columns, renderR
         </div>
       )}
       {pageHref && pageCount > 1 && !error && (
-        <Paginator
+        <Pagination
+          Link={Link}
           label="Record pagination"
           currentPage={currentPage}
           pageCount={pageCount}

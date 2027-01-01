@@ -4,8 +4,7 @@ import { Fragment, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Save, Send, Trash2 } from 'lucide-react';
-import { Button, Input, Textarea, Alert, AlertDescription, Spinner, RichSelect } from '@seferdesign/ui';
-import { DatePicker } from './ui/date-picker.js';
+import { Button, Input, Textarea, Alert, AlertDescription, Spinner, RichSelect, DatePicker, Checkbox } from '@seferdesign/ui';
 import { formatMoney, nowInBusinessZone } from '../lib/api.js';
 import { apiRequest } from '../lib/api-client.js';
 import { roundMoney } from '../lib/utils.js';
@@ -348,7 +347,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                 <div className="person-row" key={personIndex}>
                   <label><span>Name</span><Input value={person.name} onChange={(event) => update({ name: event.target.value })} /></label>
                   <label><span>Email (optional)</span><Input type="email" value={person.email} onChange={(event) => update({ email: event.target.value })} /></label>
-                  <label className="checkbox-control person-include"><input type="checkbox" checked={person.include_on_invoices} onChange={(event) => update({ include_on_invoices: event.target.checked })} /><span>Include on invoice emails</span></label>
+                  <label className="checkbox-control person-include"><Checkbox checked={person.include_on_invoices} onChange={(event) => update({ include_on_invoices: event.target.checked })} /><span>Include on invoice emails</span></label>
                   <Button className="md:w-10 md:px-0" variant="outline" type="button" aria-label={`Remove person ${personIndex + 1}`} title="Remove person" onClick={() => setField(field.name, values[field.name].filter((_, itemIndex) => itemIndex !== personIndex))}><Trash2 className="size-4" aria-hidden="true" /><span className="md:sr-only">Remove</span></Button>
                   {problem && <p className="person-problem" role="alert">{problem}</p>}
                 </div>
@@ -409,7 +408,7 @@ export default function RecordForm({ title, description, fields, initialValues =
                 ))}
               </div>
             ) : field.type === 'checkbox' ? (
-              <span className="checkbox-control"><input name={field.name} type="checkbox" checked={Boolean(values[field.name])} onChange={(event) => setField(field.name, event.target.checked)} /><span>{helpTextFor(field) || 'Enabled'}</span></span>
+              <span className="checkbox-control"><Checkbox name={field.name} checked={Boolean(values[field.name])} onChange={(event) => setField(field.name, event.target.checked)} /><span>{helpTextFor(field) || 'Enabled'}</span></span>
             ) : (
               <Input
                 name={field.name}

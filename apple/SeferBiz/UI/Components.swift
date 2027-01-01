@@ -27,7 +27,7 @@ struct Loaded<Value: Sendable, Content: View>: View {
             case .loaded(let value):
                 content(value)
             case .failed(let message):
-                EmptyState("Couldn’t load", icon: "triangle-alert", detail: message) {
+                Empty("Couldn’t load", icon: "triangle-alert", description: message) {
                     Button("Try Again") { Task { await refresh() } }.buttonStyle(.quiet)
                 }
             }
@@ -150,11 +150,11 @@ struct PagedList<Item: Decodable & Sendable & Identifiable & Hashable, Header: V
             if !loader.hasLoaded {
                 ProgressView()
             } else if let error = loader.error, loader.items.isEmpty {
-                EmptyState("Couldn’t load", icon: "triangle-alert", detail: error) {
+                Empty("Couldn’t load", icon: "triangle-alert", description: error) {
                     Button("Try Again") { Task { await reload() } }.buttonStyle(.quiet)
                 }
             } else if loader.items.isEmpty {
-                EmptyState(emptyTitle, icon: "inbox")
+                Empty(emptyTitle, icon: "inbox")
             }
         }
         .task(id: Key(path: path, query: query, dataVersion: session.dataVersion)) { await Task { await reload() }.value }
@@ -230,39 +230,6 @@ struct StatusBadge: View {
 
     var body: some View {
         MetaText(status.lowercased(), isDanger: ["overdue", "failed"].contains(status.lowercased()))
-    }
-}
-
-/// What a screen says when it has nothing to show, or could not load: a quiet icon, a title, a line of detail and maybe a button.
-struct EmptyState<Actions: View>: View {
-    var title: String
-    var icon: String
-    var detail: String?
-    @ViewBuilder var actions: Actions
-
-    init(_ title: String, icon: String, detail: String? = nil, @ViewBuilder actions: () -> Actions) {
-        self.title = title
-        self.icon = icon
-        self.detail = detail
-        self.actions = actions()
-    }
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Lucide(icon, size: 28 * Theme.scale).foregroundStyle(Theme.tertiary).accessibilityHidden(true)
-            Text(title).font(Theme.heading).foregroundStyle(Theme.primary)
-            if let detail { Text(detail).font(Theme.small).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
-            actions
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .contain)
-    }
-}
-
-extension EmptyState where Actions == EmptyView {
-    init(_ title: String, icon: String, detail: String? = nil) {
-        self.init(title, icon: icon, detail: detail) { EmptyView() }
     }
 }
 

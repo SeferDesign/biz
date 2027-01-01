@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest } from '../lib/api-client.js';
-import { Button, Alert, AlertDescription, Spinner } from '@seferdesign/ui';
 import {
+  Button,
+  Alert,
+  AlertDescription,
+  Spinner,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -15,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger
-} from './ui/alert-dialog.js';
+} from '@seferdesign/ui';
 
 export default function DeleteButton({ endpoint, returnTo, label = 'Delete record', description = 'This action cannot be undone.' }) {
   const router = useRouter();

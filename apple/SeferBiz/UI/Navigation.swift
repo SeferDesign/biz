@@ -136,7 +136,7 @@ struct MasterDetail<Master: View>: View {
                 if let selected = selection.wrappedValue {
                     RouteScreen(route: selected)
                 } else {
-                    EmptyState(emptyTitle, icon: emptyImage)
+                    Empty(emptyTitle, icon: emptyImage)
                 }
             }
             .pageDestinations()
