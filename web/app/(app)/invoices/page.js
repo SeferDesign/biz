@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { estimateRuleAmount } from '@seferbiz/company';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import InvoiceActions from '../../../components/InvoiceActions.js';
-import { MetaText } from '@seferdesign/ui';
-import Segments from '../../../components/Segments.js';
+import { MetaText, SegmentedControl } from '@seferdesign/ui';
 import { emptyValue, formatMoney, formatTableDate, parsePage, invoiceDisplayStatus } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
@@ -55,11 +54,11 @@ export default async function InvoicesPage({ searchParams }) {
 
   const filterBar = (
     <nav className="filter-row" aria-label="Invoice filters">
-      <Segments label="Invoice date filters" options={[
+      <SegmentedControl Link={Link} label="Invoice date filters" options={[
         ...Object.entries(filters).map(([key, item]) => ({ label: item.label, href: invoicesHref(key, statusKey), current: filterKey === key })),
         { label: 'Recurring', href: '/invoices/recurring' }
       ]} />
-      <Segments label="Invoice status filters" options={Object.entries(statuses).map(([key, item]) => ({ label: item.label, href: invoicesHref(filterKey, key), current: statusKey === key }))} />
+      <SegmentedControl Link={Link} label="Invoice status filters" options={Object.entries(statuses).map(([key, item]) => ({ label: item.label, href: invoicesHref(filterKey, key), current: statusKey === key }))} />
     </nav>
   );
 

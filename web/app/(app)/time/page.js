@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
-import { Button } from '@seferdesign/ui';
-import Segments from '../../../components/Segments.js';
+import { Button, SegmentedControl } from '@seferdesign/ui';
 import { emptyValue, formatHours, formatTableDate, formatTime, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
 
@@ -36,8 +35,8 @@ export default async function TimePage({ searchParams }) {
 
   const filterBar = (
     <nav className="filter-row" aria-label="Time filters">
-      <Segments label="Status filter" options={choices('status', status, [['', 'All'], ['open', 'Open'], ['archived', 'Archived']])} />
-      <Segments label="Billing filter" options={choices('billing', billing, [['', 'Any billing'], ['billable', 'Billable'], ['unbillable', 'Unbillable']])} />
+      <SegmentedControl Link={Link} label="Status filter" options={choices('status', status, [['', 'All'], ['open', 'Open'], ['archived', 'Archived']])} />
+      <SegmentedControl Link={Link} label="Billing filter" options={choices('billing', billing, [['', 'Any billing'], ['billable', 'Billable'], ['unbillable', 'Unbillable']])} />
       {clientId && <Button asChild size="sm" variant="link"><Link href={withFilter('client_id', '')}>Showing {clientName || `client ${clientId}`} only. Show everyone</Link></Button>}
     </nav>
   );

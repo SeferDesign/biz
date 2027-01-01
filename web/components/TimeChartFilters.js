@@ -4,9 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { X } from 'lucide-react';
 import { rangePresets } from '../lib/time-chart-data.js';
-import { Button, RichSelect } from '@seferdesign/ui';
-import Segments from './Segments.js';
-import { DatePicker } from './ui/date-picker.js';
+import { Button, RichSelect, DatePicker, SegmentedControl } from '@seferdesign/ui';
 
 const billingChoices = [{ value: '', label: 'All' }, { value: 'billable', label: 'Billable' }, { value: 'unbillable', label: 'Unbillable' }];
 
@@ -61,11 +59,11 @@ export default function TimeChartFilters({ clients, range, from, to, selectedCli
       <div className="filter-row">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">Period</span>
-          <Segments label="Period" options={rangePresets.map((preset) => ({ label: preset.label, current: range === preset.value, onSelect: () => go({ range: preset.value, from: '', to: '' }) }))} />
+          <SegmentedControl label="Period" options={rangePresets.map((preset) => ({ label: preset.label, current: range === preset.value, onSelect: () => go({ range: preset.value, from: '', to: '' }) }))} />
         </div>
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="text-sm text-muted-foreground">Billing</span>
-          <Segments label="Billing filter" options={billingChoices.map((choice) => ({ label: choice.label, current: billing === choice.value, onSelect: () => go({ billing: choice.value }) }))} />
+          <SegmentedControl label="Billing filter" options={billingChoices.map((choice) => ({ label: choice.label, current: billing === choice.value, onSelect: () => go({ billing: choice.value }) }))} />
         </div>
       </div>
       <div className="filter-row">

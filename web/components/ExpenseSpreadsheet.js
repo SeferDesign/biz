@@ -1,17 +1,28 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Check, CircleDot, Plus, Save } from 'lucide-react';
-import { Spinner, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, PageHeading, Badge, RichSelect } from '@seferdesign/ui';
+import {
+  Spinner,
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  PageHeading,
+  Badge,
+  RichSelect,
+  DatePicker,
+  Pagination
+} from '@seferdesign/ui';
 import { apiRequest } from '../lib/api-client.js';
 import { emptyValue } from '../lib/api.js';
 import { expenseAccountOptions } from '../lib/record-fields.js';
 import { recordsPerPage } from '../lib/api.js';
 import Notice from './Notice.js';
-import { DatePicker } from './ui/date-picker.js';
 import { StatusBadge } from './ResourcePage.js';
-import { Paginator } from './ui/pagination.js';
 
 const blankExpense = () => ({ name: '', vendor_id: '', date: '', cost: '', account: 'Business', notes: '' });
 
@@ -247,7 +258,8 @@ export default function ExpenseSpreadsheet({ initialExpenses, vendors, apiBaseUr
           </Empty>
         )}
         {pageCount > 1 && (
-          <Paginator
+          <Pagination
+            Link={Link}
             label="Spreadsheet pagination"
             currentPage={currentPage}
             pageCount={pageCount}

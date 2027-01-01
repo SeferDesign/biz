@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ResourcePage, StatusBadge } from '../../../components/ResourcePage.js';
 import { emptyValue, formatMoney, formatTableDate, parsePage } from '../../../lib/api.js';
 import { getApiData } from '../../../lib/api-server.js';
-import Segments from '../../../components/Segments.js';
+import { SegmentedControl } from '@seferdesign/ui';
 
 export const metadata = { title: 'Expenses' };
 
@@ -16,7 +16,7 @@ export default async function ExpensesPage({ searchParams }) {
 
   const filterBar = (
     <nav className="filter-row" aria-label="Expense date filter">
-      <Segments label="Expense filters" options={[
+      <SegmentedControl Link={Link} label="Expense filters" options={[
         { label: 'Recent', href: '/expenses', current: !filter },
         { label: 'Past', href: '/expenses?inactive=true', current: filter === 'inactive' },
         { label: 'Upcoming', href: '/expenses?future=true', current: filter === 'future' },

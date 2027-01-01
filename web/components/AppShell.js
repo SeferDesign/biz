@@ -25,7 +25,6 @@ import {
 import BizIcon from './BizIcon.js';
 import { BrandLockup } from './Brand.js';
 import OmniSearch from './OmniSearch.js';
-import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar.js';
 import {
   CommandPaletteTrigger,
   DropdownMenu,
@@ -49,17 +48,16 @@ import {
   SidebarSection,
   SidebarTrigger,
   ContentSheet,
-  useSidebar
-} from '@seferdesign/ui';
-import { companyInfo } from '@seferbiz/company';
-import {
+  useSidebar,
+  Avatar,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator
-} from './ui/breadcrumb.js';
+} from '@seferdesign/ui';
+import { companyInfo } from '@seferbiz/company';
 
 const overviewNavigation = [
 	{ href: '/', label: 'Overview', icon: House },
@@ -235,10 +233,7 @@ export default function AppShell({ children, user, avatarUrl, version, sidebarOp
                     isActive={accountActive}
                     className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                   >
-                    <Avatar className="size-8 rounded-md">
-                      <AvatarImage src={avatarUrl} alt={fullName || user.email} />
-                      <AvatarFallback className="rounded-md">{avatarInitials}</AvatarFallback>
-                    </Avatar>
+                    <Avatar src={avatarUrl} initials={avatarInitials} className="size-8 rounded-md text-sm font-normal text-foreground" />
                     <span className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{fullName || 'Account'}</span>
                       <span className="truncate text-xs">{user.email}</span>

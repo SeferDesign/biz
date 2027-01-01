@@ -60,7 +60,7 @@ struct TimeChartsView: View {
         let summary = TimeStats.summarize(entries)
         let from = range.start(today: today) ?? entries.map(\.date).min() ?? today
         if entries.isEmpty {
-            EmptyState("No time logged", icon: "clock", detail: "Nothing was logged in this range.")
+            Empty("No time logged", icon: "clock", description: "Nothing was logged in this range.")
         } else {
             AdaptiveGrid(minimum: 150) {
                 StatCard(title: "Total", value: "\(Format.hours(summary.totalMinutes)) h") {
@@ -185,7 +185,7 @@ private struct CalendarHeatmap: View {
                         HStack(alignment: .top, spacing: gap) {
                             ForEach(weeks(year: year, totals: totals)) { week in
                                 VStack(spacing: gap) {
-                                    Text(week.monthLabel ?? " ").font(.system(size: 9)).foregroundStyle(Theme.secondary).frame(height: 12).fixedSize()
+                                    Text(week.monthLabel ?? " ").font(BrandFont.sized(9)).foregroundStyle(Theme.secondary).frame(height: 12).fixedSize()
                                     ForEach(0..<7, id: \.self) { row in
                                         block(week.days[row], thresholds: thresholds)
                                     }
