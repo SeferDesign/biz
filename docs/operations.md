@@ -25,7 +25,12 @@ Rough cost: about $0.10 per alarm per month and $0.30 per custom metric. Nothing
 
 `biz-backup.timer` streams a gzipped `mysqldump` to the backup bucket nightly (08:00 UTC); those objects (`mysql/`) expire after 30 days. Each one is also copied to `monthly/biz-YYYY-MM.sql.gz`, so the
 last dump of every month is kept indefinitely.
-`cdk/host/restore.sh [latest|<key>]` restores one onto the live host (`monthly/` keys work too).
+`cdk/host/restore.sh [latest|<key>]` (or `npm run cloud -- db:restore [key]`) restores one onto the live host (`monthly/`
+keys work too). It stops the API while it loads, and first saves the current database under `pre-restore/` (kept 30 days;
+restore that key to undo). Recurring invoices and scheduled sends already due in the restored data may have gone out after
+the backup, so it pauses the recurring rules, unschedules the drafts and lists both: check **History** in the saved data or
+your sent mail, send what is missing, then reactivate the rules. If the current database cannot be dumped, run the script on the host
+with `SKIP_PRE_RESTORE_DUMP=1`. If loading fails, the API stays stopped until a restore succeeds.
 
 A backup nobody has restored is only a hope, so the **Verify backup** workflow (`.github/workflows/verify-backup.yml`)
 runs every Monday at 09:17 UTC. It assumes the read-only `biz-prod-github-backup-verify` role, downloads the newest
@@ -71,6 +76,12 @@ policy starts a fresh process); an unhandled promise rejection is only logged.
 Every outbound call gives up rather than hanging: database connects after 10 seconds, SMTP connects and greetings after 10
 and a silent SMTP socket after 30 (`api/src/email/transport.js`, shared by every mailer), Stripe calls after 20 seconds
 (with two retries), and the MCP server's and the web app's calls to the API after 30 and 15 seconds.
+
+## Instance role
+
+Containers cannot reach instance metadata, so they get none of the host's AWS permissions: `cdk/host/deploy.sh` drops
+their traffic to `169.254.169.254` in Docker's `DOCKER-USER` chain, and a `docker.service` drop-in does it again at boot.
+A container that needs an AWS API gets its own credentials in its env file, as SES SMTP does.
 
 ## OS patching
 

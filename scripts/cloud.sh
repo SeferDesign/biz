@@ -107,7 +107,7 @@ case "$command_name" in
 		;;
 	db:restore)
 		backup_key="${1:-latest}"
-		if [[ ! "$backup_key" =~ ^(latest|mysql/[A-Za-z0-9._:-]+\.sql\.gz)$ ]]; then
+		if [[ ! "$backup_key" =~ ^(latest|(mysql|monthly|pre-restore)/[A-Za-z0-9._:-]+\.sql\.gz)$ ]]; then
 			printf 'Expected "latest" or a key like mysql/biz-2026-09-30T080000Z.sql.gz\n' >&2
 			exit 2
 		fi
