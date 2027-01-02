@@ -116,7 +116,7 @@ setting of the computer (`~/.biz/settings.json`), not of the login, so it needs 
 ## Sign in
 
 ```bash
-biz login --url https://api.biz.loc:9443        # local stack
+biz login --url https://api.biz.localhost        # local stack
 biz login --url https://api.biz.seferdesign.com # production
 ```
 

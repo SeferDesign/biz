@@ -1,13 +1,13 @@
 // Shared by the end-to-end suites: launches Chrome, signs in as the demo user once, and opens pages as that user.
 // Each suite calls `useBrowser()` at its top level, which registers the before and after hooks for that file.
-// Environment: E2E_BASE_URL (default https://biz.loc:9443), E2E_API_URL (default api.<host> of the base URL, plus /v1),
+// Environment: E2E_BASE_URL (default https://biz.localhost), E2E_API_URL (default api.<host> of the base URL, plus /v1),
 // SEED_USER_EMAIL, SEED_USER_PASSWORD.
 /* global document -- the page function in waitForHydration runs in the browser */
 import { after, before } from 'node:test';
 import { chromium } from 'playwright-core';
 import { companyInfo } from '@seferbiz/company';
 
-export const baseUrl = (process.env.E2E_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.loc'}:${process.env.HTTPS_PORT || 9443}`).replace(/\/$/, '');
+export const baseUrl = (process.env.E2E_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.localhost'}`).replace(/\/$/, '');
 const siteUrl = new URL(baseUrl);
 export const apiUrl = (process.env.E2E_API_URL || `${siteUrl.protocol}//api.${siteUrl.host}/v1`).replace(/\/$/, '');
 export const email = process.env.SEED_USER_EMAIL || companyInfo.personMain.email;
