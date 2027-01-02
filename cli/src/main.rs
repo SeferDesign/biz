@@ -90,7 +90,7 @@ enum Cmd {
 
 #[derive(Args)]
 struct LoginArgs {
-    /// The API address, such as https://api.biz.loc:9443 (BIZ_API_URL also works)
+    /// The API address, such as https://api.biz.localhost (BIZ_API_URL also works)
     #[arg(long)]
     url: Option<String>,
     /// Your email, for --password (BIZ_EMAIL also works)
@@ -547,7 +547,7 @@ fn login(paths: &Paths, out: &Out, args: LoginArgs) -> Result<()> {
     let url = match args.url.clone().or_else(|| env("BIZ_API_URL")).or_else(|| existing.as_ref().map(|config| config.url.clone())) {
         Some(url) => url,
         None if out.json => return Err(invalid("pass --url (or set BIZ_API_URL): --json never asks questions")),
-        None => prompt("API address (https://api.biz.loc:9443 for the local stack)", Some("https://api.biz.seferdesign.com"))?,
+        None => prompt("API address (https://api.biz.localhost for the local stack)", Some("https://api.biz.seferdesign.com"))?,
     };
     let url = api::normalize_url(&url);
     // Always say which server this is for, since it may have come from a flag, the environment, or an earlier login.

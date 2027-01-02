@@ -30,7 +30,7 @@ API process, so a restart clears them. Passkeys, open sessions and API keys are 
 
 The session cookie is set for the web app's own domain (`SESSION_COOKIE_DOMAIN`, which the deploy sets to the app's host so it
 covers the API's subdomain), so other sites under the same parent domain never receive it. Without the setting the API falls
-back to the parent of its own host, which is right for `biz.loc` locally but too wide for a real domain.
+back to the parent of its own host, which is right for `biz.localhost` locally but too wide for a real domain.
 
 ## Two-factor authentication
 
@@ -97,5 +97,5 @@ each answer is a working pair. Presenting a spent token after that is treated as
 ## Hostnames and CORS
 
 The API hostname mirrors production: `api.biz.seferdesign.com` maps to
-`api.biz.loc` locally. Because the client and API are separate origins, the API
+`api.biz.localhost` locally. Because the client and API are separate origins, the API
 only accepts browser requests from the hosts listed in `CORS_ALLOWED_ORIGINS`.

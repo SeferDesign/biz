@@ -14,8 +14,9 @@ colima stop && colima start --cpu 4 --memory 8   # if you use Colima
 ```
 
 1. **One-time setup** installs `mkcert` if missing, trusts its local CA, generates
-   the `biz.loc` certificates, and adds `biz.loc` and `api.biz.loc` to `/etc/hosts`
-   (asking for `sudo` only if needed):
+   the `biz.localhost` certificates, and routes `biz.localhost` and `api.biz.localhost`
+   through Local by Flywheel with `devproxy` (rsefer/dotfiles; asks for `sudo`).
+   Local must be running:
 
    ```bash
    npm run local -- setup
@@ -34,14 +35,14 @@ colima stop && colima start --cpu 4 --memory 8   # if you use Colima
    npm run local -- seed
    ```
 
-4. **Sign in** at https://biz.loc:9443 with `rob@seferdesign.com` and
+4. **Sign in** at https://biz.localhost with `rob@seferdesign.com` and
    `example123`.
 
 | URL | Service |
 | --- | --- |
-| https://biz.loc:9443 | Next.js web client |
-| https://api.biz.loc:9443/v1/... | Express API |
-| https://api.biz.loc:9443/v1/docs | Swagger UI |
+| https://biz.localhost | Next.js web client |
+| https://api.biz.localhost/v1/... | Express API |
+| https://api.biz.localhost/v1/docs | Swagger UI |
 | http://127.0.0.1:9082 | AdminNeo (MySQL) |
 | http://127.0.0.1:18026 | Mailpit |
 
@@ -63,7 +64,7 @@ terminal with the `biz` command, which keeps a readable CSV on your computer, wo
 
 ```bash
 npm run cli:install                        # builds biz from source; needs Rust
-biz login --url https://api.biz.loc:9443   # signs in through your browser (--device for a terminal with none)
+biz login --url https://api.biz.localhost   # signs in through your browser (--device for a terminal with none)
 biz log acme 1h30m "Homepage wireframes"
 biz start acme && biz stop                 # or use a timer
 ```

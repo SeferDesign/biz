@@ -142,11 +142,11 @@ Password AutoFill), and passkeys work. The app keeps its association with the we
 
 Apple's CDN caches the file, so a new install can take a while to start suggesting the login. For a development build, add
 `?mode=developer` to the entitlement value and turn on Settings › Developer › Associated Domains Development on the phone to
-fetch the file directly. It only applies to the production domain; the local `biz.loc` stack is not reachable by Apple.
+fetch the file directly. It only applies to the production domain; the local `biz.localhost` stack is not reachable by Apple.
 Changing the bundle identifier or team means changing the file too.
 
 The server address defaults to `https://api.biz.seferdesign.com` and can be changed under **Server** on the sign-in
-screen, for example to the local stack: `https://api.biz.loc:9443`.
+screen, for example to the local stack: `https://api.biz.localhost`.
 
 ## Working on it
 
@@ -193,18 +193,18 @@ so its data stays apart from your other apps.
 
 ### Against the local stack
 
-Start the stack and seed it ([README](../README.md#running-it-locally)), then sign in with `https://api.biz.loc:9443`.
+Start the stack and seed it ([README](../README.md#running-it-locally)), then sign in with `https://api.biz.localhost`.
 The Mac trusts the certificate through mkcert. `make install-simulator` adds the mkcert root CA to the simulator's keychain
-(when `mkcert` is installed), and the simulator shares the Mac's `/etc/hosts`. A physical iPhone cannot reach
-`api.biz.loc`; use the production address there.
+(when `mkcert` is installed), and the simulator resolves the same names as the Mac. A physical iPhone cannot reach
+`api.biz.localhost`; use the production address there.
 
-The web sign-in sheet needs the web app to keep its session in Safari, which the local `.loc` hostnames do not do in the
-simulator (in testing, Safari there did not keep the session cookie the API sets for `biz.loc`, in the sheet or in Safari itself). In Debug builds only, the sign-in screen
+The web sign-in sheet needs the web app to keep its session in Safari, which the local hostnames do not do in the
+simulator (in testing, Safari there did not keep the session cookie the API sets for `biz.localhost`, in the sheet or in Safari itself). In Debug builds only, the sign-in screen
 therefore also has a **Sign in with a password** section that saves an API key, as older versions did, and is prefilled
 from the launch environment, which saves typing:
 
 ```bash
-SIMCTL_CHILD_SEFERBIZ_SERVER=https://api.biz.loc:9443 \
+SIMCTL_CHILD_SEFERBIZ_SERVER=https://api.biz.localhost \
 SIMCTL_CHILD_SEFERBIZ_EMAIL=rob@seferdesign.com \
 SIMCTL_CHILD_SEFERBIZ_PASSWORD=example123 make install-simulator
 ```

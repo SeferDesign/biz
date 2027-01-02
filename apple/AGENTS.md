@@ -57,7 +57,7 @@ elements for rows, no colour-only status (statuses are words).
   `make install-mac` only when asked.
 - CI does not build or test this folder, so run `make check`, `make test` and `make build-ios` before declaring work done or merging. `make build-mac` checks a signed Mac build.
 - The local stack (`npm start`, then `npm run local -- seed` from the repository root) serves
-  `https://api.biz.loc:9443`; its demo sign-in is in the README. The prefill environment variables in
+  `https://api.biz.localhost`; its demo sign-in is in the README. The prefill environment variables in
   [docs/apple.md](../docs/apple.md#against-the-local-stack) avoid typing it into the simulator.
 - Builds made with `CODE_SIGNING_ALLOWED=NO` cannot use the Keychain, so sign-in fails in them; install with
   `make install-simulator`, which signs ad hoc.

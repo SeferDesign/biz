@@ -28,7 +28,7 @@
       "name": "Start local stack",
       "command": "npm start",
       "icon": "play",
-      "previewUrl": "https://biz.loc:9443"
+      "previewUrl": "https://biz.localhost"
     }
   ]
 }

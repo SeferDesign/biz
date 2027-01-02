@@ -23,7 +23,7 @@ pub struct SyncResponse {
     pub entries: Vec<ServerEntry>,
 }
 
-/// "https://api.biz.loc:9443/v1/" -> "https://api.biz.loc:9443"
+/// "https://api.biz.localhost/v1/" -> "https://api.biz.localhost"
 pub fn normalize_url(url: &str) -> String {
     let trimmed = url.trim().trim_end_matches('/');
     trimmed.strip_suffix("/v1").unwrap_or(trimmed).trim_end_matches('/').to_string()
@@ -50,7 +50,7 @@ impl Api {
         Self { agent: config.into(), base: normalize_url(url), token: token.map(String::from) }
     }
 
-    /// The site this client talks to, such as "https://api.biz.loc:9443".
+    /// The site this client talks to, such as "https://api.biz.localhost".
     pub fn site(&self) -> &str {
         &self.base
     }
@@ -286,8 +286,8 @@ mod tests {
 
     #[test]
     fn urls_are_reduced_to_the_site() {
-        for text in ["https://api.biz.loc:9443", "https://api.biz.loc:9443/", "https://api.biz.loc:9443/v1", " https://api.biz.loc:9443/v1/ "] {
-            assert_eq!(normalize_url(text), "https://api.biz.loc:9443", "{text}");
+        for text in ["https://api.biz.localhost", "https://api.biz.localhost/", "https://api.biz.localhost/v1", " https://api.biz.localhost/v1/ "] {
+            assert_eq!(normalize_url(text), "https://api.biz.localhost", "{text}");
         }
     }
 }

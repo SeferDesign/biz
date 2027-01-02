@@ -4,7 +4,7 @@ info:
   version: dev # replaced with the release version when the API starts (see src/version.js)
   description: Protected routes accept a user session, an API key, an OAuth access token (limited to the scopes its owner granted), or the configured API bearer token; login, passkey sign-in, health, and record-tokenized invoice/client reads are public exceptions.
 servers:
-  - url: https://api.biz.loc:9443/v1
+  - url: https://api.biz.localhost/v1
 security:
   - ApiToken: []
 paths:

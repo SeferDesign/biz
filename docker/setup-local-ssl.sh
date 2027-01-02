@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$REPO_ROOT"
 
-DOMAIN="${APP_DOMAIN:-biz.loc}"
+DOMAIN="${APP_DOMAIN:-biz.localhost}"
 API_DOMAIN="${API_DOMAIN:-api.${DOMAIN}}"
 HOSTS_IP="${HOSTS_IP:-127.0.0.1}"
 CERT_DIR="docker/certs"
@@ -82,11 +82,23 @@ add_hosts_entry() {
   echo "${hosts_line}" | sudo tee -a /etc/hosts >/dev/null
 }
 
-# The API subdomain is handled first: the bare-domain awk rewrite would
-# otherwise match and replace the "api.biz.loc" line too.
-add_hosts_entry "${API_DOMAIN}"
-add_hosts_entry "${DOMAIN}"
+# Routes https://${DOMAIN} and its subdomains through Local by Flywheel's router to nginx.
+route_through_local() {
+  if ! command -v devproxy >/dev/null 2>&1; then
+    echo "Error: devproxy is not on PATH (rsefer/dotfiles, bin/devproxy)."
+    exit 1
+  fi
+  devproxy add "${DOMAIN}" "https:${HTTPS_PORT:-9443}"
+}
+
+if [[ -n "${CI:-}" ]]; then
+  # CI has no Local: nginx takes port 443 itself (HTTPS_PORT=443).
+  add_hosts_entry "${API_DOMAIN}"
+  add_hosts_entry "${DOMAIN}"
+else
+  route_through_local
+fi
 
 echo "Local SSL setup complete."
-echo "App: https://${DOMAIN}:${HTTPS_PORT:-9443}"
-echo "API: https://${API_DOMAIN}:${HTTPS_PORT:-9443}"
+echo "App: https://${DOMAIN}"
+echo "API: https://${API_DOMAIN}"

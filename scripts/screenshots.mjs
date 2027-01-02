@@ -10,7 +10,7 @@ import { companyInfo } from '@seferbiz/company';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'docs', 'screenshots');
-const baseUrl = (process.env.SCREENSHOT_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.loc'}:${process.env.HTTPS_PORT || 9443}`).replace(/\/$/, '');
+const baseUrl = (process.env.SCREENSHOT_BASE_URL || `https://${process.env.APP_DOMAIN || 'biz.localhost'}`).replace(/\/$/, '');
 const email = process.env.SEED_USER_EMAIL || companyInfo.personMain.email;
 const password = process.env.SEED_USER_PASSWORD || 'example123';
 const year = new Intl.DateTimeFormat('en-US', { timeZone: process.env.TZ || 'America/Chicago', year: 'numeric' }).format(new Date());

@@ -3,7 +3,7 @@
 The repository includes a stdio MCP server for calling the Biz REST API:
 
 ```bash
-BIZ_API_URL=https://api.biz.loc:9443/v1 \
+BIZ_API_URL=https://api.biz.localhost/v1 \
 BIZ_API_TOKEN=local-development-api-token \
 npm run mcp
 ```
