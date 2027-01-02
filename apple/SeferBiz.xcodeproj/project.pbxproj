@@ -573,7 +573,7 @@
 			repositoryURL = "https://github.com/SeferDesign/brand.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2027.1.1;
+				minimumVersion = 2027.1.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
