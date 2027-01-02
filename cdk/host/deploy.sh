@@ -162,6 +162,14 @@ fi
 
 docker network inspect biz >/dev/null 2>&1 || docker network create biz >/dev/null
 
+# No container needs the instance's AWS role (the log driver runs in the Docker daemon, on the host), so keep them away
+# from instance metadata, which hands out its credentials. Applied now, and again before Docker starts at every boot.
+block_metadata='iptables -N DOCKER-USER 2>/dev/null; iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null || iptables -I DOCKER-USER -d 169.254.169.254 -j DROP'
+sh -c "$block_metadata"
+mkdir -p /etc/systemd/system/docker.service.d
+printf "[Service]\nExecStartPre=-/bin/sh -c '%s'\n" "$block_metadata" >/etc/systemd/system/docker.service.d/biz-metadata.conf
+systemctl daemon-reload
+
 # Stops before removing, so the process can finish what it is doing (the API gives itself 60 seconds, MySQL flushes its
 # data); `docker rm -f` alone would kill it outright.
 remove_container() {

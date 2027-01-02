@@ -69,7 +69,11 @@ export class BizStack extends Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       objectOwnership: s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,
-      lifecycleRules: [{ prefix: 'mysql/', expiration: Duration.days(30) }],
+      lifecycleRules: [
+        { prefix: 'mysql/', expiration: Duration.days(30) },
+        // What host/restore.sh replaced.
+        { prefix: 'pre-restore/', expiration: Duration.days(30) },
+      ],
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
